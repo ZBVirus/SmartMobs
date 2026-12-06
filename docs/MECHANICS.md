@@ -1,0 +1,854 @@
+# Smart Mobs: Mechanics and Design Notes
+
+This is a design document for a mod that has not been built yet. The target is Minecraft 26.3, Java 25 and Fabric API 0.169.0+26.3. Nothing in this document is based on playtesting.
+
+## Contents
+
+- [1. Purpose and scope](#1-purpose-and-scope)
+- [2. Grading criteria](#2-grading-criteria)
+  - [The adjustment column](#the-adjustment-column)
+- [3. Core mechanics](#3-core-mechanics)
+  - [3.1 Revenge](#31-revenge)
+  - [3.2 Reinforcements](#32-reinforcements)
+  - [3.3 Retreat](#33-retreat)
+  - [3.4 Flee](#34-flee)
+  - [3.5 Summary](#35-summary)
+- [4. New mechanic ideas](#4-new-mechanic-ideas)
+  - [4.1 Flanking and encircling](#41-flanking-and-encircling)
+  - [4.2 Front and back line](#42-front-and-back-line)
+  - [4.3 Searching the last-seen position](#43-searching-the-last-seen-position)
+  - [4.4 Threat assessment](#44-threat-assessment)
+  - [4.5 Retreating to recover](#45-retreating-to-recover)
+  - [4.6 Strength in numbers](#46-strength-in-numbers)
+  - [4.7 Villagers run to the nearest iron golem](#47-villagers-run-to-the-nearest-iron-golem)
+  - [4.8 Animals spread the alarm](#48-animals-spread-the-alarm)
+  - [4.9 Parents defend young](#49-parents-defend-young)
+  - [4.10 Shelter from sunlight](#410-shelter-from-sunlight)
+  - [4.11 Keeping distance](#411-keeping-distance)
+  - [4.12 Dodging projectiles](#412-dodging-projectiles)
+  - [4.13 Hide and ambush](#413-hide-and-ambush)
+  - [4.14 Place memory](#414-place-memory)
+  - [4.15 Giving up](#415-giving-up)
+  - [4.16 Danger-aware pathing](#416-danger-aware-pathing)
+  - [4.17 Pack hunting](#417-pack-hunting)
+  - [4.18 Alarm calls you can hear](#418-alarm-calls-you-can-hear)
+  - [4.19 Mobbing: breaching obstacles](#419-mobbing-breaching-obstacles)
+  - [4.20 Advancing under cover](#420-advancing-under-cover)
+  - [4.21 Patrolling the last-seen area](#421-patrolling-the-last-seen-area)
+- [5. Comparison table](#5-comparison-table)
+- [6. Recommendations](#6-recommendations)
+- [7. Open questions](#7-open-questions)
+
+Derived lists: [The 10 best mechanics](TOP-10.md) and [Backlog: possible future updates](BACKLOG.md). Both use the final scores from this document.
+
+## 1. Purpose and scope
+
+Smart Mobs is a server-side Fabric mod that makes mob behaviour a little more deliberate: mobs remember who hurt them, call for help, break off when badly hurt, and animals avoid danger. The target is vanilla plus: behaviour a player can read and predict, not a combat overhaul. There are no client changes, no new blocks and no new items. The grades in this document are judgements about the design, not measurements or playtest results, and section 2 explains how to read them.
+
+## 2. Grading criteria
+
+Seven criteria are used. Every grade is from 1 to 5. A 5 is always the better score. For ease of implementation, a 5 means easy, not hard: a 1 means the hardest to build. Weighted score is:
+
+```
+score = (impact*20 + cool*20 + balance*20 + ease*15 + perf*10 + believability*10 + compat*5) / 100
+```
+
+The result is out of 5. A mechanic graded 3 on every criterion scores exactly 3.00.
+
+| Criterion (weight) | What it measures | 1 | 3 | 5 |
+|---|---|---|---|---|
+| Player-visible impact (20) | Does a normal player notice the behaviour and understand why the mob did it? | Invisible, or indistinguishable from vanilla. | Noticeable in some fights, easy to miss. | Obvious in normal play, and the player can tell why the mob did it. |
+| Cool factor (20) | Is it memorable? Would someone tell a friend about it? | Forgettable, or looks like a bug. | A nice detail, not a story. | A moment players retell after the session. |
+| Balance safety (20) | Can it make the game unfair, trivial or unfun in an obvious way? | Very likely to break difficulty or frustrate players. | Manageable with one or two config values. | Cannot make the game unfair, trivial or unfun in an obvious way. |
+| Ease of implementation (15) | How hard is it to build with standard Fabric and Minecraft server APIs? | Needs mixins, persistent world data or fragile hooks. | A custom goal plus some new state. | Straightforward with standard APIs and unit-testable rules. |
+| Performance cost (10) | What does it cost per tick with many mobs? | Heavy per-tick scanning. | Bounded queries on events or intervals. | Negligible per tick, even with many mobs. |
+| Believability (10) | Does it feel like a creature acting sensibly? | Arbitrary or gamey. | Plausible if you do not look closely. | Reads like real animal or mob behaviour. |
+| Vanilla and mod compatibility (5) | Does it fit vanilla, need no client install, and avoid clashes? | Fights vanilla design or other mods. | Changes a core rule, but is toggleable. | Fits vanilla feel, needs no client install, unlikely to clash. |
+
+Believability needs a caveat. Realism is not automatically good. A perfectly realistic behaviour, such as animals that never let a player get near, can make the game worse. This criterion rewards behaviour that reads as sensible while still leaving the player something to do.
+
+| Score | Tier | Meaning |
+|---|---|---|
+| 4.00 and above | Strong fit | Do next. |
+| 3.00 to 3.99 | Good fit | Worth doing, behind the strong fits. |
+| 2.00 to 2.99 | Weak fit | Keep as optional, or revisit later. |
+| Below 2.00 | Poor fit | Avoid. |
+
+The grades are judgement calls meant to support a discussion, not measurements. The weights can be changed. The raw grades are kept in every table so a reader can reweight them.
+
+### The adjustment column
+
+The seven criteria cannot capture everything. The adjustment is a manual correction added when the weighted score is clearly too high or too low for a reason the criteria do not express. It is not a second opinion on the seven grades.
+
+Range: -1.00 to +1.00, in steps of 0.05. Final score = weighted score + adjustment, capped to the range 0 to 5. The tier uses the final score: 4.00 and above strong fit, 3.00 to 3.99 good fit, 2.00 to 2.99 weak fit, below 2.00 poor fit.
+
+Use it only for a reason that none of the seven grades already reflects. If a weakness is already in a criterion grade, do not deduct for it again. The same applies to bonuses. Zero is the normal case. Most mechanics have no adjustment, and a zero needs no explanation.
+
+Every non-zero adjustment needs one or two sentences that state (a) what the criteria missed, (b) why it adds or deducts, and (c) why it is that size and not larger. Adjustments are the most subjective part of this document. They are listed separately so a reader can ignore them and use only the weighted scores.
+
+| Mechanic | Adjustment | Explanation |
+|---|---|---|
+| Retreating to recover | -0.10 | It builds on retreat, which has a balance grade of 2 and has to share its target with revenge, so its score assumes a base that needs careful decisions before it works well. The deduction reflects that dependency; it is not larger because the idea itself is sound once the base is solid. |
+| Giving up | +0.10 | The grades treat this as one quiet rule, but it also stops revenge, search and retreat from turning every chase into an endless one. The bonus is small because the rule itself is simple and easy to toggle. |
+| Pack hunting | -0.10 | Once flanking exists, this is a narrower version of the same idea with a different cast, so it adds less distinct behaviour than its own grades suggest. The deduction is small because pack hunting is cheaper and more believable than full flanking. |
+| Alarm calls you can hear | -0.10 | The cool grade notes that it supports a moment rather than creating one, but the criteria do not capture that its value disappears entirely when reinforcements or flee are off or never trigger. The deduction is small because the feature is cheap and still improves readability when those behaviours do run. |
+
+## 3. Core mechanics
+
+The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each one follows the same pattern as the ideas in section 4: a description, how the player notices it, an implementation sketch at the design level, the main risks, suggested config and grades. The sketches assume three shared parts. Every mob the mod touches has one memory record, which holds the last attacker and a few timers. A server-side event on damage starts revenge and reinforcements and opens the hurt window for retreat. Retreat and flee are custom goals that are added to a mob when it loads. No mixins are assumed. The grades use the criteria and weights from section 2.
+
+### 3.1 Revenge
+
+**Description.** When a hostile mob takes damage from a living attacker, it remembers that attacker for 45 seconds (`grudgeMemorySeconds`) and will re-target them within 32 blocks (`revengeRadius`). It also re-acquires the attacker every 10 ticks (`tickIntervalTicks`) if it has no target. Only monsters use this. The flag is `revengeEnabled`, default `true`.
+
+**How the player notices it.** Hit a zombie and run behind a wall or around a corner. It keeps coming for up to 45 seconds and re-targets you after losing sight, as long as you stay within 32 blocks. In a group, this blends with reinforcements.
+
+**Implementation sketch.** On the damage event, store the attacker and the current time in the victim's memory record. If the victim is a monster, has no target and the attacker is in range, set the target at once. A periodic pass repeats the check every `tickIntervalTicks` ticks while the memory is valid and the mob has no target. Expired memory records are removed every 1200 ticks. No mixins are needed.
+
+**Main risks.**
+- Vanilla already re-targets on damage for many mobs through `HurtByTargetGoal`, so players may not be able to tell this mod is doing anything. The longer memory and the re-acquire after losing sight are what revenge adds, and that role needs to be clear.
+- Memory holds one attacker. A second attacker replaces the first.
+- The re-target check uses distance only, so a mob can target a player it cannot see. This is the clairvoyance that 4.3 is meant to remove; decide whether revenge checks line of sight before it re-targets, and build the check in from the start if it should.
+- Creative players should not be targeted. Whether the standard vanilla check for "this mob can attack that target" rejects them has to be confirmed against the current API, not assumed.
+- A periodic pass over every loaded mob is a full-level scan, not a radius query. It is cheap per mob, but the cost grows with the number of loaded mobs.
+- A retreating mob must not be re-targeted by this pass while it is retreating. See 3.3.
+
+**Suggested config.** `revengeEnabled` (true), `grudgeMemorySeconds` (45), `revengeRadius` (32), `tickIntervalTicks` (10).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Re-targeting is visible, but vanilla does much of it, so the mod's contribution is hard to see. |
+| Cool factor | 3 | "It remembers" is a good idea, but the moment is quiet. |
+| Balance safety | 4 | Close to vanilla aggression. The 45 second memory and 32 block re-acquire make it slightly more persistent. It is not a 5 because it can extend chases in a way players may not expect. |
+| Ease of implementation | 5 | This is a 5 because it needs one damage event, one small memory record per mob and a simple rule, with no mixins or client work. |
+| Performance cost | 3 | Cheap per mob, but the periodic pass touches every loaded mob every 10 ticks. |
+| Believability | 4 | A mob remembering who hurt it is easy to believe. The 45 second timer is longer than most animals would care, but it is not absurd. |
+| Vanilla and mod compatibility | 4 | No client install and no new content. It may overlap with other AI or targeting mods, and it duplicates a vanilla goal. |
+
+**Weighted score: 3.65. Adjustment: 0.00. Final score: 3.65. Tier: good fit.**
+
+### 3.2 Reinforcements
+
+**Description.** When a mob is damaged, mobs of the same type within 16 blocks (`reinforcementRadius`) may be alerted. Each candidate has a 75% chance (`reinforcementChance`) to respond, up to 6 responders (`maxReinforcements`). Monsters with no target set the attacker as their target. Animals only record the attacker in memory, which matters when flee is on. The flag is `reinforcementsEnabled`, default `true`.
+
+**How the player notices it.** Hit one zombie in a group and several turn toward you at once. Hit a cow and the herd may scatter, because the animals remember you and the flee behaviour reacts. The effect is strongest in tight groups such as zombie hordes, pillager patrols or animal pens.
+
+**Implementation sketch.** The same damage event as revenge starts the alert. It finds mobs of the same type in a box of the reinforcement radius around the victim, shuffles them and rolls the chance for each one until the cap is reached. Monsters with no target set the attacker as their target. Animals only record the attacker in their memory record. There is no chain reaction: alerted mobs do not alert others. No mixins are needed.
+
+**Main risks.**
+- A single hit can pull up to six mobs. Combined with revenge, a small mistake can snowball into a large fight. The cap helps, but 6 is still a lot in a cave.
+- Animals get memory but no immediate reaction unless flee is on. The visible "alarm" for animals is really the flee behaviour.
+- Same type only. A zombie does not call a skeleton or a husk. That is predictable, but it also means mixed groups do not coordinate.
+- The query runs on every damaging hit. In a mob farm or a dense raid this can be a lot of box queries.
+- The radius is measured from the victim's bounding box, so the effective reach is slightly larger than 16 blocks for wide mobs.
+- The attacker can be another mob. A wolf attacking a sheep will alarm the flock and make the sheep remember the wolf. That is plausible, but it can also make predator mods behave oddly.
+- Alerted monsters target the attacker even through walls, because the alert does not check whether they can see it. Decide whether the alert needs a line-of-sight check. The last-seen search in 4.3 does not fix this on its own.
+
+**Suggested config.** `reinforcementsEnabled` (true), `reinforcementRadius` (16), `reinforcementChance` (0.75), `maxReinforcements` (6).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | A group turning on you is easy to see. |
+| Cool factor | 4 | "They call for help" is a moment players retell. |
+| Balance safety | 3 | Capped and chance-based, but six extra attackers can turn a fair fight into a death sentence, especially in caves. |
+| Ease of implementation | 4 | One event, a bounded entity query and a simple rule. No mixins. |
+| Performance cost | 4 | The query is bounded by a 16 block box and only runs on damage. Dense farms are the exception. |
+| Believability | 4 | Social animals and organised monsters calling for help is believable. Same-type-only is a simplification. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. It can stack with other AI mods and make raids harder. |
+
+**Weighted score: 3.80. Adjustment: 0.00. Final score: 3.80. Tier: good fit.**
+
+### 3.3 Retreat
+
+**Description.** A hostile mob below 35% health (`retreatHealthFraction`) that was hurt in the last 120 ticks (6 seconds) and has a threat runs away from that threat for 50 ticks (2.5 seconds, `retreatDurationTicks`). It then waits 220 ticks (11 seconds, `retreatCooldownTicks`) before it can retreat again. During the retreat it clears its target and moves 14 blocks away at speed 1.3. It gives up the retreat if the threat is more than 28 blocks away. The flag is `retreatEnabled`, default `true`.
+
+**How the player notices it.** A zombie or skeleton at low health turns and runs for a couple of seconds, then comes back. In a long fight it repeats roughly every 13.5 seconds. It looks like the mob is trying to survive.
+
+**Implementation sketch.** The custom retreat goal is added to every monster when it loads, at a priority that lets it take over from the normal attack goals. The memory record holds the time of the last hurt, the end time of the current retreat and the earliest time of the next retreat. Every 10 ticks the goal works out the threat (the current target or the remembered attacker), clears the target, picks a point 14 blocks away from the threat in a straight line and moves to it. No mixins are needed.
+
+**Main risks.**
+- It applies to every monster, including bosses such as the Wither, unless a boss filter is built in. Brain-based mobs such as the Warden may ignore goal-based behaviour, which needs checking. A boss fleeing at 35% health is a large, probably unwanted change, so the filter is a build-time decision.
+- It fights with revenge. Revenge re-targets the attacker on its next pass while the retreat goal clears the target every 10 ticks. Without a rule for which one wins, the target can flicker and the mob may re-engage sooner than intended. The simplest rule is that revenge does not run while a retreat is in progress.
+- Decide which threat the mob retreats from: the attacker that just hurt it, or its current target. Retreating from the current target can look wrong when a third party lands the hit, for example a zombie that was attacking a villager and is then hit by a player.
+- The flee point is a straight line. The mob can run into lava, a cliff or cactus.
+- 50 ticks is short. In practice the mob may barely leave melee range before it returns.
+- The hurt window is 120 ticks. A mob that drops to 35% from a single big hit and then waits will not retreat later, because the hurt is stale.
+
+**Suggested config.** `retreatEnabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | A mob running away is obvious. |
+| Cool factor | 3 | It is a nice moment, but it can also look like pathfinding failure. |
+| Balance safety | 2 | Kiting, longer fights and bosses retreating are real risks. Players who rely on finishing a kill may find it tedious. |
+| Ease of implementation | 3 | A custom goal, a threat rule and extra memory fields. It is more involved than a single event. |
+| Performance cost | 4 | Only retreating mobs navigate, and the start check is cheap. The shared periodic pass is counted under revenge. |
+| Believability | 3 | A wounded animal fleeing is believable. A zombie or skeleton doing it is a stretch for vanilla, and bosses doing it is worse. |
+| Vanilla and mod compatibility | 3 | It changes core combat pacing and can clash with combat or boss mods. It is toggleable. |
+
+**Weighted score: 3.10. Adjustment: 0.00. Final score: 3.10. Tier: good fit.**
+
+### 3.4 Flee
+
+**Description.** Passive animals run from three things: a remembered attacker within 10 blocks (`passiveFleeRadius`), the nearest monster within 10 blocks, and a player within 7 blocks (`waryPlayerRadius`) who is sprinting or holding a sword or axe in the main hand (`waryOfArmedPlayers`, default `true`). They flee 10 blocks away at speed 1.25 for at least 30 ticks (1.5 seconds), extend the flee while the threat stays close, and stop when the threat is more than 15 blocks away. Leashed animals, animals that are riding something, and animals in love are skipped. Tamed pets do not treat their owner as a threat. The flag is `fleeEnabled`, default `true`.
+
+**How the player notices it.** Cows, pigs and sheep bolt before you swing if you sprint at them with a sword. They also scatter when a zombie is nearby. Tamed wolves and cats do not run from their owner.
+
+**Implementation sketch.** The custom flee goal is added to every animal when it loads. To find the threat it checks the remembered attacker first, then looks for the nearest monster and the nearest player in a box around the animal, and picks the nearest of those. A small rule decides whether a player counts as threatening. The destination is a point 10 blocks away from the threat in a straight line. No mixins are needed.
+
+**Main risks.**
+- The threat check runs every tick for every animal with the goal and performs up to three entity queries each time. That is the biggest performance risk in the mod. A large animal farm pays for it constantly. Decide on an interval between checks, or on event-driven triggers, before building.
+- Any monster within 10 blocks counts, even through a wall or in a cage. Animals near a caged zombie or a spawner may never settle. A line-of-sight check or a settling rule is needed.
+- An animal with a rider, such as a saddled pig or horse, is not the same as an animal that is riding something, so the goal can fight the rider's steering. Add a check for having a rider.
+- Tamed horses are not covered by the vanilla owner check, which applies to pets such as wolves and cats. Without an owner check for horses, a player holding a sword near their own horse may scare it.
+- The flee point is a straight line. Animals can run into water, lava, cliffs or fences.
+- Armed players within 7 blocks are enough to scare animals, even if the player is walking and not looking at them. This can make farms and pens annoying.
+- The goal only applies to animals. Fish and squid are not included.
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 5 | This is a 5 because animals running before you hit them is immediately visible, and the cause is easy to read. |
+| Cool factor | 3 | It is a nice detail, but not a story moment on its own. |
+| Balance safety | 3 | Passive mobs are not a threat, but making them hard to catch can frustrate hunting and farms. It is toggleable and tunable. |
+| Ease of implementation | 4 | One goal plus a few simple rules. No mixins. |
+| Performance cost | 2 | Per-tick entity queries for every animal scale badly. This is the main reason it is not higher. |
+| Believability | 4 | Prey animals avoiding threats is believable. Fleeing from a monster through a wall is not. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. It changes vanilla animal behaviour, which may surprise farm or animal mods. |
+
+**Weighted score: 3.60. Adjustment: 0.00. Final score: 3.60. Tier: good fit.**
+
+### 3.5 Summary
+
+| Mechanic | Impact | Cool | Balance | Ease | Perf | Believ. | Compat | Weighted | Adjustment | Final | Tier |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Revenge | 3 | 3 | 4 | 5 | 3 | 4 | 4 | 3.65 | 0.00 | 3.65 | Good fit |
+| Reinforcements | 4 | 4 | 3 | 4 | 4 | 4 | 4 | 3.80 | 0.00 | 3.80 | Good fit |
+| Retreat | 4 | 3 | 2 | 3 | 4 | 3 | 3 | 3.10 | 0.00 | 3.10 | Good fit |
+| Flee | 5 | 3 | 3 | 4 | 2 | 4 | 4 | 3.60 | 0.00 | 3.60 | Good fit |
+
+## 4. New mechanic ideas
+
+The ideas below are sketches, not commitments. Each one lists the player-facing effect, a technical sketch, the main risks, suggested config options and grades. Where I am unsure whether the current Minecraft or Fabric API makes something cheap, the sketch says so. The grades use the criteria and weights from section 2.
+
+### 4.1 Flanking and encircling
+
+**Description.** When several hostile mobs of the same type share a target, they pick different approach angles instead of stacking in a line. Each mob aims for a point offset to the left, right or behind the target. The group looks like it is trying to surround the player.
+
+**How the player notices it.** In a group fight, zombies approach from two or three sides instead of forming a conga line. It is most obvious in open terrain and around a player who is backing away.
+
+**Implementation sketch.** Keep a per-mob "flank slot" in memory, assigned from the number of nearby allies with the same target. A custom `Goal` replaces or wraps the melee approach and picks a point on a circle around the target. This needs shared group state, though a simple version can derive the slot from the mob's UUID hash and the ally count. Whether vanilla pathfinding can express "approach from the side" without a custom `PathNavigation` is uncertain.
+
+**Main risks.** Surrounding a player is strong and can feel unfair in caves. Mobs may jitter between slots. Pathfinding may not reach the chosen point. It can clash with other AI mods.
+
+**Suggested config.** `flankEnabled` (true), `flankRadius` (12), `maxFlankers` (6), `flankAngleSpread` (120 degrees).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | Being surrounded is obvious. |
+| Cool factor | 4 | It reads as coordinated hunting. |
+| Balance safety | 2 | Multiple angles make escape much harder, especially with reinforcements. |
+| Ease of implementation | 2 | Needs group state and custom approach points. Vanilla goals do not expose slots. |
+| Performance cost | 3 | Group queries and per-mob target points, but only for mobs in combat. |
+| Believability | 4 | Pack predators do this. Zombies less so, but it still reads as intent. |
+| Vanilla and mod compatibility | 3 | Changes combat movement and may clash with other AI mods. |
+
+**Weighted score: 3.15. Adjustment: 0.00. Final score: 3.15. Tier: good fit.**
+
+### 4.2 Front and back line
+
+**Description.** Ranged mobs such as skeletons hold position behind melee allies instead of walking into melee range. If a melee ally is between the skeleton and the target, the skeleton stops and shoots. If the player pushes past the melee line, the skeleton repositions. Melee allies also bunch together in front, so zombies form a loose block rather than a single line and the skeletons use that block as a moving shield. Skeletons aim past their allies, so they do not shoot them.
+
+**How the player notices it.** Skeleton groups feel organised: zombies clump in front and skeletons stay behind the clump. You have to break the line to reach the archers.
+
+**Implementation sketch.** A `Goal` for `RangedAttackMob` that looks for a nearby melee ally with the same target and keeps that ally between itself and the target. It can reuse the existing `RangedAttackGoal` for firing and add only a positioning goal. Line-of-sight checks are standard. A small cohesion rule can pull melee allies toward the group centre; the ranged goal then reads the nearest screen. The hard part is stopping two skeletons from choosing the same spot.
+
+**Main risks.** Skeletons may stop shooting while repositioning. Tight caves leave no room for a back line. Clumping makes area attacks and sweep attacks stronger against the mobs, and a tight group can block its own path. It makes ranged groups stronger.
+
+**Suggested config.** `battleLinesEnabled` (true), `rangedStandoffDistance` (8), `maxLineAllies` (4), `meleeCohesionEnabled` (true), `cohesionRadius` (6).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Visible in mixed groups, easy to miss in a solo fight. |
+| Cool factor | 3 | It looks tactical, but quietly. |
+| Balance safety | 3 | Stronger groups, but the player can still break the line. |
+| Ease of implementation | 3 | A custom positioning goal on top of the existing ranged attack. |
+| Performance cost | 3 | Ally queries for ranged mobs in combat. |
+| Believability | 4 | Ranged units staying behind melee is a real tactic. |
+| Vanilla and mod compatibility | 4 | Server-side, no client, limited overlap. |
+
+**Weighted score: 3.15. Adjustment: 0.00. Final score: 3.15. Tier: good fit.**
+
+### 4.3 Searching the last-seen position
+
+**Description.** When a mob loses sight of its target, it goes to the last place it saw the target and looks around for a few seconds. It may choose a nearby spot with a clear line of sight to that position instead of standing on the exact block, so it can attack if the target is still there. It does not know where the target moved after it broke line of sight. When it reaches the position and cannot see the target, or can see that the target is not there, it stops searching and returns to normal behaviour. This replaces instant forgetting with a short, bounded search.
+
+**How the player notices it.** You break line of sight behind a wall, and the zombie walks to the corner where it last saw you, checks the likely angle, then leaves when you are not there. Hiding still works if you move away.
+
+**Implementation sketch.** Store the last-seen position and time in the mob's memory record. A `Goal` moves to that position, or to a nearby candidate with line of sight to it, then plays a look-around behaviour by rotating the look control or wandering in a small radius. Before re-targeting, check line of sight to the target, not just distance. No mixins are needed. The main uncertainty is how to make the mob look around convincingly and how to pick a good attack position without a custom pathfinder.
+
+**Main risks.** Mobs may cluster at the last-seen spot. The search can keep a mob in a fight longer than expected. It may interact with vanilla `HurtByTargetGoal`. Revenge and reinforcements re-target through walls unless they get the same line-of-sight check, so this search does not remove clairvoyance on its own. A longer patrol after the search is covered in 4.21.
+
+**Suggested config.** `searchEnabled` (true), `searchDurationTicks` (100), `searchRadius` (8), `searchMemorySeconds` (30), `searchRequiresLineOfSight` (true), `searchAttackPosition` (true).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable when hiding, less so in open combat. |
+| Cool factor | 4 | "It is looking for me" is a strong moment. |
+| Balance safety | 4 | Adds tension without a large power increase. |
+| Ease of implementation | 3 | One new memory field and a goal. |
+| Performance cost | 4 | No per-tick scans. Only mobs that lost a target search. |
+| Believability | 4 | Animals and hunters search for lost prey. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. |
+
+**Weighted score: 3.65. Adjustment: 0.00. Final score: 3.65. Tier: good fit.**
+
+### 4.4 Threat assessment
+
+**Description.** A mob looks at the opponent's armour, main-hand weapon, health and nearby allies before deciding to attack, wait for help or back off. A lone zombie may hesitate against a fully armoured player, while three zombies may commit. The decision is coarse and readable, not a full combat sim.
+
+**How the player notices it.** Mobs sometimes hold back when you are clearly stronger, and press when they outnumber you. It is subtle but changes how groups feel.
+
+**Implementation sketch.** A pure helper takes armour value, weapon tag, health fraction, ally count and enemy count, and returns attack, wait or retreat. Hook it into targeting or a short "evaluate" goal. It needs no mixins, but it touches vanilla targeting, so the integration point matters.
+
+**Main risks.** Mobs may refuse to fight, which feels broken. It can trivialise fights for geared players. Bad thresholds can make mobs suicidally brave or cowardly.
+
+**Suggested config.** `threatAssessmentEnabled` (true), `threatArmourWeight` (0.5), `threatAllyWeight` (0.5), `threatHesitationTicks` (40).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Players notice hesitation, but may read it as a bug. |
+| Cool factor | 4 | It makes mobs feel like they are thinking. |
+| Balance safety | 3 | Can make fights too easy or too swingy depending on tuning. |
+| Ease of implementation | 2 | Many inputs and a delicate integration with targeting. |
+| Performance cost | 3 | Small per-mob checks, but they run in combat. |
+| Believability | 4 | Animals do assess threats. |
+| Vanilla and mod compatibility | 3 | Changes targeting, which many mods also touch. |
+
+**Weighted score: 3.15. Adjustment: 0.00. Final score: 3.15. Tier: good fit.**
+
+### 4.5 Retreating to recover
+
+**Description.** A hurt mob does not just run for two seconds. It breaks line of sight, waits out of range, and only returns when it has recovered enough or after a fixed rest. This is an extension of the core retreat, not a separate behaviour. It gives the retreat a purpose beyond a short pause.
+
+**How the player notices it.** A wounded zombie disappears behind a tree or a corner, waits, then comes back. If you chase it, it keeps running. If you leave, it may return later.
+
+**Implementation sketch.** Reuse the retreat timers in the mob's memory record and the retreat goal from 3.3. Add a recovering state, a health threshold to re-engage, and a safe-spot search. Natural health regeneration is not available to most mobs, so recovery would mean waiting or regenerating only if the mob has a regeneration effect. That limitation should be decided before implementation.
+
+**Main risks.** Long chases become tedious. Mobs may hide forever. It overlaps the core retreat and could make fights drag.
+
+**Suggested config.** `recoverEnabled` (true), `recoverHealthFraction` (0.6), `recoverMaxTicks` (200), `recoverSafeDistance` (16).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable, but similar to the core retreat. |
+| Cool factor | 3 | A smarter retreat, not a new idea. |
+| Balance safety | 2 | Longer fights and more kiting. |
+| Ease of implementation | 3 | Builds on the core retreat, but needs a recovery rule. |
+| Performance cost | 4 | Only for retreating mobs. |
+| Believability | 4 | Wounded animals rest and return. |
+| Vanilla and mod compatibility | 3 | Changes combat pacing. |
+
+**Weighted score: 3.00. Adjustment: -0.10. Final score: 2.90. Tier: weak fit.**
+
+It builds on retreat, which has a balance grade of 2 and has to share its target with revenge, so its score assumes a base that needs careful decisions before it works well. The deduction reflects that dependency; it is not larger because the idea itself is sound once the base is solid.
+
+### 4.6 Strength in numbers
+
+**Description.** A mob compares the number of nearby allies with the number of nearby players. A lone mob backs away from a group, while a group stands its ground or attacks. The rule is simple and local, so it stays readable.
+
+**How the player notices it.** A single zombie backs off when three players approach. A pack of five zombies holds its ground. It makes group size matter.
+
+**Implementation sketch.** Count allies and players in a radius around the mob, then adjust target selection or retreat thresholds. The comparison is a pure rule and easy to test. The cost is an entity query per evaluation, so cache the counts for a few ticks.
+
+**Main risks.** Mobs may flee too often, making fights feel empty. Counting players through walls can produce odd courage. It can stack with reinforcements and become chaotic.
+
+**Suggested config.** `numbersEnabled` (true), `numbersRadius` (12), `numbersAdvantage` (2), `numbersCheckTicks` (20).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | Group behaviour changes are visible. |
+| Cool factor | 4 | It makes numbers feel meaningful. |
+| Balance safety | 3 | Can make fights too easy or too hard depending on the threshold. |
+| Ease of implementation | 3 | Simple counts, but needs a caching layer. |
+| Performance cost | 3 | Periodic AABB queries. |
+| Believability | 4 | Animals and people do read numbers. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. |
+
+**Weighted score: 3.55. Adjustment: 0.00. Final score: 3.55. Tier: good fit.**
+
+### 4.7 Villagers run to the nearest iron golem
+
+**Description.** When a villager is threatened, it runs toward the nearest iron golem instead of only panicking in place. If no golem is nearby, it uses the normal flee behaviour. This makes villages feel like they have a plan.
+
+**How the player notices it.** During a raid or a zombie attack, villagers cluster around the golem. It is easy to see and easy to understand.
+
+**Implementation sketch.** A `Goal` for `Villager` that finds the nearest `IronGolem` within a radius and moves to it. Villagers already have panic and avoid goals, so this can be a higher-priority goal while a threat is near. The golem already targets hostile mobs, so no new combat code is needed.
+
+**Main risks.** Villagers may bunch up and block each other. They may run past a closer safe house. Golems can be kited away, leaving the villagers exposed.
+
+**Suggested config.** `villageShelterEnabled` (true), `golemSearchRadius` (24), `villagerShelterDuration` (200).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | Visible in every raid. |
+| Cool factor | 4 | Villagers acting with a plan is a good moment. |
+| Balance safety | 3 | Makes villages safer, which can trivialise raids or make them longer. |
+| Ease of implementation | 3 | A goal plus a golem query. |
+| Performance cost | 3 | Queries only for panicking villagers. |
+| Believability | 4 | People run to defenders. |
+| Vanilla and mod compatibility | 4 | Server-side, fits vanilla village design. |
+
+**Weighted score: 3.55. Adjustment: 0.00. Final score: 3.55. Tier: good fit.**
+
+### 4.8 Animals spread the alarm
+
+**Description.** When one animal starts to flee, other animals of the same type nearby also start to flee, even if they have not seen the threat. The herd reacts as a group. The effect fades after a short time and does not chain forever.
+
+**How the player notices it.** You approach one cow and the whole field bolts. It is one of the most visible changes in the list.
+
+**Implementation sketch.** On flee start, query `Animal` entities of the same type in a radius and give them a short alarm memory or a direct flee trigger. Reuse the reinforcement query pattern. It needs a cap and a cooldown to avoid a permanent stampede.
+
+**Main risks.** Hunting becomes harder. Large farms may constantly stampede. The alarm can spread through walls.
+
+**Suggested config.** `herdAlarmEnabled` (true), `herdAlarmRadius` (12), `herdAlarmMax` (8), `herdAlarmCooldownTicks` (100).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 5 | This is a 5 because a whole herd moving at once is impossible to miss. |
+| Cool factor | 4 | It is a classic herd moment. |
+| Balance safety | 3 | Passive mobs only, but harder hunting and farms. |
+| Ease of implementation | 4 | Reuses the reinforcement query and the memory record. |
+| Performance cost | 3 | One query per flee start, with a cap. Panic can still spread. |
+| Believability | 5 | This is a 5 because herd animals really do this. The alarm is local and short, so it does not remove the player's ability to hunt. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. |
+
+**Weighted score: 4.00. Adjustment: 0.00. Final score: 4.00. Tier: strong fit.**
+
+### 4.9 Parents defend young
+
+**Description.** Hitting a baby animal makes nearby adults of the same species turn on the attacker. Adults without an attack goal would need one added, so this changes passive mobs into occasional threats. It is memorable but risky.
+
+**How the player notices it.** You hit a baby cow and the adults nearby come at you. It is surprising the first time.
+
+**Implementation sketch.** On damage to a baby `AgeableMob`, find nearby adults of the same type and give them a temporary attack goal or set their target. Passive mobs do not have melee goals by default, so this needs a small custom goal and a damage source. It is doable, but it touches combat for species that were never meant to fight.
+
+**Main risks.** Cows and pigs attacking players is odd. Farms become dangerous. It can be exploited to pull animals into a fight. It may clash with mods that add passive animals.
+
+**Suggested config.** `defendYoungEnabled` (false), `defendYoungRadius` (10), `defendYoungDamage` (2.0), `defendYoungDurationTicks` (100).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | A parent charging is memorable. |
+| Cool factor | 4 | It is a strong story moment. |
+| Balance safety | 2 | Turning passive mobs into attackers can be unfair and breaks farm expectations. |
+| Ease of implementation | 2 | Needs a new attack goal for mobs that have none. |
+| Performance cost | 4 | Only on damage to a baby. |
+| Believability | 4 | Real parents defend young, but cows charging a player is a stretch. |
+| Vanilla and mod compatibility | 3 | Changes passive mob behaviour and may clash with animal mods. |
+
+**Weighted score: 3.25. Adjustment: 0.00. Final score: 3.25. Tier: good fit.**
+
+### 4.10 Shelter from sunlight
+
+**Description.** Undead mobs that would burn in daylight move toward shade, water or a roof before they catch fire. They do not become smarter fighters; they just avoid a predictable death. This keeps undead around during the day and makes the world feel more alive.
+
+**How the player notices it.** Zombies and skeletons linger under trees or in water instead of burning away at sunrise. Some may seek a cave mouth.
+
+**Implementation sketch.** A goal for undead that checks daylight and finds a nearby shaded block or water. Shade detection is the hard part: checking skylight at candidate blocks can be expensive. A simple version could target water or a block with a roof above it within a small radius. I am not sure the current API exposes a cheap "is this spot shaded" query; this needs a prototype.
+
+**Main risks.** Undead survive the day and accumulate. Shade searches are expensive if naive. It changes a core vanilla rule.
+
+**Suggested config.** `sunShelterEnabled` (true), `sunShelterRadius` (8), `sunShelterSearchTicks` (40).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | Daytime undead behaviour is very visible. |
+| Cool factor | 4 | It makes undead feel like they want to survive. |
+| Balance safety | 3 | More surviving undead can make the surface harder, but it also removes free daytime cleanup. |
+| Ease of implementation | 3 | A goal is easy; cheap shade detection is not. |
+| Performance cost | 2 | Naive shade searches are costly. |
+| Believability | 4 | Avoiding burning is believable. |
+| Vanilla and mod compatibility | 3 | Changes daylight burning, a vanilla rule. |
+
+**Weighted score: 3.40. Adjustment: 0.00. Final score: 3.40. Tier: good fit.**
+
+### 4.11 Keeping distance
+
+**Description.** Ranged mobs back away when a player gets too close, then shoot again once there is space. They do not kite forever; they stop at a maximum distance or when cornered. This makes skeletons feel like they understand their weapon.
+
+**How the player notices it.** A skeleton steps back as you close in, and you have to corner it to land hits.
+
+**Implementation sketch.** A `Goal` for `RangedAttackMob` that moves away when the target is within a minimum distance, with a cap. Reuse the flee-point rule from flee and retreat for direction. It can run alongside the existing ranged attack goal, with the MOVE flag priority managed to avoid conflicts.
+
+**Main risks.** Skeletons that kite are hard to melee and can be frustrating. They may back into hazards. In tight spaces the goal does nothing.
+
+**Suggested config.** `rangedKiteEnabled` (true), `rangedMinDistance` (4), `rangedMaxDistance` (12), `rangedKiteSpeed` (1.1).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable, but only for ranged mobs. |
+| Cool factor | 3 | It reads as competence. |
+| Balance safety | 2 | Kiting ranged mobs are a known frustration. |
+| Ease of implementation | 3 | A positioning goal on top of ranged attack. |
+| Performance cost | 4 | Only ranged mobs in combat. |
+| Believability | 4 | Ranged fighters keep distance. |
+| Vanilla and mod compatibility | 3 | Changes a core combat matchup. |
+
+**Weighted score: 3.00. Adjustment: 0.00. Final score: 3.00. Tier: good fit.**
+
+### 4.12 Dodging projectiles
+
+**Description.** Mobs try to sidestep an arrow or trident that is about to hit them. The dodge is short and has a cooldown, so it is not a guaranteed miss. It makes ranged combat feel less one-sided.
+
+**How the player notices it.** You shoot a zombie and it steps aside. Sometimes it fails, which keeps it fair.
+
+**Implementation sketch.** Detect nearby projectiles that are heading toward the mob, then move sideways for a few ticks. This needs a per-tick or per-few-ticks projectile query, or a projectile spawn event if one exists. I am not sure there is a cheap Fabric event for "projectile is about to hit"; a short-radius query is the fallback. This is the least certain sketch in the list.
+
+**Main risks.** Missing repeatedly is frustrating. It weakens bows, a core tool. Per-tick projectile scans are expensive. It may look silly for slow mobs.
+
+**Suggested config.** `dodgeEnabled` (false), `dodgeChance` (0.35), `dodgeRadius` (3), `dodgeCooldownTicks` (40).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Visible when it happens. |
+| Cool factor | 4 | Dodging is a strong moment. |
+| Balance safety | 2 | Can make ranged combat unreliable. |
+| Ease of implementation | 2 | Projectile detection and timing are fiddly. |
+| Performance cost | 2 | Per-tick scans around each mob. |
+| Believability | 3 | Some creatures dodge, but zombies less so. |
+| Vanilla and mod compatibility | 3 | Changes ranged combat and may clash with combat mods. |
+
+**Weighted score: 2.75. Adjustment: 0.00. Final score: 2.75. Tier: weak fit.**
+
+### 4.13 Hide and ambush
+
+**Description.** A creeper stays out of sight while the player is looking, then approaches from behind or from cover when the player looks away. It waits for the right moment instead of walking straight at the player. This is a horror beat, and it is deliberately unfair.
+
+**How the player notices it.** You turn around and a creeper is suddenly close. Or you hear it and cannot see it.
+
+**Implementation sketch.** A goal that checks line of sight to the player and moves to cover or holds still when seen. Line-of-sight checks are cheap enough, but finding good cover and timing the approach is complex. It may need custom navigation or several candidate points.
+
+**Main risks.** Creepers are already lethal. An ambush with no warning is very likely to frustrate, especially with no sound cue. It is hard to tune and hard to test.
+
+**Suggested config.** `ambushEnabled` (false), `ambushMinDistance` (6), `ambushWaitTicks` (100), `ambushChance` (0.25).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | A creeper appearing behind you is very noticeable. |
+| Cool factor | 5 | This is a 5 because it is the most retellable idea in the list. |
+| Balance safety | 1 | This is a 1 because an unseen creeper is close to an unavoidable death, and the mod should not make the game unfair in an obvious way. |
+| Ease of implementation | 2 | Sightline checks, cover search and timing. |
+| Performance cost | 3 | Line-of-sight and cover checks for creepers only. |
+| Believability | 2 | A creeper that understands sightlines is gamey, not animal-like. |
+| Vanilla and mod compatibility | 2 | Fights vanilla creeper design and can clash with horror or AI mods. |
+
+**Weighted score: 2.90. Adjustment: 0.00. Final score: 2.90. Tier: weak fit.**
+
+### 4.14 Place memory
+
+**Description.** Mobs avoid a spot where several of their kind died recently. The memory is local and temporary. It makes a kill zone feel like a kill zone, without changing combat stats.
+
+**How the player notices it.** After you kill a group of zombies in a corridor, new zombies hesitate or path around it for a while. Farms may slow down.
+
+**Implementation sketch.** Keep a small map of death positions per dimension, with a decay timer, and add a goal or path cost that avoids those spots. Persistence across restarts needs saved world data, which is more work. A session-only version is much easier. I am not sure how to add a path cost without custom navigation; a simple avoidance goal may be enough.
+
+**Main risks.** Mobs may refuse to enter farms or traps. The map can grow. Persistent data needs care. It may clash with spawner or farm mods.
+
+**Suggested config.** `placeMemoryEnabled` (true), `placeMemoryRadius` (8), `placeMemoryDecaySeconds` (300), `placeMemoryThreshold` (3).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable around kill zones, invisible elsewhere. |
+| Cool factor | 4 | The world remembering deaths is a good idea. |
+| Balance safety | 4 | It does not make mobs stronger. It may make farms less efficient, which is a player convenience issue, not fairness. |
+| Ease of implementation | 2 | Persistent position data and avoidance are not trivial. |
+| Performance cost | 3 | A small map and lookups, but path avoidance can be expensive. |
+| Believability | 4 | Animals avoid places where others died. |
+| Vanilla and mod compatibility | 3 | Can interfere with farms and spawners. |
+
+**Weighted score: 3.35. Adjustment: 0.00. Final score: 3.35. Tier: good fit.**
+
+### 4.15 Giving up
+
+**Description.** A chase ends after a time or distance limit. The mob stops, looks around, and returns to normal behaviour. It does not follow a player across the world forever. This is a quality-of-life rule more than a combat trick.
+
+**How the player notices it.** You run away and the zombie eventually stops instead of trailing you for minutes. It makes escape feel real.
+
+**Implementation sketch.** Track chase start time and distance in the mob's memory record, reset on a new hit, and clear the target when either limit is exceeded. The rule is pure and testable. No mixins.
+
+**Main risks.** Players may use it to cheese mobs by running in circles. The limit must be generous enough that normal fights are unaffected.
+
+**Suggested config.** `giveUpEnabled` (true), `giveUpSeconds` (30), `giveUpDistance` (48), `giveUpCooldownTicks` (100).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Players notice when a chase ends, but not every fight. |
+| Cool factor | 2 | Useful, not exciting. |
+| Balance safety | 5 | This is a 5 because it can only reduce frustration. It makes the game slightly easier, but it cannot make it unfair or trivial in an obvious way. |
+| Ease of implementation | 4 | Timers and a target clear. |
+| Performance cost | 5 | This is a 5 because it stores a couple of numbers per mob and does no entity scans. |
+| Believability | 4 | Predators give up when prey is gone. |
+| Vanilla and mod compatibility | 4 | Fits vanilla and is easy to toggle. |
+
+**Weighted score: 3.70. Adjustment: +0.10. Final score: 3.80. Tier: good fit.**
+
+The grades treat this as one quiet rule, but it also stops revenge, search and retreat from turning every chase into an endless one. The bonus is small because the rule itself is simple and easy to toggle.
+
+### 4.16 Danger-aware pathing
+
+**Description.** Fleeing and retreating mobs avoid cliffs, lava, cactus and deep water when choosing a direction. They may still take a risky path if there is no alternative. The aim is to stop mobs from killing themselves in obvious ways.
+
+**How the player notices it.** Mobs in the Nether stop walking into lava while fleeing. Animals do not run off cliffs as often. It is subtle until you notice it.
+
+**Implementation sketch.** Add hazard checks to the flee or retreat destination selection, or wrap navigation with a custom pathfinder. Checking a few candidate directions for hazards is manageable. Changing the pathfinder itself is much harder and risks clashing with other mods. I am not sure a custom `PathNavigation` is practical without mixins; a candidate-point filter is the safer first version.
+
+**Main risks.** Avoidance can trap mobs in corners. Pathfinding hooks are fragile. Extra block checks add cost.
+
+**Suggested config.** `safePathingEnabled` (true), `hazardCheckRadius` (4), `hazardCheckTicks` (10).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable when it prevents a silly death. |
+| Cool factor | 3 | It is sensible, not spectacular. |
+| Balance safety | 4 | Prevents mob self-destruction. It slightly helps players who rely on lava traps, but that is a minor loss. |
+| Ease of implementation | 2 | Pathfinding changes are fragile. |
+| Performance cost | 2 | Block checks per candidate or path node. |
+| Believability | 4 | Animals avoid danger. |
+| Vanilla and mod compatibility | 3 | Pathfinding hooks can clash. |
+
+**Weighted score: 3.05. Adjustment: 0.00. Final score: 3.05. Tier: good fit.**
+
+### 4.17 Pack hunting
+
+**Description.** Predators such as wild wolves, foxes and hoglins coordinate when hunting animals. One moves to cut off the prey while the others chase. The behaviour is limited to a small group and a short range. It is flanking, but for predators against animals rather than monsters against players.
+
+**How the player notices it.** You see a wolf pack split up around a sheep. Or your own animals get cornered more often.
+
+**Implementation sketch.** Reuse the flanking group state, but only for predator types and prey targets. A simple version assigns each hunter a side offset. The hard part is choosing prey and avoiding conflicts with vanilla wolf AI, which is already complex.
+
+**Main risks.** Wolves may become too effective and wipe out local animals. It can clash with tame wolf behaviour. It overlaps flanking.
+
+**Suggested config.** `packHuntEnabled` (true), `packHuntRadius` (16), `packHuntMax` (4), `packHuntPreyTypes` (sheep, rabbit, chicken).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Visible if you watch animals, easy to miss otherwise. |
+| Cool factor | 4 | Pack hunting is a strong nature moment. |
+| Balance safety | 3 | Can depopulate animals near wolves, but the effect is local. |
+| Ease of implementation | 2 | Group state plus predator and prey rules. |
+| Performance cost | 3 | Group queries for predators only. |
+| Believability | 4 | Pack hunters do this. |
+| Vanilla and mod compatibility | 3 | Wolf AI is complex and other mods touch it. |
+
+**Weighted score: 3.15. Adjustment: -0.10. Final score: 3.05. Tier: good fit.**
+
+Once flanking exists, this is a narrower version of the same idea with a different cast, so it adds less distinct behaviour than its own grades suggest. The deduction is small because pack hunting is cheaper and more believable than full flanking.
+
+### 4.18 Alarm calls you can hear
+
+**Description.** When reinforcements are called or a herd alarms, the mob plays a vanilla sound that players can hear. The sound is the feedback that makes the behaviour readable. It does not add new audio files; it reuses existing mob sounds. This is a supporting mechanic, but it makes the core behaviours much easier to understand.
+
+**How the player notices it.** You hit a zombie and hear a call; the group answers. You approach a herd and hear them panic before you see them run.
+
+**Implementation sketch.** Call `level.playSound` when reinforcements are called and when flee starts, using existing `SoundEvents` for the mob type. Server-side only. If a custom sound is wanted later, that needs a client resource pack, which breaks the no client install property.
+
+**Main risks.** Sound spam in large fights. The wrong sound can be confusing. Volume and cooldown need tuning.
+
+**Suggested config.** `alarmSoundsEnabled` (true), `alarmSoundVolume` (1.0), `alarmSoundCooldownTicks` (40).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 5 | This is a 5 because sound is immediate and works even when the mob is behind you. |
+| Cool factor | 3 | It supports a cool moment more than it creates one. |
+| Balance safety | 4 | No combat effect, but it warns the player, which is fair. |
+| Ease of implementation | 4 | A sound call at the reinforcement and flee trigger points. |
+| Performance cost | 4 | A sound event per alarm, with a cooldown. |
+| Believability | 4 | Animals and mobs make noise when alarmed. |
+| Vanilla and mod compatibility | 5 | This is a 5 because it uses vanilla sounds, runs server-side and needs no client install. |
+
+**Weighted score: 4.05. Adjustment: -0.10. Final score: 3.95. Tier: good fit.**
+
+The cool grade notes that it supports a moment rather than creating one, but the criteria do not capture that its value disappears entirely when reinforcements or flee are off or never trigger. The deduction is small because the feature is cheap and still improves readability when those behaviours do run.
+
+### 4.19 Mobbing: breaching obstacles
+
+**Description.** When a group of hostile mobs cannot reach its target because a wall or other block is in the way, a creeper in the group moves to the obstacle and detonates, opening a path for the others. A lone creeper behaves as it does in vanilla. The behaviour only starts when at least one ally with the same target is nearby, so it reads as group work rather than random explosions.
+
+**How the player notices it.** You hide in a house or behind a wall. Zombies gather outside, a creeper walks up to the wall, and the blast opens a hole for the group. It is dramatic, and the cause is easy to read.
+
+**Implementation sketch.** A `Goal` for `Creeper` that checks for a shared target and a nearby ally, then looks for a destructible block between the group and the target. If it finds one, it moves to the block and triggers its normal explosion. Short raycasts and block-state checks are standard. The uncertain parts are choosing the right block, stopping the creeper from blowing up ordinary terrain, and controlling the fuse without a mixin. A first version could limit the behaviour to blocks with low blast resistance and a small search radius.
+
+**Main risks.** It destroys terrain and player builds, which is a large change even if vanilla creepers can do it. It can kill the creeper and its allies, and it may be used to grief. Protected areas and creeper or griefing mods may not expect it. Tuning the trigger so it does not fire in every fight is hard.
+
+**Suggested config.** `breachEnabled` (false), `breachMinGroup` (3), `breachRadius` (6), `breachCheckTicks` (20), `breachMaxBlastResistance` (3.0).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 4 | An explosion opening your wall is obvious. |
+| Cool factor | 4 | A group using a creeper as a breaching charge is memorable. |
+| Balance safety | 2 | It removes cover and can destroy builds or kill the player through a wall. |
+| Ease of implementation | 2 | Needs group state, block selection and control of the explosion. |
+| Performance cost | 3 | Checks only for creepers in a group with a target, on an interval. |
+| Believability | 3 | Creepers explode, but a deliberate breach is gamey. |
+| Vanilla and mod compatibility | 3 | Server-side and toggleable, but terrain damage can clash with protection and griefing mods. |
+
+**Weighted score: 3.05. Adjustment: 0.00. Final score: 3.05. Tier: good fit.**
+
+### 4.20 Advancing under cover
+
+**Description.** A hostile mob with a target tries to keep a solid block or a terrain feature between itself and the player for as much of its approach as possible, then breaks cover to attack. It does not stay hidden forever; cover is a way to get closer, not a new ambush. The behaviour is most visible in ranged fights and around walls, trees and ridges.
+
+**How the player notices it.** A zombie walks along the far side of a wall or behind a row of trees instead of crossing open ground. It comes around the corner when it is close. Skeletons may appear from an unexpected angle.
+
+**Implementation sketch.** A movement goal or waypoint chooser scores a few candidate points around the mob for cover from the target's line of sight, then moves to the best point that is closer to the target. Line-of-sight checks and block raycasts are standard. Re-evaluate every 20 ticks or so, not every tick. The uncertain part is whether vanilla navigation can follow the chosen points without a custom pathfinder; a simple version may only work in open terrain with clear cover.
+
+**Main risks.** Mobs may take long paths and never arrive, which looks like a pathfinding bug. They may stall in open terrain or behind cover and stop threatening the player. Ranged mobs can become much harder to hit. The goal can fight with other movement goals. Cover quality is hard to define and test.
+
+**Suggested config.** `coverApproachEnabled` (false), `coverSearchRadius` (8), `coverCheckTicks` (20), `coverMinDistance` (4), `coverMaxDetour` (12).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Noticeable in some terrain, easy to miss in open ground. |
+| Cool factor | 4 | A mob using cover is a strong, readable moment. |
+| Balance safety | 3 | It makes mobs harder to hit, but also slower to arrive. |
+| Ease of implementation | 2 | Cover scoring and waypoint navigation are complex. |
+| Performance cost | 3 | A few line-of-sight and block checks per mob on an interval. |
+| Believability | 4 | Soldiers and hunters use cover; zombies less so, but it reads as intent. |
+| Vanilla and mod compatibility | 3 | Changes combat movement and may clash with other AI mods. |
+
+**Weighted score: 3.15. Adjustment: 0.00. Final score: 3.15. Tier: good fit.**
+
+### 4.21 Patrolling the last-seen area
+
+**Description.** After a mob loses sight of its target and searches the last-seen position, some mob types do not give up at once. They patrol a small area around that position for a while, walking between a few points and checking corners, before returning to normal behaviour. The patrol uses the same last-seen memory as 4.3; it is not a second memory system.
+
+**How the player notices it.** You hide behind a wall and see the zombie pacing near where it last saw you, checking the same corners. It eventually leaves. Hiding feels tense but still works.
+
+**Implementation sketch.** Reuse the last-seen position and search fields from 4.3. Add a patrol state with two to four waypoints around the last-seen point, a duration and a give-up rule. Standard navigation can move between the points. The main uncertainty is making the patrol look purposeful instead of like random wandering, and stopping it from looping when the mob cannot reach a point.
+
+**Main risks.** Mobs linger near hiding spots and make stealth frustrating. Patrols can stack with revenge and reinforcements and turn a small mistake into a long fight. Revenge can re-target through walls unless it gets the same line-of-sight check as 4.3; without that check a patrol can be cut short or send the mob to the wrong place. The behaviour overlaps the search in 4.3 and must have a clear timeout. It may keep a mob in an area longer than a player expects.
+
+**Suggested config.** `patrolEnabled` (true), `patrolRadius` (8), `patrolPoints` (3), `patrolDurationTicks` (200), `patrolCooldownTicks` (200).
+
+**Grades.**
+
+| Criterion | Grade | Why |
+|---|---|---|
+| Player-visible impact | 3 | Visible when hiding, less so in open combat. |
+| Cool factor | 4 | A mob pacing the area where it lost you is a strong moment. |
+| Balance safety | 3 | Makes hiding harder and can feel like camping, but the timeout limits it. |
+| Ease of implementation | 3 | Reuses the search state and adds a simple patrol goal. |
+| Performance cost | 4 | Only searching mobs navigate, and there are no per-tick scans. |
+| Believability | 4 | Predators and guards patrol a likely area. |
+| Vanilla and mod compatibility | 4 | Server-side and toggleable. |
+
+**Weighted score: 3.45. Adjustment: 0.00. Final score: 3.45. Tier: good fit.**
+
+## 5. Comparison table
+
+Sorted by final score, highest first. Final score = weighted score + adjustment. Grades use the criteria in section 2. Ties are ordered by section.
+
+| Mechanic | Impact | Cool | Balance | Ease | Perf | Believ. | Compat | Weighted | Adjustment | Final | Tier | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Animals spread the alarm | 5 | 4 | 3 | 4 | 3 | 5 | 4 | 4.00 | 0.00 | 4.00 | Strong fit | Visible herd behaviour. Add with a cap. |
+| Alarm calls you can hear | 5 | 3 | 4 | 4 | 4 | 4 | 5 | 4.05 | -0.10 | 3.95 | Good fit | Cheap, audible feedback; support-only. |
+| Reinforcements | 4 | 4 | 3 | 4 | 4 | 4 | 4 | 3.80 | 0.00 | 3.80 | Good fit | Solid base. Tune the cap. |
+| Giving up | 3 | 2 | 5 | 4 | 5 | 4 | 4 | 3.70 | +0.10 | 3.80 | Good fit | Safe quality-of-life. Low risk. |
+| Revenge | 3 | 3 | 4 | 5 | 3 | 4 | 4 | 3.65 | 0.00 | 3.65 | Good fit | Overlaps vanilla. Needs a sight check. |
+| Searching the last-seen position | 3 | 4 | 4 | 3 | 4 | 4 | 4 | 3.65 | 0.00 | 3.65 | Good fit | Strong next step for memory. Needs a sight check. |
+| Flee | 5 | 3 | 3 | 4 | 2 | 4 | 4 | 3.60 | 0.00 | 3.60 | Good fit | Visible, but the scan cost needs a bound. |
+| Strength in numbers | 4 | 4 | 3 | 3 | 3 | 4 | 4 | 3.55 | 0.00 | 3.55 | Good fit | Good group texture. Tune thresholds. |
+| Villagers run to the nearest iron golem | 4 | 4 | 3 | 3 | 3 | 4 | 4 | 3.55 | 0.00 | 3.55 | Good fit | Fits villages. Watch raid balance. |
+| Patrolling the last-seen area | 3 | 4 | 3 | 3 | 4 | 4 | 4 | 3.45 | 0.00 | 3.45 | Good fit | Keeps hiding tense. Timeout is the key. |
+| Shelter from sunlight | 4 | 4 | 3 | 3 | 2 | 4 | 3 | 3.40 | 0.00 | 3.40 | Good fit | Good idea. Shade search is the risk. |
+| Place memory | 3 | 4 | 4 | 2 | 3 | 4 | 3 | 3.35 | 0.00 | 3.35 | Good fit | Interesting. Persistence is the cost. |
+| Parents defend young | 4 | 4 | 2 | 2 | 4 | 4 | 3 | 3.25 | 0.00 | 3.25 | Good fit | Fun, but unfair. Keep optional. |
+| Flanking and encircling | 4 | 4 | 2 | 2 | 3 | 4 | 3 | 3.15 | 0.00 | 3.15 | Good fit | Cool, but risky and complex. |
+| Front and back line | 3 | 3 | 3 | 3 | 3 | 4 | 4 | 3.15 | 0.00 | 3.15 | Good fit | Mobbing formation: zombies screen skeletons. |
+| Threat assessment | 3 | 4 | 3 | 2 | 3 | 4 | 3 | 3.15 | 0.00 | 3.15 | Good fit | Smart, but easy to misread. |
+| Advancing under cover | 3 | 4 | 3 | 2 | 3 | 4 | 3 | 3.15 | 0.00 | 3.15 | Good fit | Strong movement, but cover search is fiddly. |
+| Retreat | 4 | 3 | 2 | 3 | 4 | 3 | 3 | 3.10 | 0.00 | 3.10 | Good fit | Needs a boss filter and a rule for the revenge conflict. |
+| Danger-aware pathing | 3 | 3 | 4 | 2 | 2 | 4 | 3 | 3.05 | 0.00 | 3.05 | Good fit | Sensible, but pathing is fragile. |
+| Pack hunting | 3 | 4 | 3 | 2 | 3 | 4 | 3 | 3.15 | -0.10 | 3.05 | Good fit | Nature flavour. Redundant with flanking. |
+| Mobbing: breaching obstacles | 4 | 4 | 2 | 2 | 3 | 3 | 3 | 3.05 | 0.00 | 3.05 | Good fit | Dramatic, but destroys terrain. Keep off by default. |
+| Keeping distance | 3 | 3 | 2 | 3 | 4 | 4 | 3 | 3.00 | 0.00 | 3.00 | Good fit | Can frustrate. Tune carefully. |
+| Retreating to recover | 3 | 3 | 2 | 3 | 4 | 4 | 3 | 3.00 | -0.10 | 2.90 | Weak fit | Depends on retreat being solid. Watch kiting. |
+| Hide and ambush | 4 | 5 | 1 | 2 | 3 | 2 | 2 | 2.90 | 0.00 | 2.90 | Weak fit | Great story, bad fairness. |
+| Dodging projectiles | 3 | 4 | 2 | 2 | 2 | 3 | 3 | 2.75 | 0.00 | 2.75 | Weak fit | Fun to watch, annoying to fight. |
+
+## 6. Recommendations
+
+1. Add "Animals spread the alarm" first. It has the highest final score (4.00), is visible and believable, and needs only a cap and a cooldown.
+2. Then add "Alarm calls you can hear" (3.95). It is cheap and safe, but it only supports other behaviours, so it should follow the behaviours it makes readable.
+3. Then add "Giving up" (3.80, tied with reinforcements) and "Searching the last-seen position" (3.65). Both are low risk and testable. The search also needs the line-of-sight check listed under revenge in 3.1.
+4. Add "Patrolling the last-seen area" (3.45) after the search. It builds directly on the same memory and should share its timeout.
+5. Keep revenge, reinforcements and flee on by default. Build them with a clear role for revenge against vanilla `HurtByTargetGoal` and with the line-of-sight check built in. Keep retreat on by default only if the boss filter and the rule for the revenge conflict are built in from the start. Without them, retreat should be off by default.
+6. Make these optional and off by default: parents defend young, hide and ambush, dodging projectiles, keeping distance, threat assessment, and mobbing breaching. They are unfair, easy to misread, damage terrain, or all three.
+7. Make these optional but on by default: flanking, front and back line, strength in numbers, villagers run to golems, shelter from sunlight, place memory and danger-aware pathing. Each changes a core behaviour and needs a toggle. Advancing under cover should start off until the cover search is shown not to stall mobs.
+8. Leave pack hunting until flanking exists. Its final score is 3.05 after the adjustment, and it is a narrower version of flanking. Leave retreating to recover until retreat is built and plays well. Leave hide and ambush and dodging projectiles out for now. Hide and ambush has a balance grade of 1. Dodging is 2.75 and fragile. Mobbing breaching is 3.05 and destroys terrain, so keep it off unless a server asks for it.
+
+## 7. Open questions
+
+- Does revenge change anything a player can notice over vanilla `HurtByTargetGoal`? If not, should it be merged with reinforcements or given a clearer role? Should it check line of sight before re-targeting?
+- Should retreat apply to bosses such as the Wither, and how does it feel in a real fight against them? Does goal-based behaviour affect brain-based mobs such as the Warden at all?
+- Are the per-tick flee queries acceptable on a server with many animals? This needs a profile, not a guess.
+- Do animals near a caged monster or a spawner settle down, or do they panic forever?
+- Is there a cheap shade query for shelter from sunlight, or does it need a custom cache?
+- Can danger-aware pathing be done without a custom pathfinder or a mixin?
+- How much does flanking change pathing in caves, where there is no room to spread out?
+- What is the right reinforcement cap for caves and raids? Six may be too high.
+- Should armed players scare animals only when they are sprinting or approaching, so farmers can hold a sword in peace?
+- Can advancing under cover be done with vanilla navigation, or does it need a custom pathfinder?
+- Should creeper breaching respect protected blocks and stay off by default on servers?
+- How long should a patrol last before it feels like the mob is camping the player?
+- Does the last-seen search need a separate attack-position check, or is the last-seen block enough?
+- Are the weights right? The ranking is sensitive to the 20/20/20 block for impact, cool and balance.
+- Do we agree with the four adjustments, or should some be removed or resized? They are the most subjective part of the document and can be ignored by readers who prefer the weighted scores.

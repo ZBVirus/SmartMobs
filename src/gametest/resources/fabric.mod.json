@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "smartmobs-gametest",
+  "version": "1.0.0",
+  "name": "Smart Mobs game tests",
+  "description": "Game tests for Smart Mobs. Only loaded by the game test run, never shipped.",
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "io.github.zbvirus.smartmobs.gametest.SmartMobsGameTest"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-gametest-api-v1": "*",
+    "smartmobs": "*"
+  }
+}

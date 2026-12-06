@@ -1,0 +1,112 @@
+import groovy.json.JsonSlurper
+
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// The mod version lives in fabric.mod.json; the jar is named after it.
+version = new JsonSlurper().parse(file("src/main/resources/fabric.mod.json")).version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Fabric API and Loom come from the Fabric repository declared in settings.gradle.
+	mavenCentral()
+}
+
+fabricApi {
+	// Creates the "gametest" source set (src/gametest) and the runGameTest task.
+	// Loom also makes `check` depend on runGameTest.
+	configureTests {
+		createSourceSet = true
+		modId = "smartmobs-gametest"
+		enableGameTests = true
+		enableClientGameTests = false
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API modules the mod itself uses, one line each. Also list each module id
+	// under "depends" in src/main/resources/fabric.mod.json. The skeleton uses none;
+	// the first mechanic that needs one adds it here.
+
+	// Unit tests run under Fabric Loader so that Minecraft classes can be loaded.
+	// The BOM pins every JUnit artifact to the same version.
+	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+
+	// The game tests are a separate mod that is only loaded by the game test run.
+	gametestImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+loom {
+	// Keep the development server small enough for a 6 GB machine, and write a
+	// per-test report to build/reports/gametest.xml.
+	runs {
+		gameTest {
+			vmArgs "-Xmx1G", "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/reports/gametest.xml"
+		}
+		server {
+			vmArgs "-Xmx1G"
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(Test).configureEach {
+	useJUnitPlatform()
+	maxHeapSize = "1G"
+}
+
+def jarBaseName = base.archivesName.get()
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${jarBaseName}" }
+	}
+}
+
+// The in-game end to end check in one command: starts a headless dedicated server
+// with the mod and runs the game tests in src/gametest. Fails when a test fails.
+// Loom also makes `check` (and so `build`) depend on runGameTest.
+//
+// The server reads eula.txt from its run directory. Loom's own eula option only
+// covers its client game test run, so the acceptance for this run is written here.
+// Running the game tests means you agree to https://aka.ms/MinecraftEULA.
+def gameTestEulaFile = layout.buildDirectory.file("run/gameTest/eula.txt")
+def acceptGameTestEula = tasks.register("acceptGameTestEula") {
+	description = "Writes eula.txt into the game test run directory."
+	outputs.file gameTestEulaFile
+	doLast {
+		def eulaFile = gameTestEulaFile.get().asFile
+		eulaFile.parentFile.mkdirs()
+		eulaFile.text = "eula=true\n"
+	}
+}
+
+tasks.named("runGameTest") {
+	dependsOn acceptGameTestEula
+}
+
+tasks.register("gameTest") {
+	group = "verification"
+	description = "Runs the game tests against a headless dedicated server."
+	dependsOn tasks.named("runGameTest")
+}

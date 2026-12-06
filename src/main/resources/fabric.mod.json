@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "smartmobs",
+  "version": "0.0.0",
+  "name": "Smart Mobs",
+  "description": "Server-side changes to mob behaviour. Skeleton build: no mechanics yet.",
+  "authors": ["ZBVirus"],
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "server": [
+      "io.github.zbvirus.smartmobs.Startup"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}

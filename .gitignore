@@ -1,0 +1,25 @@
+# Local toolchain (JDK, Gradle, Gradle user home)
+.tools/
+
+# Gradle
+.gradle/
+build/
+
+# Run directories created by Loom's runServer / runClient tasks (worlds, eula.txt, logs)
+run/
+run-server/
+run-client/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+*.hprof
+
+# OS
+.DS_Store
+Thumbs.db
