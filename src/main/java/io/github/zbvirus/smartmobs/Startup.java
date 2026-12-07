@@ -7,13 +7,12 @@ import org.slf4j.Logger;
 
 import net.fabricmc.api.DedicatedServerModInitializer;
 
+import io.github.zbvirus.smartmobs.config.ConfigManager;
+
 /**
  * Server entrypoint. Runs once when a dedicated server starts, before any world is
- * loaded, and records that it ran so that the game tests can check it.
- *
- * <p>This class is a placeholder that exercises the build and test pipeline.
- * Real mechanics live in their own packages and are listed as additional
- * {@code server} entrypoints in {@code fabric.mod.json}.
+ * loaded. It logs the version and registers the parts of the mod that hook into the
+ * server's life, starting with the config in {@code config}.
  */
 public final class Startup implements DedicatedServerModInitializer {
 	/** The version string passed to {@link #start}, or empty if the hook has not run. */
@@ -22,6 +21,7 @@ public final class Startup implements DedicatedServerModInitializer {
 	@Override
 	public void onInitializeServer() {
 		start(SmartMobs.version(), SmartMobs.LOGGER);
+		ConfigManager.init();
 	}
 
 	/**

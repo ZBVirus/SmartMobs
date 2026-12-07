@@ -33,8 +33,9 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	// Fabric API modules the mod itself uses, one line each. Also list each module id
-	// under "depends" in src/main/resources/fabric.mod.json. The skeleton uses none;
-	// the first mechanic that needs one adds it here.
+	// under "depends" in src/main/resources/fabric.mod.json. Only modules the mod uses.
+	implementation(fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version))
+	implementation(fabricApi.module("fabric-command-api-v2", project.fabric_version))
 
 	// Unit tests run under Fabric Loader so that Minecraft classes can be loaded.
 	// The BOM pins every JUnit artifact to the same version.

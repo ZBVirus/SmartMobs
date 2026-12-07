@@ -1,0 +1,429 @@
+package io.github.zbvirus.smartmobs.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import io.github.zbvirus.smartmobs.config.ConfigLoader.LoadResult;
+import io.github.zbvirus.smartmobs.config.ConfigLoader.Outcome;
+import io.github.zbvirus.smartmobs.config.Correction.Reason;
+
+/**
+ * Runs the loader against files in a temporary directory. No server and no Minecraft
+ * class is involved; the game tests cover the loader running inside a real server.
+ */
+class ConfigLoaderTest {
+	private static final ConfigSchema SCHEMA = ConfigOptions.SCHEMA;
+
+	@TempDir
+	Path directory;
+
+	private Path file() {
+		return directory.resolve("smartmobs.json");
+	}
+
+	private Path write(String json) throws Exception {
+		Files.writeString(file(), json, StandardCharsets.UTF_8);
+		return file();
+	}
+
+	/** Writes the defaults, changed by the given replacements, in the form "group.key" = JSON value. */
+	private Path writeDefaultsChanged(String... replacements) throws Exception {
+		JsonObject root = defaultsJson();
+		for (int i = 0; i < replacements.length; i += 2) {
+			String[] path = replacements[i].split("\\.");
+			root.getAsJsonObject(path[0]).add(path[1], JsonParser.parseString(replacements[i + 1]));
+		}
+
+		return write(root.toString());
+	}
+
+	private static JsonObject defaultsJson() {
+		return SmartMobsConfig.defaults(SCHEMA).toJson();
+	}
+
+	private static void assertDefaults(SmartMobsConfig config) {
+		assertEquals(defaultsJson(), config.toJson(), "the config should report the default values");
+	}
+
+	@Test
+	void writesTheDefaultsWhenTheFileIsMissing() throws Exception {
+		Path file = directory.resolve("config").resolve(ConfigLoader.FILE_NAME);
+
+		LoadResult result = ConfigLoader.load(file, SCHEMA);
+
+		assertEquals(Outcome.CREATED, result.outcome());
+		assertTrue(result.errors().isEmpty(), () -> "errors: " + result.errors());
+		assertDefaults(result.config());
+		assertEquals(defaultsJson(), JsonParser.parseString(Files.readString(file)));
+		assertTrue(Files.readString(file).endsWith("\n"), "the file should end with a newline");
+	}
+
+	@Test
+	void roundTripsAValidFileWithoutChangingIt() throws Exception {
+		Path file = writeDefaultsChanged(
+				"general.tickIntervalTicks", "20",
+				"general.worldStageDays", "[1, 2, 3]",
+				"revenge.enabled", "false");
+		String text = Files.readString(file);
+
+		LoadResult result = ConfigLoader.load(file, SCHEMA);
+
+		assertEquals(Outcome.LOADED, result.outcome());
+		assertTrue(result.errors().isEmpty());
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(20, result.config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+		assertEquals(List.of(1, 2, 3), result.config().get(ConfigOptions.WORLD_STAGE_DAYS));
+		assertFalse(result.config().get(ConfigOptions.REVENGE_ENABLED));
+		assertTrue(result.config().get(ConfigOptions.FLEE_ENABLED));
+		assertEquals(1, result.config().get(ConfigOptions.SCHEMA_VERSION_OPTION));
+		assertEquals(text, Files.readString(file), "a valid file must not be rewritten");
+	}
+
+	@Test
+	void missingOptionsUseTheirDefaultsWithoutAWarning() throws Exception {
+		write("{\"revenge\": {\"enabled\": false}}");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertFalse(result.config().get(ConfigOptions.REVENGE_ENABLED));
+		assertEquals(10, result.config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+	}
+
+	@ParameterizedTest(name = "falls back to the default for {1} in {0}")
+	@MethodSource("wrongTypes")
+	void wrongTypeFallsBackToTheDefault(String path, String json) throws Exception {
+		writeDefaultsChanged(path, json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals(path, correction.path());
+		assertEquals(Reason.WRONG_TYPE, correction.reason());
+		assertDefaults(result.config());
+	}
+
+	static Stream<org.junit.jupiter.params.provider.Arguments> wrongTypes() {
+		return Stream.of(
+				// A boolean written as a string, a number and a list.
+				org.junit.jupiter.params.provider.Arguments.of("revenge.enabled", "\"true\""),
+				org.junit.jupiter.params.provider.Arguments.of("revenge.enabled", "1"),
+				org.junit.jupiter.params.provider.Arguments.of("revenge.enabled", "[]"),
+				// An integer written as a string, a fraction, a boolean and null.
+				org.junit.jupiter.params.provider.Arguments.of("general.tickIntervalTicks", "\"10\""),
+				org.junit.jupiter.params.provider.Arguments.of("general.tickIntervalTicks", "10.5"),
+				org.junit.jupiter.params.provider.Arguments.of("general.tickIntervalTicks", "true"),
+				org.junit.jupiter.params.provider.Arguments.of("general.tickIntervalTicks", "null"),
+				org.junit.jupiter.params.provider.Arguments.of("general.tickIntervalTicks", "NaN"),
+				org.junit.jupiter.params.provider.Arguments.of("general.schemaVersion", "1.5")
+		);
+	}
+
+	@Test
+	void aWholeNumberWrittenAsDecimalIsAccepted() throws Exception {
+		writeDefaultsChanged("general.tickIntervalTicks", "20.0");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(20, result.config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+	}
+
+	@ParameterizedTest(name = "clamps {0} to {1}")
+	@MethodSource("outOfRange")
+	void outOfRangeNumbersAreClamped(int written, int expected, String path, String json) throws Exception {
+		writeDefaultsChanged(path, json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals(path, correction.path());
+		assertEquals(Reason.OUT_OF_RANGE, correction.reason());
+		assertEquals(String.valueOf(expected), correction.usedValue());
+		assertEquals(expected, result.config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+	}
+
+	static Stream<org.junit.jupiter.params.provider.Arguments> outOfRange() {
+		return Stream.of(
+				org.junit.jupiter.params.provider.Arguments.of(0, 1, "general.tickIntervalTicks", "0"),
+				org.junit.jupiter.params.provider.Arguments.of(201, 200, "general.tickIntervalTicks", "201"),
+				org.junit.jupiter.params.provider.Arguments.of(-5, 1, "general.tickIntervalTicks", "-5"),
+				org.junit.jupiter.params.provider.Arguments.of(1, 200, "general.tickIntervalTicks", "1e30")
+		);
+	}
+
+	@Test
+	void unknownKeysAndGroupsAreIgnoredWithAWarning() throws Exception {
+		write("{\"general\": {}, \"revenge\": {\"enabled\": true, \"revengeRadius\": 32}, \"oldMechanic\": {\"enabled\": true}}");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		List<Correction> corrections = result.config().corrections();
+		assertEquals(2, corrections.size());
+		assertEquals(new Correction("revenge.revengeRadius", "32", "", Reason.UNKNOWN_KEY, ""), corrections.get(0));
+		assertEquals(Correction.unknownGroup("oldMechanic", "{\"enabled\":true}"), corrections.get(1));
+		assertDefaults(result.config());
+	}
+
+	@Test
+	void aGroupThatIsNotAnObjectUsesTheDefaultsOfItsOptions() throws Exception {
+		write("{\"revenge\": true}");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals(Reason.GROUP_NOT_OBJECT, correction.reason());
+		assertEquals("revenge", correction.path());
+		assertEquals("Config group 'revenge' has the value true, but must be an object. The defaults of its options"
+				+ " are used instead.", correction.message());
+		assertTrue(result.config().get(ConfigOptions.REVENGE_ENABLED));
+	}
+
+	@ParameterizedTest(name = "uses the default list for {0}")
+	@MethodSource("invalidStageDays")
+	void worldStageDaysThatBreakTheRuleUseTheDefault(String json) throws Exception {
+		writeDefaultsChanged("general.worldStageDays", json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals("general.worldStageDays", correction.path());
+		assertEquals(Reason.INVALID, correction.reason());
+		assertEquals(List.of(8, 24, 48), result.config().get(ConfigOptions.WORLD_STAGE_DAYS));
+	}
+
+	static Stream<String> invalidStageDays() {
+		return Stream.of(
+				"[24, 8, 48]",          // not increasing
+				"[8, 8, 48]",           // equal entries
+				"[48, 24, 8]",          // decreasing
+				"[8, 24]",              // too short
+				"[8, 24, 48, 96]",      // too long
+				"[]",                   // empty
+				"[-1, 8, 24]",          // below the minimum
+				"[8, 24, 100001]",      // above the maximum
+				"[8, 24.5, 48]",        // not whole numbers
+				"[8, \"24\", 48]",      // wrong type
+				"24",                   // not a list
+				"null"
+		);
+	}
+
+	@Test
+	void worldStageDaysAtTheLimitsAreAccepted() throws Exception {
+		writeDefaultsChanged("general.worldStageDays", "[0, 1, 100000]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(List.of(0, 1, 100000), result.config().get(ConfigOptions.WORLD_STAGE_DAYS));
+	}
+
+	@Test
+	void invalidJsonIsMovedToABackupAndReplacedWithTheDefaults() throws Exception {
+		Path file = write("{ \"general\": { \"tickIntervalTicks\": ");
+
+		LoadResult result = ConfigLoader.load(file, SCHEMA);
+
+		assertEquals(Outcome.REPLACED, result.outcome());
+		assertEquals(1, result.errors().size());
+		assertTrue(result.errors().getFirst().contains("not valid JSON"), result.errors().getFirst());
+		Path backup = directory.resolve("smartmobs.json.bak");
+		assertEquals(result.backup(), backup);
+		assertEquals("{ \"general\": { \"tickIntervalTicks\": ", Files.readString(backup));
+		assertEquals(defaultsJson(), JsonParser.parseString(Files.readString(file())));
+		assertDefaults(result.config());
+	}
+
+	@ParameterizedTest(name = "replaces a file that holds {0}")
+	@MethodSource("notAnObject")
+	void aFileThatIsNotAnObjectIsReplaced(String json) throws Exception {
+		write(json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(Outcome.REPLACED, result.outcome());
+		assertNotNull(result.backup());
+		assertTrue(Files.exists(directory.resolve("smartmobs.json.bak")));
+		assertDefaults(result.config());
+	}
+
+	static Stream<String> notAnObject() {
+		return Stream.of("", "   ", "[]", "\"text\"", "42", "null", "// comment\n{}");
+	}
+
+	@Test
+	void anExistingBackupIsNotOverwritten() throws Exception {
+		Path first = directory.resolve("smartmobs.json.bak");
+		Path second = directory.resolve("smartmobs.json.bak.1");
+		Files.writeString(first, "older backup");
+
+		ConfigLoader.load(write("broken"), SCHEMA);
+		assertEquals("broken", Files.readString(second));
+		assertEquals("older backup", Files.readString(first));
+
+		ConfigLoader.load(write("broken again"), SCHEMA);
+		assertEquals("broken again", Files.readString(directory.resolve("smartmobs.json.bak.2")));
+		assertEquals("broken", Files.readString(second));
+	}
+
+	@Test
+	void aNewerSchemaVersionIsReplacedWithAWarning() throws Exception {
+		writeDefaultsChanged("general.schemaVersion", "2", "general.tickIntervalTicks", "77");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(Outcome.REPLACED, result.outcome());
+		assertTrue(result.errors().isEmpty());
+		assertEquals(directory.resolve("smartmobs.json.bak"), result.backup());
+		assertEquals(defaultsJson(), JsonParser.parseString(Files.readString(file())));
+		assertEquals(1, result.config().correctionCount());
+
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals(Reason.NEWER_SCHEMA, correction.reason());
+		assertEquals("general.schemaVersion", correction.path());
+		assertEquals("2", correction.badValue());
+		assertEquals("1", correction.usedValue());
+	}
+
+	@Test
+	void aSchemaVersionOutsideTheRangeIsClamped() throws Exception {
+		writeDefaultsChanged("general.schemaVersion", "0");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(Outcome.LOADED, result.outcome());
+		assertEquals(1, result.config().get(ConfigOptions.SCHEMA_VERSION_OPTION));
+		assertEquals(Reason.OUT_OF_RANGE, result.config().corrections().getFirst().reason());
+	}
+
+	@Test
+	void loadingAgainInTheSameProcessSeesTheChangedFile() throws Exception {
+		Path file = writeDefaultsChanged("general.tickIntervalTicks", "20");
+		assertEquals(20, ConfigLoader.load(file, SCHEMA).config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+
+		writeDefaultsChanged("general.tickIntervalTicks", "30", "revenge.enabled", "false");
+		SmartMobsConfig reloaded = ConfigLoader.load(file, SCHEMA).config();
+
+		assertEquals(30, reloaded.get(ConfigOptions.TICK_INTERVAL_TICKS));
+		assertFalse(reloaded.get(ConfigOptions.REVENGE_ENABLED));
+	}
+
+	@Test
+	void everyCorrectionNamesTheKeyTheBadValueAndTheValueUsed() throws Exception {
+		write("{\"general\": {\"tickIntervalTicks\": 1000, \"worldStageDays\": [1]},"
+				+ " \"revenge\": {\"enabled\": \"yes\", \"unknown\": 1}, \"other\": {}}");
+		SmartMobsConfig config = ConfigLoader.load(file(), SCHEMA).config();
+
+		assertEquals(5, config.correctionCount());
+		for (Correction correction : config.corrections()) {
+			String message = correction.message();
+			assertTrue(message.contains(correction.path()), message);
+			assertTrue(message.contains(correction.badValue()), message);
+			if (!correction.usedValue().isEmpty()) {
+				assertTrue(message.contains(correction.usedValue()), message);
+			}
+		}
+
+		assertEquals("Config option 'general.tickIntervalTicks' has the value 1000, which is outside the allowed range "
+				+ "(a whole number from 1 to 200). Using 200 instead.", config.corrections().getFirst().message());
+		assertEquals("Config option 'general.worldStageDays' has the value [1], which is not a list of 3 whole numbers"
+				+ " from 0 to 100000, each greater than the one before. Using [8, 24, 48] (the default) instead.",
+				config.corrections().get(1).message());
+		assertEquals("Config option 'revenge.enabled' has the value \"yes\", but must be true or false. Using true"
+				+ " (the default) instead.", config.corrections().get(2).message());
+	}
+
+	@Test
+	void readsEveryOptionTypeOfASchema() throws Exception {
+		ConfigOption.Decimal chance = new ConfigOption.Decimal("test", "chance", 0.75, 0.0, 1.0);
+		ConfigOption.IntList levels = new ConfigOption.IntList("test", "levels", List.of(2, 3), 1, 4, 2, true);
+		ConfigSchema schema = ConfigSchema.builder()
+				.group("test")
+				.add(new ConfigOption.Bool("test", "on", true), chance, levels)
+				.build();
+		Path file = directory.resolve("test.json");
+		Files.writeString(file, "{\"test\": {\"on\": false, \"chance\": 1.5, \"levels\": [4, 4]}}");
+
+		SmartMobsConfig config = ConfigLoader.load(file, schema).config();
+
+		assertFalse(config.get(new ConfigOption.Bool("test", "on", true)));
+		assertEquals(1.0, config.get(chance), "clamped to the maximum");
+		assertEquals(List.of(2, 3), config.get(levels), "equal entries are not increasing, so the default is used");
+		assertEquals(2, config.correctionCount());
+
+		Files.writeString(file, "{\"test\": {\"chance\": 0.1, \"levels\": [3, 4]}}");
+		SmartMobsConfig valid = ConfigLoader.load(file, schema).config();
+		assertEquals(0.1, valid.get(chance));
+		assertEquals(List.of(3, 4), valid.get(levels));
+		assertTrue(valid.get(new ConfigOption.Bool("test", "on", true)));
+	}
+
+	@Test
+	void theWrittenFileIsIndentedAndListsStayOnOneLine() throws Exception {
+		ConfigLoader.load(file(), SCHEMA);
+
+		String text = Files.readString(file());
+		assertEquals("""
+				{
+				  "general": {
+				    "schemaVersion": 1,
+				    "tickIntervalTicks": 10,
+				    "worldStageDays": [8, 24, 48]
+				  },
+				  "revenge": {
+				    "enabled": true
+				  },
+				  "reinforcements": {
+				    "enabled": true
+				  },
+				  "retreat": {
+				    "enabled": true
+				  },
+				  "flee": {
+				    "enabled": true
+				  }
+				}
+				""", text);
+		JsonElement parsed = JsonParser.parseString(text);
+		assertTrue(parsed.getAsJsonObject().get("general").getAsJsonObject().get("tickIntervalTicks") instanceof JsonPrimitive);
+		assertTrue(parsed.getAsJsonObject().get("general").getAsJsonObject().get("worldStageDays") instanceof JsonArray);
+	}
+
+	@Test
+	void theRealSchemaStartsWithTheDocumentedDefaults() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee"), SCHEMA.groups());
+		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
+		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
+		assertTrue(defaults.get(ConfigOptions.REVENGE_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.REINFORCEMENTS_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.RETREAT_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.FLEE_ENABLED));
+		assertEquals(1, ConfigOptions.SCHEMA_VERSION_OPTION.min());
+		assertEquals(200, ConfigOptions.TICK_INTERVAL_TICKS.max());
+	}
+}
