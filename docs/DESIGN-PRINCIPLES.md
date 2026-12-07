@@ -31,7 +31,7 @@ The mod is about behaviour, and every other rule depends on this one.
 - Every mechanic has an on/off option, named `<name>Enabled`. Every number it depends on, such as a radius, a chance or a cap, is an option with a default.
 - With default settings, the game plays close to vanilla difficulty overall. The surface in the first days of a new world should feel like vanilla. Turning everything on may be harder than vanilla, and that is the server owner's choice.
 - A mechanic that could be unfair in an obvious way starts switched off.
-- The option's name, meaning, range and default are documented in the mechanic's section of MECHANICS.md, in the same change that adds the mechanic.
+- The option's name, meaning, range and default are documented in [CONFIG.md](CONFIG.md), the reference every option is added to, in the same change that adds the mechanic. The mechanic's section of MECHANICS.md keeps its suggested config line.
 
 ## 5. Difficulty follows the place and the world's progress
 

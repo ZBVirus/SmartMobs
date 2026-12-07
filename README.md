@@ -8,7 +8,7 @@ It is:
 
 - a mod for dedicated servers. Players join with an unmodified client.
 - a set of small changes to how vanilla mobs choose a target, move and react.
-- configured per mechanic. Every mechanic can be switched off, and every number it depends on can be changed.
+- configured per mechanic in `config/smartmobs.json`. Every mechanic can be switched off, and every number it depends on can be changed.
 
 It is not:
 
@@ -23,7 +23,11 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository is a skeleton. It builds, runs unit tests and starts a real server with the mod loaded, but it does not change any mob yet. No mechanic is implemented, there is no config file, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository is a skeleton with its configuration in place. It builds, runs unit tests and starts a real server with the mod loaded, and it creates `config/smartmobs.json` with the mod's options, but it does not change any mob yet. No mechanic is implemented, so the options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+
+## Configuration
+
+The mod is configured in `config/smartmobs.json` in the server directory. The file is created with the default values the first time the server starts, a value that is not valid never stops the server, and `smartmobs reload` in the server console reads it again. Every option is described in [`docs/CONFIG.md`](docs/CONFIG.md).
 
 ## Requirements
 
@@ -68,6 +72,7 @@ the Minecraft EULA (https://aka.ms/MinecraftEULA) by writing `eula=true` to
 To try the mod on a normal development server, run `./gradlew runServer`. It
 starts a server in `run/` and waits for commands on the console; type `stop` to
 shut it down. That directory needs its own `run/eula.txt` containing `eula=true`.
+The mod's config file is `run/config/smartmobs.json` there.
 
 ## Project layout
 
@@ -82,11 +87,21 @@ gradlew, gradlew.bat, gradle/    Gradle wrapper, pinned to one Gradle version
 src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
-    Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded"
+    Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
+                                 registers the config
+    config/
+        ConfigOptions.java       Every option and the schema of the config file
+        ConfigOption.java        One option: group, key, type, default and range
+        ConfigSchema.java        The groups of the file and their order
+        SmartMobsConfig.java     The validated values, read through typed getters
+        ConfigLoader.java        Reads, validates and writes smartmobs.json
+        ConfigManager.java       Loads the file at server start, holds the values, reloads
+        ReloadCommand.java       The "smartmobs reload" console command
+        Correction.java          One value the file got wrong and what is used instead
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed)
 src/gametest/                    Game tests and their own fabric.mod.json
-docs/                            Design documents, listed under Design documents
+docs/                            Design documents and the config reference, listed under Design documents
 CONTRIBUTING.md                  Branch model, what a change must include, releases
 CHANGELOG.md                     What each release contains
 ```
@@ -105,7 +120,10 @@ rules every mechanic must follow, including the pressure levels its steps run at
 3. If it uses a Fabric API module, add the module as a dependency in
    `build.gradle` and list its id under `depends` in `fabric.mod.json`. Only list
    modules the mod actually uses.
-4. Add unit tests for logic that needs no server in `src/test/java`, and game
+4. Add its options to `ConfigOptions` in the `config` package, in a group named
+   after the mechanic, and document them in [`docs/CONFIG.md`](docs/CONFIG.md).
+   Read them in the mechanic through `ConfigManager.config()`.
+5. Add unit tests for logic that needs no server in `src/test/java`, and game
    tests for behaviour that needs running mobs in `src/gametest`.
 
 Unit tests that touch Minecraft classes work without extra setup because they run
@@ -120,6 +138,7 @@ message style and how releases are made.
 
 ## Design documents
 
+- [`docs/CONFIG.md`](docs/CONFIG.md): the reference for every config option, the validation rules of the config file and the reload command.
 - [`docs/MECHANICS.md`](docs/MECHANICS.md): the mechanics with their grades,
   scores and risks, the recommendations and the open questions.
 - [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md): the rules every
