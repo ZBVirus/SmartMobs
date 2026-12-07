@@ -95,11 +95,13 @@ Every non-zero adjustment needs one or two sentences that state (a) what the cri
 
 ## 3. Core mechanics
 
-The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each one follows the same pattern as the ideas in section 4: a description, how the player notices it, an implementation sketch at the design level, the main risks, suggested config and grades. The sketches assume three shared parts. Every mob the mod touches has one memory record, which holds the last attacker and a few timers. A server-side event on damage starts revenge and reinforcements and opens the hurt window for retreat. Retreat and flee are custom goals that are added to a mob when it loads. No mixins are assumed. The grades use the criteria and weights from section 2.
+The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each one follows the same pattern as the ideas in section 4, with one addition: a description, a difficulty paragraph, how the player notices it, an implementation sketch at the design level, the main risks, suggested config and grades. The difficulty paragraphs use the pressure levels and kinds of reason from [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md). The sketches assume three shared parts. Every mob the mod touches has one memory record, which holds the last attacker and a few timers. A server-side event on damage starts revenge and reinforcements and opens the hurt window for retreat. Retreat and flee are custom goals that are added to a mob when it loads. No mixins are assumed. The grades use the criteria and weights from section 2.
 
 ### 3.1 Revenge
 
 **Description.** When a hostile mob takes damage from a living attacker, it remembers that attacker for 45 seconds (`grudgeMemorySeconds`) and will re-target them within 32 blocks (`revengeRadius`). It also re-acquires the attacker every 10 ticks (`tickIntervalTicks`) if it has no target. Only monsters use this. The flag is `revengeEnabled`, default `true`.
+
+**Difficulty.** At pressure level 1 revenge does nothing, so a new world on the daylight surface keeps vanilla's reaction to being hurt. Level 2 and up is the base behaviour: 45 seconds of memory and a re-target within 32 blocks. Level 3 and up uses the longer `grudgeMemorySecondsHigh` (90) and the wider `revengeRadiusHigh` (48) instead. `revengeLevels` ([2, 3]) holds the lowest level of each step. Its reason is the surroundings and the world's age. Darkness is cover: a mob that can wait out of sight keeps coming back to where it lost its attacker, which is why revenge runs in caves and at night. From world stage 2 the daylight surface is level 2 as well. The reason there is the world's age: an older world has more hardened monsters, the ones vanilla gives armour and weapons, and they hold a grudge in the open too.
 
 **How the player notices it.** Hit a zombie and run behind a wall or around a corner. It keeps coming for up to 45 seconds and re-targets you after losing sight, as long as you stay within 32 blocks. In a group, this blends with reinforcements.
 
@@ -113,7 +115,7 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 - A periodic pass over every loaded mob is a full-level scan, not a radius query. It is cheap per mob, but the cost grows with the number of loaded mobs.
 - A retreating mob must not be re-targeted by this pass while it is retreating. See 3.3.
 
-**Suggested config.** `revengeEnabled` (true), `grudgeMemorySeconds` (45), `revengeRadius` (32), `tickIntervalTicks` (10).
+**Suggested config.** `revengeEnabled` (true), `grudgeMemorySeconds` (45), `revengeRadius` (32), `tickIntervalTicks` (10), `revengeLevels` ([2, 3]), `grudgeMemorySecondsHigh` (90), `revengeRadiusHigh` (48).
 
 **Grades.**
 
@@ -133,6 +135,10 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 
 **Description.** When a mob is damaged, mobs of the same type within 16 blocks (`reinforcementRadius`) may be alerted. Each candidate has a 75% chance (`reinforcementChance`) to respond, up to 6 responders (`maxReinforcements`). Monsters with no target set the attacker as their target. Animals only record the attacker in memory, which matters when flee is on. The flag is `reinforcementsEnabled`, default `true`.
 
+**Difficulty.** At pressure level 1 reinforcements do nothing, so surface mobs in a new world do not coordinate. Its reason is a leader. Group behaviour that is coordinated needs a mob that the others of its kind follow, and leaders exist only where the pressure level is 2 or higher: underground and at night from the first day, and on the daylight surface once the world has reached stage 2. Level 2 and up is the base behaviour, and it runs only when a leader of the same type is within `reinforcementRadius` blocks of the mob that was hit. Level 3 and up uses the higher `reinforcementChanceHigh` (0.9) and `maxReinforcementsHigh` (8) instead. `reinforcementsLevels` ([2, 3]) holds the lowest level of each step.
+
+A leader is an ordinary mob of the same type. It is not stronger and has no ability the others lack. The mod makes a share of the monsters that spawn at level 2 or higher into leaders (`leaderChance`, 0.1). The player recognises a leader by its name tag, which shows a vanilla name, and by its vanilla sound when its group is alerted. Killing the leader ends the alerts it enabled. Vanilla never despawns a named mob, so the implementation has to make sure a leader still despawns like the others of its kind. Mobs it has already alerted keep their target, as vanilla gives it. Animals have no leader. A herd takes its alarm from the animal that was hit, so their part of the alert needs no leader and runs at the same levels, for the reasons given under flee in 3.4.
+
 **How the player notices it.** Hit one zombie in a group and several turn toward you at once. Hit a cow and the herd may scatter, because the animals remember you and the flee behaviour reacts. The effect is strongest in tight groups such as zombie hordes, pillager patrols or animal pens.
 
 **Implementation sketch.** The same damage event as revenge starts the alert. It finds mobs of the same type in a box of the reinforcement radius around the victim, shuffles them and rolls the chance for each one until the cap is reached. Monsters with no target set the attacker as their target. Animals only record the attacker in their memory record. There is no chain reaction: alerted mobs do not alert others. No mixins are needed.
@@ -146,7 +152,7 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 - The attacker can be another mob. A wolf attacking a sheep will alarm the flock and make the sheep remember the wolf. That is plausible, but it can also make predator mods behave oddly.
 - Alerted monsters target the attacker even through walls, because the alert does not check whether they can see it. Decide whether the alert needs a line-of-sight check. The last-seen search in 4.3 does not fix this on its own.
 
-**Suggested config.** `reinforcementsEnabled` (true), `reinforcementRadius` (16), `reinforcementChance` (0.75), `maxReinforcements` (6).
+**Suggested config.** `reinforcementsEnabled` (true), `reinforcementRadius` (16), `reinforcementChance` (0.75), `maxReinforcements` (6), `reinforcementsLevels` ([2, 3]), `reinforcementChanceHigh` (0.9), `maxReinforcementsHigh` (8), `leaderChance` (0.1).
 
 **Grades.**
 
@@ -166,6 +172,8 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 
 **Description.** A hostile mob below 35% health (`retreatHealthFraction`) that was hurt in the last 120 ticks (6 seconds) and has a threat runs away from that threat for 50 ticks (2.5 seconds, `retreatDurationTicks`). It then waits 220 ticks (11 seconds, `retreatCooldownTicks`) before it can retreat again. During the retreat it clears its target and moves 14 blocks away at speed 1.3. It gives up the retreat if the threat is more than 28 blocks away. The flag is `retreatEnabled`, default `true`.
 
+**Difficulty.** At pressure levels 1 and 2 retreat does nothing. Level 3 and up is the base behaviour, which covers the Nether and the End from the first day, caves and night from world stage 2, and the daylight surface from stage 4. Level 4 and up uses the shorter `retreatCooldownTicksHigh` (140) instead of 220. `retreatLevels` ([3, 4]) holds the lowest level of each step. Its reason is the surroundings and the world's age. The Nether, the End and caves are home ground with walls, drops and lava close by, so a wounded mob there has somewhere to go and a way back. A fresh monster in the open has neither and fights to the end, as in vanilla. On the daylight surface the reason is the world's age: by stage 4 hardened monsters are common, and they break off as their kind does underground.
+
 **How the player notices it.** A zombie or skeleton at low health turns and runs for a couple of seconds, then comes back. In a long fight it repeats roughly every 13.5 seconds. It looks like the mob is trying to survive.
 
 **Implementation sketch.** The custom retreat goal is added to every monster when it loads, at a priority that lets it take over from the normal attack goals. The memory record holds the time of the last hurt, the end time of the current retreat and the earliest time of the next retreat. Every 10 ticks the goal works out the threat (the current target or the remembered attacker), clears the target, picks a point 14 blocks away from the threat in a straight line and moves to it. No mixins are needed.
@@ -178,7 +186,7 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 - 50 ticks is short. In practice the mob may barely leave melee range before it returns.
 - The hurt window is 120 ticks. A mob that drops to 35% from a single big hit and then waits will not retreat later, because the hurt is stale.
 
-**Suggested config.** `retreatEnabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
+**Suggested config.** `retreatEnabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220), `retreatLevels` ([3, 4]), `retreatCooldownTicksHigh` (140). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
 
 **Grades.**
 
@@ -198,6 +206,8 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 
 **Description.** Passive animals run from three things: a remembered attacker within 10 blocks (`passiveFleeRadius`), the nearest monster within 10 blocks, and a player within 7 blocks (`waryPlayerRadius`) who is sprinting or holding a sword or axe in the main hand (`waryOfArmedPlayers`, default `true`). They flee 10 blocks away at speed 1.25 for at least 30 ticks (1.5 seconds), extend the flee while the threat stays close, and stop when the threat is more than 15 blocks away. Leashed animals, animals that are riding something, and animals in love are skipped. Tamed pets do not treat their owner as a threat. The flag is `fleeEnabled`, default `true`.
 
+**Difficulty.** At pressure level 1 flee does nothing beyond vanilla, so animals on the daylight surface of a new world panic only when they are hurt. Level 2 and up is the base behaviour. Level 3 and up also uses the wider `waryPlayerRadiusHigh` (10) instead of 7. `fleeLevels` ([2, 3]) holds the lowest level of each step. Its reason is the surroundings and the world's age. Darkness is the first: at night, and anywhere daylight does not reach, an animal sees a threat later, so it runs sooner and keeps its distance from anything armed. In an older world the same holds in the open, because more monsters are hardened and more groups follow a leader, both of which the player can see. Vanilla has no passive animals in the Nether or the End, so animals reach levels 3 and 4 through caves and through the world stage, not through the place alone.
+
 **How the player notices it.** Cows, pigs and sheep bolt before you swing if you sprint at them with a sword. They also scatter when a zombie is nearby. Tamed wolves and cats do not run from their owner.
 
 **Implementation sketch.** The custom flee goal is added to every animal when it loads. To find the threat it checks the remembered attacker first, then looks for the nearest monster and the nearest player in a box around the animal, and picks the nearest of those. A small rule decides whether a player counts as threatening. The destination is a point 10 blocks away from the threat in a straight line. No mixins are needed.
@@ -210,6 +220,8 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 - The flee point is a straight line. Animals can run into water, lava, cliffs or fences.
 - Armed players within 7 blocks are enough to scare animals, even if the player is walking and not looking at them. This can make farms and pens annoying.
 - The goal only applies to animals. Fish and squid are not included.
+
+**Suggested config.** `fleeEnabled` (true), `passiveFleeRadius` (10), `waryPlayerRadius` (7), `waryOfArmedPlayers` (true), `fleeLevels` ([2, 3]), `waryPlayerRadiusHigh` (10).
 
 **Grades.**
 
@@ -236,7 +248,7 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 
 ## 4. New mechanic ideas
 
-The ideas below are sketches, not commitments. Each one lists the player-facing effect, a technical sketch, the main risks, suggested config options and grades. Where I am unsure whether the current Minecraft or Fabric API makes something cheap, the sketch says so. The grades use the criteria and weights from section 2.
+The ideas below are sketches, not commitments. None of them has a difficulty paragraph yet; each one receives it, with its steps, its numbers per pressure level and its in-world reason, when it is implemented. Each one lists the player-facing effect, a technical sketch, the main risks, suggested config options and grades. Where I am unsure whether the current Minecraft or Fabric API makes something cheap, the sketch says so. The grades use the criteria and weights from section 2.
 
 ### 4.1 Flanking and encircling
 

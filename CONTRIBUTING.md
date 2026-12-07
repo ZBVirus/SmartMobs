@@ -84,7 +84,7 @@ Each commit should build and pass the tests. A pull request is squash merged, bu
 - **Doc updates** in the same change. A new mechanic gets a section in [docs/MECHANICS.md](docs/MECHANICS.md). A new file goes into the project layout in the [README](README.md). A change to a rule updates [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md).
 - **A changelog entry** under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 - **A config option with a sane default** for every new mechanic, and for every number it depends on. The default is documented with the mechanic.
-- **A tier** for every new mechanic, as described in the design principles.
+- **Difficulty steps and an in-world reason** for every new mechanic, as described in the design principles.
 
 A documentation-only change has no tests to add. Say so in the pull request.
 
@@ -168,6 +168,6 @@ Publishing to Modrinth is not automated. The upload is authenticated with the `M
 ## Where design decisions are recorded
 
 - [docs/MECHANICS.md](docs/MECHANICS.md) holds the mechanics, their grades, scores and ranks, the recommendations and the open questions. A change to a grade or a score is made there, with the reason.
-- [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md) holds the rules a mechanic must follow, including the difficulty tiers. It states rules and does not change any score.
+- [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md) holds the rules a mechanic must follow, including the difficulty model. It states rules and does not change any score.
 - [docs/TOP-10.md](docs/TOP-10.md) and [docs/BACKLOG.md](docs/BACKLOG.md) are derived from the scores in MECHANICS.md. Update them when a score changes.
 - [CHANGELOG.md](CHANGELOG.md) records what each release contains.

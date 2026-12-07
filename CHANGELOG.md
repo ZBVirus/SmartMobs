@@ -13,3 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Design documents: the mechanics with their grades, the top 10, the backlog, and the design principles a mechanic must follow.
 - A contribution guide with the branch model, a changelog, a pull request template and a rewritten README.
 - Repository rules on `main` enforced by a ruleset, squash merges only, and a manual trigger for the build workflow.
+- A design rule that the other rules depend on: the mod changes behaviour only. It never changes a mob's stats or attributes and never gives a mob a new ability.
+- A difficulty paragraph for each of the four core mechanics (revenge, reinforcements, retreat and flee) with the pressure levels of its steps, the numbers it uses at each level and its in-world reason. No mechanic is implemented yet, so none of the new options exists in a config file.
+- The requirement that every mechanic states its in-world reason: what in the world lets the mob behave that way there and then. A leader is the first kind of reason, used by reinforcements: coordinated groups need a leader, which exists only where the pressure level is 2 or higher.
+
+### Changed
+
+- The difficulty model in the design principles now has two axes instead of one tier per mechanic: the place where the mob is (tier 1 to 4) and the age of the world in game days (stage 1 to 4). They combine into one pressure level from 1 to 4. One shared option, `worldStageDays`, sets the days at which the world stage rises; its default is 8, 24 and 48, which are starting points and not playtested values.
+- The `<name>MinimumTier` option is replaced by `<name>Levels`, a list of the lowest pressure level at which each step of a mechanic runs.

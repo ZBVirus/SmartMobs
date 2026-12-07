@@ -18,9 +18,10 @@ Tick what applies. Leave the rest unticked and say why in a line, for example "d
 
 - [ ] Docs updated: the mechanic's section, the README or the design principles.
 - [ ] Config option documented with its default, if the change adds a mechanic or a number it depends on.
+- [ ] Changes behaviour only: no mob stat or attribute is modified and no new ability is added.
 - [ ] Changelog entry added under `Unreleased` in `CHANGELOG.md`.
 - [ ] `./gradlew build` passes locally.
 
 ## Reminder
 
-Harder behaviour must sit in harder parts of the game: caves and night, the Nether, the End and late game. The surface at the start of a world stays close to vanilla. State the tier the mechanic starts in.
+Harder behaviour must sit in harder places and in older worlds, and it must make sense for the place and the time. The surface at the start of a world stays close to vanilla. State the pressure levels at which each step of the mechanic runs, and its in-world reason.
