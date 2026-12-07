@@ -10,7 +10,7 @@ This document describes how work is done in the Smart Mobs repository: the branc
   - `fix/<topic>` for a fix.
   - `docs/<topic>` for documentation only.
   - `chore/<topic>` for build, tooling and repository work.
-- A branch is deleted after its pull request is merged. GitHub removes the remote branch, and the pull request command in the example below removes the local one.
+- A branch is deleted after its pull request is merged. GitHub removes the remote branch, but the local branch stays and has to be deleted by hand after switching back to `main` (for example `git branch -d <branch>`). The pull request command in the example below only removes the branch on GitHub.
 - There is no `develop` branch. The project is small, and releases are cut from `main`.
 - A hotfix is a `fix/` branch. Cut it from the latest release tag when the fix has to ship before the next feature release. Otherwise cut it from `main`.
 
@@ -59,11 +59,12 @@ This example adds a mechanic called "giving up".
    gh pr merge --squash --delete-branch
    ```
 
-7. Bring the local `main` up to date:
+7. Bring the local `main` up to date, then delete the merged local branch:
 
    ```sh
    git switch main
    git pull
+   git branch -d feature/giving-up
    ```
 
 If the build check fails, fix the cause in a new commit on the same branch and push again. The check runs again on its own.
