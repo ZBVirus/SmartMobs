@@ -91,19 +91,26 @@ jar {
 // The server reads eula.txt from its run directory. Loom's own eula option only
 // covers its client game test run, so the acceptance for this run is written here.
 // Running the game tests means you agree to https://aka.ms/MinecraftEULA.
+//
+// The config file of an earlier run is removed as well: the game tests check that the
+// server creates it with the defaults, and a file that lacks an option added since
+// would be kept as it is, because a missing option gets its default.
 def gameTestEulaFile = layout.buildDirectory.file("run/gameTest/eula.txt")
-def acceptGameTestEula = tasks.register("acceptGameTestEula") {
-	description = "Writes eula.txt into the game test run directory."
+def gameTestConfigFile = layout.buildDirectory.file("run/gameTest/config/smartmobs.json")
+def prepareGameTestRun = tasks.register("prepareGameTestRun") {
+	description = "Writes eula.txt into the game test run directory and removes the config file of an earlier run."
 	outputs.file gameTestEulaFile
+	outputs.file gameTestConfigFile
 	doLast {
 		def eulaFile = gameTestEulaFile.get().asFile
 		eulaFile.parentFile.mkdirs()
 		eulaFile.text = "eula=true\n"
+		gameTestConfigFile.get().asFile.delete()
 	}
 }
 
 tasks.named("runGameTest") {
-	dependsOn acceptGameTestEula
+	dependsOn prepareGameTestRun
 }
 
 tasks.register("gameTest") {

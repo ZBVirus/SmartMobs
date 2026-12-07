@@ -8,11 +8,12 @@ import org.slf4j.Logger;
 import net.fabricmc.api.DedicatedServerModInitializer;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.memory.MemoryStore;
 
 /**
  * Server entrypoint. Runs once when a dedicated server starts, before any world is
  * loaded. It logs the version and registers the parts of the mod that hook into the
- * server's life, starting with the config in {@code config}.
+ * server's life: the config in {@code config} and the per-mob memory in {@code memory}.
  */
 public final class Startup implements DedicatedServerModInitializer {
 	/** The version string passed to {@link #start}, or empty if the hook has not run. */
@@ -22,6 +23,7 @@ public final class Startup implements DedicatedServerModInitializer {
 	public void onInitializeServer() {
 		start(SmartMobs.version(), SmartMobs.LOGGER);
 		ConfigManager.init();
+		MemoryStore.init();
 	}
 
 	/**
