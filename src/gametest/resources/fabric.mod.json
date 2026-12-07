@@ -10,6 +10,7 @@
     "fabric-gametest": [
       "io.github.zbvirus.smartmobs.gametest.SmartMobsGameTest",
       "io.github.zbvirus.smartmobs.gametest.ConfigGameTest",
+      "io.github.zbvirus.smartmobs.gametest.DifficultyGameTest",
       "io.github.zbvirus.smartmobs.gametest.MemoryGameTest"
     ]
   },
