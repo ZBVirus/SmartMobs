@@ -15,10 +15,11 @@ It is not:
 - a combat overhaul. Damage, armour, weapons and mob stats stay as they are in vanilla.
 - a client mod. There is nothing to install on the player's side.
 - a content mod. It adds no blocks, items, mobs or dimensions.
+- a stat or ability change. It does not change mob stats or grant new abilities.
 
 ## Balance intent
 
-The mod should not make the game too easy or too hard. Harder behaviour belongs only in harder parts of the game, such as the Nether, caves, the night, or later in the world's life. Easier behaviour belongs in easy parts, such as the surface at the start of a world. The rules a mechanic must follow, including the difficulty tiers, are in [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md).
+The mod should not make the game too easy or too hard. Difficulty has two axes that combine into one pressure level from 1 to 4: the place where the mob is (daylight surface, caves and night, the Nether, the End and late game) and the age of the world in game days, which raises the level everywhere. A new world on the daylight surface is level 1 and feels like vanilla, and every mechanic states what it does at each level and why it makes sense there and then. The rules a mechanic must follow, including the difficulty model, are in [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md).
 
 ## Current state
 
@@ -93,7 +94,7 @@ CHANGELOG.md                     What each release contains
 ### Adding a mechanic
 
 Read [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md) first. It states the
-rules every mechanic must follow, including the tier it starts in.
+rules every mechanic must follow, including the pressure levels its steps run at.
 
 1. Put the mechanic's code in its own package, for example
    `src/main/java/io/github/zbvirus/smartmobs/<mechanic>/`.
@@ -122,7 +123,7 @@ message style and how releases are made.
 - [`docs/MECHANICS.md`](docs/MECHANICS.md): the mechanics with their grades,
   scores and risks, the recommendations and the open questions.
 - [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md): the rules every
-  mechanic must follow, and the difficulty tiers.
+  mechanic must follow, and the difficulty model.
 - [`docs/TOP-10.md`](docs/TOP-10.md): the ten highest-scoring mechanics and the
   suggested order of work.
 - [`docs/BACKLOG.md`](docs/BACKLOG.md): the remaining mechanics, by score.
