@@ -18,7 +18,8 @@ The file as it is created:
   "general": {
     "schemaVersion": 1,
     "tickIntervalTicks": 10,
-    "worldStageDays": [8, 24, 48]
+    "worldStageDays": [8, 24, 48],
+    "levelRefreshTicks": 200
   },
   "revenge": {
     "enabled": true
@@ -81,8 +82,27 @@ Shared by every mechanic. The group is `general`.
 | `schemaVersion` | The version of the file's layout. Raise it only as the documentation of a newer version says. A file with a newer version than this build reads is replaced. | `1` | `1` |
 | `tickIntervalTicks` | How many server ticks pass between two runs of the shared periodic pass of the mechanics. 20 ticks are one second. | 1 to 200 | 10 |
 | `worldStageDays` | The first game day of world stages 2, 3 and 4, in that order. Stage 1 is everything before the first entry. | Three whole numbers, each from 0 to 100000, each greater than the one before | `[8, 24, 48]` |
+| `levelRefreshTicks` | How old a mob's stored pressure level may be, in server ticks, before it is computed again the next time a mechanic asks for it. 20 ticks are one second. The level is never computed on its own; it is only computed when a mechanic asks for it and the stored level is at least this old. A behaviour keeps the level it started with until it ends. | 20 to 1200 | `200` |
 
 The world stages and the pressure levels they lead to are described in [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md). The default days are starting points and have not been playtested.
+
+#### How the place tier is read
+
+The mod computes the place tier of a mob from four facts it reads where the mob stands:
+
+| Tier | When |
+| --- | --- |
+| 4 | The mob is in the End. Or the block the mob stands on is inside a piece of a bastion remnant, an ancient city, a trial chamber, a woodland mansion or an ocean monument. |
+| 3 | The mob is in the Nether and not in a bastion remnant. |
+| 2 | The mob is in the Overworld and it is night, or the sky light does not reach the mob. The mob is in a dimension added by another mod. |
+| 1 | The mob is in the Overworld, it is day and the sky light reaches the mob. |
+
+- **Day or night** is what the game itself uses to decide whether a bed can be used: it is day while the sky light level of the world is 12 or higher out of 15. Rain at noon lowers it to 12 and the day stays day. A thunderstorm lowers it to 10 and counts as night, so the surface is tier 2 during a thunderstorm, as it is after sunset and before sunrise.
+- **Sky light** reaches the mob when the sky light at the block of the mob's eyes is full, the same test the game uses to decide whether a mob can see the sky. Glass above the mob and a single block directly overhead still let the light in from the side. A roof of a few blocks, water or leaves above the eyes do not.
+- **A late-game structure** is detected the way the game checks its own structures: the block is inside the bounding box of a piece of the structure. A mob standing on the roof of a mansion or on the ground above a buried ancient city is not inside it. All six structures of the design principles can be detected this way. End cities are not checked separately because the whole End is tier 4.
+- **The game day** of the world stage is the Overworld clock divided by the length of a day, 24000 ticks. It is the day number the debug screen shows, and `/time set` changes it. It is the same in every dimension.
+
+The tier, the game day and the resulting pressure level are read only when a mechanic asks for the level of a mob and the stored level is older than `levelRefreshTicks`. Nothing checks the loaded mobs on its own.
 
 ### Revenge
 
@@ -125,6 +145,8 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 ## Cost
 
 The file is read twice at most per server session: once when the server has started, and once for each `smartmobs reload`. The mod does nothing with the file per tick. The values are held in memory after they are read.
+
+`levelRefreshTicks` bounds the cost of the pressure level. The level of one mob is computed when a mechanic asks for it and at most once per `levelRefreshTicks`: four small reads at the mob's position and one lookup of the structure references of the mob's chunk. No mob has its level computed unless a mechanic asks for it.
 
 ## Code
 

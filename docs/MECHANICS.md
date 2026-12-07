@@ -115,7 +115,7 @@ The mod has four core mechanics: revenge, reinforcements, retreat and flee. Each
 - A periodic pass over every loaded mob is a full-level scan, not a radius query. It is cheap per mob, but the cost grows with the number of loaded mobs.
 - A retreating mob must not be re-targeted by this pass while it is retreating. See 3.3.
 
-**Suggested config.** `revengeEnabled` (true), `grudgeMemorySeconds` (45), `revengeRadius` (32), `tickIntervalTicks` (10), `revengeLevels` ([2, 3]), `grudgeMemorySecondsHigh` (90), `revengeRadiusHigh` (48).
+**Suggested config.** `revenge.enabled` (true), `grudgeMemorySeconds` (45), `revengeRadius` (32), `tickIntervalTicks` (10), `revengeLevels` ([2, 3]), `grudgeMemorySecondsHigh` (90), `revengeRadiusHigh` (48).
 
 **Grades.**
 
@@ -152,7 +152,7 @@ A leader is an ordinary mob of the same type. It is not stronger and has no abil
 - The attacker can be another mob. A wolf attacking a sheep will alarm the flock and make the sheep remember the wolf. That is plausible, but it can also make predator mods behave oddly.
 - Alerted monsters target the attacker even through walls, because the alert does not check whether they can see it. Decide whether the alert needs a line-of-sight check. The last-seen search in 4.3 does not fix this on its own.
 
-**Suggested config.** `reinforcementsEnabled` (true), `reinforcementRadius` (16), `reinforcementChance` (0.75), `maxReinforcements` (6), `reinforcementsLevels` ([2, 3]), `reinforcementChanceHigh` (0.9), `maxReinforcementsHigh` (8), `leaderChance` (0.1).
+**Suggested config.** `reinforcements.enabled` (true), `reinforcementRadius` (16), `reinforcementChance` (0.75), `maxReinforcements` (6), `reinforcementsLevels` ([2, 3]), `reinforcementChanceHigh` (0.9), `maxReinforcementsHigh` (8), `leaderChance` (0.1).
 
 **Grades.**
 
@@ -186,7 +186,7 @@ A leader is an ordinary mob of the same type. It is not stronger and has no abil
 - 50 ticks is short. In practice the mob may barely leave melee range before it returns.
 - The hurt window is 120 ticks. A mob that drops to 35% from a single big hit and then waits will not retreat later, because the hurt is stale.
 
-**Suggested config.** `retreatEnabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220), `retreatLevels` ([3, 4]), `retreatCooldownTicksHigh` (140). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
+**Suggested config.** `retreat.enabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220), `retreatLevels` ([3, 4]), `retreatCooldownTicksHigh` (140). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
 
 **Grades.**
 
@@ -221,7 +221,7 @@ A leader is an ordinary mob of the same type. It is not stronger and has no abil
 - Armed players within 7 blocks are enough to scare animals, even if the player is walking and not looking at them. This can make farms and pens annoying.
 - The goal only applies to animals. Fish and squid are not included.
 
-**Suggested config.** `fleeEnabled` (true), `passiveFleeRadius` (10), `waryPlayerRadius` (7), `waryOfArmedPlayers` (true), `fleeLevels` ([2, 3]), `waryPlayerRadiusHigh` (10).
+**Suggested config.** `flee.enabled` (true), `passiveFleeRadius` (10), `waryPlayerRadius` (7), `waryOfArmedPlayers` (true), `fleeLevels` ([2, 3]), `waryPlayerRadiusHigh` (10).
 
 **Grades.**
 

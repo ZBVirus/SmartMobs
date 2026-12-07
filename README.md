@@ -23,7 +23,19 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository is a skeleton with its configuration in place. It builds, runs unit tests and starts a real server with the mod loaded, and it creates `config/smartmobs.json` with the mod's options, but it does not change any mob yet. No mechanic is implemented, so the options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration and the foundation shared by the mechanics in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, and computes the pressure level of a mob from its place and the world's game day. It does not change any mob yet. No mechanic is implemented, so the options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+
+### Memory and difficulty
+
+Every mechanic builds on two packages, `memory` and `difficulty`:
+
+- **The memory record** (`MobMemory`) holds what a mob remembers: who last hurt it and when, where it last saw its target and when, the pressure level and place tier it last had and when they were computed, the earliest time of its next retreat, and whether it is a leader. Each entry that expires stores the game time at which it was set. The reading method takes the current game time and the lifetime from the config, so no pass over the loaded mobs is needed to expire an entry.
+- **The memory store** (`MemoryStore`) holds the records of the running server, by the mob's UUID. A record is created the first time a mechanic asks for the mob and removed when the entity leaves its level. Nothing is kept from one server to the next.
+- **The pressure level** (`MobDifficulty`) follows rule 5 of the design principles: world stage + (place tier - 1), capped at 4. The rule itself is plain code in `Difficulty`, covered by unit tests for every tier and every stage, including the Nether and the End. `MobDifficulty` reads the facts for a mob on the server: the dimension, whether it is day, whether the sky light reaches the mob, whether it is in a late-game structure, and the game day. How each fact is read is in [`docs/CONFIG.md`](docs/CONFIG.md#how-the-place-tier-is-read).
+
+The level is computed only when a mechanic asks for it and the mob's stored level is older than `general.levelRefreshTicks`. Nothing runs per tick, and nothing scans the loaded mobs.
+
+Cost, worst case: one map lookup each time a mechanic reads or creates a record, one map removal for each entity that leaves a level, and for each level that is computed four small reads at the mob's position plus one pass over the structure references of the mob's chunk. The last happens at most once per `levelRefreshTicks` for each mob a mechanic asks about, and never for a mob no mechanic asks about.
 
 ## Configuration
 
@@ -88,7 +100,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config
+                                 registers the config and the memory store
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -98,9 +110,21 @@ src/main/java/io/github/zbvirus/smartmobs/
         ConfigManager.java       Loads the file at server start, holds the values, reloads
         ReloadCommand.java       The "smartmobs reload" console command
         Correction.java          One value the file got wrong and what is used instead
+    memory/
+        MobMemory.java            What one mob remembers, with the game time of each entry
+        MemoryStore.java          The records of the running server, by mob UUID; creates and
+                                  removes them, and drops them when the server stops
+    difficulty/
+        Difficulty.java           The pressure level from plain facts: place tier, world stage
+        PlaceFacts.java           The facts of a mob's place that decide its tier
+        Dimension.java            The dimension of a mob, reduced to the four cases of the rule
+        MobDifficulty.java        Reads the facts for a mob on the server and keeps the mob's
+                                  stored level up to date
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed)
 src/gametest/                    Game tests and their own fabric.mod.json
+src/gametest/resources/data/     The test environments of the game tests, such as a fixed
+                                  time of day
 docs/                            Design documents and the config reference, listed under Design documents
 CONTRIBUTING.md                  Branch model, what a change must include, releases
 CHANGELOG.md                     What each release contains
@@ -125,9 +149,27 @@ rules every mechanic must follow, including the pressure levels its steps run at
    Read them in the mechanic through `ConfigManager.config()`.
 5. Add unit tests for logic that needs no server in `src/test/java`, and game
    tests for behaviour that needs running mobs in `src/gametest`.
+6. Get the mob's memory record with `MemoryStore.memory(mob)`. The first call
+   creates it, and it is removed for you when the mob leaves its level, so you
+   never remove it yourself. Store the game time next to anything that expires
+   and read it back with the lifetime from the config, as `MobMemory` does for
+   the attacker. If the mechanic needs a field that `MobMemory` does not have,
+   add it there in the mechanic's own change, with its game time if it expires.
+7. Get the mob's pressure level with `MobDifficulty.level(mob)` when a behaviour
+   of the mechanic starts, and keep that level until the behaviour ends: the
+   method may return a new level the next time, because the stored level is
+   computed again when it is older than `general.levelRefreshTicks`. Compare the
+   level with the mechanic's `<name>Levels` option to decide which step of the
+   behaviour runs. Do not compute the place tier or the world stage yourself.
 
 Unit tests that touch Minecraft classes work without extra setup because they run
 under Fabric Loader (`fabric-loader-junit`).
+
+A game test that depends on the time of day, or that changes the clock or the
+config while it runs, names its own test environment in
+`src/gametest/resources/data/smartmobs-gametest/test_environment/`. Tests that
+share an environment run at the same time, and environments run one after
+another, so a test that changes the clock is alone in its environment.
 
 ## Contributing
 
