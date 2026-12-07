@@ -165,11 +165,22 @@ rules every mechanic must follow, including the pressure levels its steps run at
 Unit tests that touch Minecraft classes work without extra setup because they run
 under Fabric Loader (`fabric-loader-junit`).
 
-A game test that depends on the time of day, or that changes the clock or the
-config while it runs, names its own test environment in
+A game test that changes the clock or the config while it runs names its own
+test environment in
 `src/gametest/resources/data/smartmobs-gametest/test_environment/`. Tests that
 share an environment run at the same time, and environments run one after
 another, so a test that changes the clock is alone in its environment.
+
+Two rules keep such a game test stable; `DifficultyGameTest` shows both:
+
+- Set the clock in the step in which the test reads the time of day, and bring
+  the level's sky brightness up to date afterwards, as the next tick would
+  (`setClock`). The clock an environment sets when its batch starts has moved
+  on by the time the test reads it: on a fast or unthrottled server, game time
+  runs through thousands of ticks in the first seconds after the start.
+- Wait for the light to settle before asserting on it (`waitFor`). The light
+  engine computes the shadow of placed blocks in the ticks after they are
+  placed, so a fixed number of ticks is not enough.
 
 ## Contributing
 

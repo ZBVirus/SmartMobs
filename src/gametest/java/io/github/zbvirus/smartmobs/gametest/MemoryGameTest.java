@@ -26,6 +26,7 @@ public class MemoryGameTest {
 
 		context.discard(mob);
 
+		// The unload reaches the store when the level processes the removal, in this tick or the next.
 		context.runAfterDelay(1, () -> {
 			context.assertTrue(store.get(mob.getUUID()) == null, "The record of a removed entity must be dropped");
 			context.succeed();
