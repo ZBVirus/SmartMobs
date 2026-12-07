@@ -9,6 +9,8 @@ build/
 run/
 run-server/
 run-client/
+# Written in the project directory when a unit test loads Minecraft classes
+logs/
 
 # IDE
 .idea/

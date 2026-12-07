@@ -1,0 +1,49 @@
+package io.github.zbvirus.smartmobs.gametest;
+
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+
+import io.github.zbvirus.smartmobs.memory.MemoryStore;
+import io.github.zbvirus.smartmobs.memory.MobMemory;
+
+/**
+ * The memory store on a real server: the entity unload event of Fabric removes the record
+ * of an entity that leaves its level, and a mob is always given the same record. The tests
+ * of one batch run at the same time and share the store, so they only check their own mob's
+ * record; how many records the store holds is covered by the unit tests.
+ */
+public class MemoryGameTest {
+	@GameTest
+	public void recordIsRemovedWhenTheEntityLeavesTheLevel(GameTestHelper context) {
+		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
+		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));
+		MobMemory memory = MemoryStore.memory(mob);
+
+		context.assertTrue(store.get(mob.getUUID()) == memory, "The record of the mob is the one the store holds");
+
+		context.discard(mob);
+
+		context.runAfterDelay(1, () -> {
+			context.assertTrue(store.get(mob.getUUID()) == null, "The record of a removed entity must be dropped");
+			context.succeed();
+		});
+	}
+
+	@GameTest
+	public void repeatedLookupsDoNotGrowTheStore(GameTestHelper context) {
+		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
+		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));
+		MobMemory first = MemoryStore.memory(mob);
+
+		for (int i = 0; i < 100; i++) {
+			context.assertTrue(MemoryStore.memory(mob) == first, "Every lookup returns the same record");
+		}
+
+		context.assertTrue(store.get(mob.getUUID()) == first, "One hundred lookups of one mob leave one record in the store");
+		context.assertTrue(MemoryStore.of(context.getLevel().getServer()) == store, "The server has one store");
+		context.succeed();
+	}
+}
