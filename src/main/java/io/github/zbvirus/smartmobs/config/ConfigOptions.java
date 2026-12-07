@@ -25,6 +25,13 @@ public final class ConfigOptions {
 	public static final ConfigOption.IntList WORLD_STAGE_DAYS = new ConfigOption.IntList("general", "worldStageDays",
 			List.of(8, 24, 48), 0, 100000, 3, true);
 
+	/**
+	 * How old a mob's cached pressure level may be, in server ticks, before a mechanic that
+	 * asks for it has it computed again from the mob's surroundings.
+	 */
+	public static final ConfigOption.Int LEVEL_REFRESH_TICKS = new ConfigOption.Int("general", "levelRefreshTicks", 200, 20,
+			1200);
+
 	public static final ConfigOption.Bool REVENGE_ENABLED = new ConfigOption.Bool("revenge", "enabled", true);
 	public static final ConfigOption.Bool REINFORCEMENTS_ENABLED = new ConfigOption.Bool("reinforcements", "enabled", true);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
@@ -32,7 +39,7 @@ public final class ConfigOptions {
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
-			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS)
+			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, LEVEL_REFRESH_TICKS)
 			.schemaVersion(SCHEMA_VERSION_OPTION)
 			.group("revenge")
 			.add(REVENGE_ENABLED)

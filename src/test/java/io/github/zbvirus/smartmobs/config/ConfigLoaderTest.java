@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.zbvirus.smartmobs.config.ConfigLoader.LoadResult;
 import io.github.zbvirus.smartmobs.config.ConfigLoader.Outcome;
@@ -146,6 +147,53 @@ class ConfigLoaderTest {
 
 		assertEquals(0, result.config().correctionCount());
 		assertEquals(20, result.config().get(ConfigOptions.TICK_INTERVAL_TICKS));
+	}
+
+	@ParameterizedTest(name = "clamps levelRefreshTicks {0} to {1}")
+	@ValueSource(ints = {19, -100, 1201, 100000})
+	void levelRefreshTicksOutsideItsRangeAreClamped(int written) throws Exception {
+		writeDefaultsChanged("general.levelRefreshTicks", String.valueOf(written));
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		int expected = written < 20 ? 20 : 1200;
+		assertEquals(1, result.config().correctionCount());
+		assertEquals("general.levelRefreshTicks", result.config().corrections().getFirst().path());
+		assertEquals(Reason.OUT_OF_RANGE, result.config().corrections().getFirst().reason());
+		assertEquals(expected, result.config().get(ConfigOptions.LEVEL_REFRESH_TICKS));
+	}
+
+	@ParameterizedTest(name = "accepts levelRefreshTicks {0}")
+	@ValueSource(ints = {20, 200, 1200})
+	void levelRefreshTicksAtTheLimitsIsAccepted(int written) throws Exception {
+		writeDefaultsChanged("general.levelRefreshTicks", String.valueOf(written));
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(written, result.config().get(ConfigOptions.LEVEL_REFRESH_TICKS));
+	}
+
+	@ParameterizedTest(name = "uses the default for levelRefreshTicks written as {0}")
+	@ValueSource(strings = {"\"200\"", "200.5", "true", "null", "NaN"})
+	void levelRefreshTicksOfTheWrongTypeUsesTheDefault(String json) throws Exception {
+		writeDefaultsChanged("general.levelRefreshTicks", json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		assertEquals(Reason.WRONG_TYPE, result.config().corrections().getFirst().reason());
+		assertEquals(200, result.config().get(ConfigOptions.LEVEL_REFRESH_TICKS));
+	}
+
+	@Test
+	void aMissingLevelRefreshTicksUsesItsDefaultWithoutAWarning() throws Exception {
+		write("{\"general\": {}}");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(200, result.config().get(ConfigOptions.LEVEL_REFRESH_TICKS));
 	}
 
 	@ParameterizedTest(name = "clamps {0} to {1}")
@@ -390,7 +438,8 @@ class ConfigLoaderTest {
 				  "general": {
 				    "schemaVersion": 1,
 				    "tickIntervalTicks": 10,
-				    "worldStageDays": [8, 24, 48]
+				    "worldStageDays": [8, 24, 48],
+				    "levelRefreshTicks": 200
 				  },
 				  "revenge": {
 				    "enabled": true
@@ -425,5 +474,10 @@ class ConfigLoaderTest {
 		assertTrue(defaults.get(ConfigOptions.FLEE_ENABLED));
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION_OPTION.min());
 		assertEquals(200, ConfigOptions.TICK_INTERVAL_TICKS.max());
+		assertEquals(200, defaults.get(ConfigOptions.LEVEL_REFRESH_TICKS));
+		assertEquals(20, ConfigOptions.LEVEL_REFRESH_TICKS.min());
+		assertEquals(1200, ConfigOptions.LEVEL_REFRESH_TICKS.max());
+		assertEquals("general", ConfigOptions.LEVEL_REFRESH_TICKS.group());
+		assertEquals("levelRefreshTicks", ConfigOptions.LEVEL_REFRESH_TICKS.key());
 	}
 }
