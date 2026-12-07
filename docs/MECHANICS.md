@@ -43,7 +43,7 @@ Derived lists: [The 10 best mechanics](TOP-10.md) and [Backlog: possible future 
 
 ## 1. Purpose and scope
 
-Smart Mobs is a server-side Fabric mod that makes mob behaviour a little more deliberate: mobs remember who hurt them, call for help, break off when badly hurt, and animals avoid danger. The target is vanilla plus: behaviour a player can read and predict, not a combat overhaul. There are no client changes, no new blocks and no new items. The grades in this document are judgements about the design, not measurements or playtest results, and section 2 explains how to read them.
+Smart Mobs is a server-side Fabric mod that makes mob behaviour a little more deliberate: mobs remember who hurt them, call for help, break off when badly hurt, and animals avoid danger. The target is vanilla plus: behaviour a player can read and predict, not a combat overhaul. There are no client changes, no new blocks and no new items. The rules a mechanic must follow are in [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md). The grades in this document are judgements about the design, not measurements or playtest results, and section 2 explains how to read them.
 
 ## 2. Grading criteria
 
