@@ -3,6 +3,8 @@ name: Build
 on:
   push:
   pull_request:
+  # Manual run from the Actions page or `gh workflow run build.yml --ref <branch>`.
+  workflow_dispatch:
 
 permissions:
   contents: read
