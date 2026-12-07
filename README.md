@@ -1,10 +1,28 @@
 # Smart Mobs
 
-Smart Mobs is a Fabric mod for Minecraft 26.3 dedicated servers that changes how
-mobs behave. It has no client code, blocks or items. This repository is the
-project skeleton: it builds, runs unit tests and starts a real server with the mod
-loaded, but it does not change any mob yet. The planned mechanics are described in
-[`docs/MECHANICS.md`](docs/MECHANICS.md).
+Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes mob behaviour more deliberate. Mobs remember who hurt them, call for help, break off when badly hurt, and animals avoid danger. The target is vanilla plus: behaviour a player can read and predict.
+
+## What it is, and what it is not
+
+It is:
+
+- a mod for dedicated servers. Players join with an unmodified client.
+- a set of small changes to how vanilla mobs choose a target, move and react.
+- configured per mechanic. Every mechanic can be switched off, and every number it depends on can be changed.
+
+It is not:
+
+- a combat overhaul. Damage, armour, weapons and mob stats stay as they are in vanilla.
+- a client mod. There is nothing to install on the player's side.
+- a content mod. It adds no blocks, items, mobs or dimensions.
+
+## Balance intent
+
+The mod should not make the game too easy or too hard. Harder behaviour belongs only in harder parts of the game, such as the Nether, caves, the night, or later in the world's life. Easier behaviour belongs in easy parts, such as the surface at the start of a world. The rules a mechanic must follow, including the difficulty tiers, are in [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md).
+
+## Current state
+
+This repository is a skeleton. It builds, runs unit tests and starts a real server with the mod loaded, but it does not change any mob yet. No mechanic is implemented, there is no config file, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ## Requirements
 
@@ -53,6 +71,9 @@ shut it down. That directory needs its own `run/eula.txt` containing `eula=true`
 ## Project layout
 
 ```
+.github/
+    pull_request_template.md      What a pull request description must cover
+    workflows/build.yml           CI: ./gradlew build on every push and pull request
 build.gradle                     Gradle build: dependencies, source sets, tasks
 gradle.properties                Pinned versions and Gradle memory settings
 settings.gradle                  Project name and plugin repositories
@@ -64,10 +85,15 @@ src/main/java/io/github/zbvirus/smartmobs/
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed)
 src/gametest/                    Game tests and their own fabric.mod.json
-docs/                            Design notes for the planned mechanics
+docs/                            Design documents, listed under Design documents
+CONTRIBUTING.md                  Branch model, what a change must include, releases
+CHANGELOG.md                     What each release contains
 ```
 
 ### Adding a mechanic
+
+Read [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md) first. It states the
+rules every mechanic must follow, including the tier it starts in.
 
 1. Put the mechanic's code in its own package, for example
    `src/main/java/io/github/zbvirus/smartmobs/<mechanic>/`.
@@ -83,6 +109,23 @@ docs/                            Design notes for the planned mechanics
 
 Unit tests that touch Minecraft classes work without extra setup because they run
 under Fabric Loader (`fabric-loader-junit`).
+
+## Contributing
+
+Work happens on short-lived branches and arrives on `main` through pull requests
+that are squash merged after the build check passes. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the branch model, a worked example, commit
+message style and how releases are made.
+
+## Design documents
+
+- [`docs/MECHANICS.md`](docs/MECHANICS.md): the mechanics with their grades,
+  scores and risks, the recommendations and the open questions.
+- [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md): the rules every
+  mechanic must follow, and the difficulty tiers.
+- [`docs/TOP-10.md`](docs/TOP-10.md): the ten highest-scoring mechanics and the
+  suggested order of work.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md): the remaining mechanics, by score.
 
 ## Versions
 
