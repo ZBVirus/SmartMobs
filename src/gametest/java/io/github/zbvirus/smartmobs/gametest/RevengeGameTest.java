@@ -1,0 +1,246 @@
+package io.github.zbvirus.smartmobs.gametest;
+
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+
+import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+
+/**
+ * The revenge mechanic on a real server. Every test sets its own clock: noon of the first day
+ * is level 1 on the empty test structure, midnight is level 2. The zombies are spawned
+ * without AI so vanilla goals do not set a target behind the mechanic's back; the tests
+ * check only what revenge itself does.
+ */
+public class RevengeGameTest {
+	private static final String NOON = "smartmobs-gametest:noon";
+	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
+	private static final long NOON_OF_DAY = 6000;
+	private static final long MIDNIGHT_OF_DAY = 18000;
+	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	public void monsterHitByPlayerTargetsItAtLevelTwo(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		Player player = spawnPlayer(context, zombie, 2, 0);
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		context.assertTrue(zombie.getTarget() == player, "At level 2 the zombie should target the player at once");
+		context.succeed();
+	}
+
+	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	public void monsterHitByPlayerDoesNotTargetItAtLevelOne(GameTestHelper context) {
+		setClock(context, NOON_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 1, "Noon of the first day should be level 1");
+		Player player = spawnPlayer(context, zombie, 2, 0);
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		context.assertTrue(zombie.getTarget() == null, "At level 1 the zombie should not be given a target");
+		context.runAfterDelay(40, () -> {
+			context.assertTrue(zombie.getTarget() == null, "At level 1 nothing is re-acquired either");
+			context.succeed();
+		});
+	}
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	public void monsterDoesNotReacquireBehindAWallAndDoesWhenTheWallIsGone(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(2, 0, 4));
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		Player player = spawnPlayer(context, zombie, 4, 0);
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		context.assertTrue(zombie.getTarget() == player, "The visible attacker should be targeted at once");
+
+		for (int z = 0; z < 8; z++) {
+			for (int y = 0; y <= 2; y++) {
+				context.setBlock(new BlockPos(4, y, z), Blocks.STONE);
+			}
+		}
+		zombie.setTarget(null);
+
+		context.runAfterDelay(50, () -> {
+			context.assertTrue(zombie.getTarget() == null, "A player behind a wall must not be re-acquired");
+			for (int z = 0; z < 8; z++) {
+				for (int y = 0; y <= 2; y++) {
+					context.setBlock(new BlockPos(4, y, z), Blocks.AIR);
+				}
+			}
+			waitFor(context, "the zombie to re-acquire the visible player", () -> zombie.getTarget() == player, 60,
+					() -> context.succeed());
+		});
+	}
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	public void monsterDoesNotReacquireAPlayerFarBeyondTheRadius(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		Player player = spawnPlayer(context, zombie, 2, 0);
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		context.assertTrue(zombie.getTarget() == player, "The visible attacker should be targeted at once");
+
+		player.setNoGravity(true);
+		player.setPos(zombie.getX(), zombie.getY() + 40, zombie.getZ());
+		context.assertTrue(zombie.hasLineOfSight(player), "The player 40 blocks up should still be in clear sight");
+		zombie.setTarget(null);
+
+		context.runAfterDelay(50, () -> {
+			context.assertTrue(zombie.getTarget() == null, "A player 40 blocks away is beyond the 32 block radius");
+			context.succeed();
+		});
+	}
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	public void creativePlayerIsNeverTargeted(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		Player player = spawnPlayer(context, zombie, 2, 0, GameType.CREATIVE);
+		context.assertTrue(player.isCreative(), "The mock player should be creative");
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		context.assertTrue(zombie.getTarget() == null, "A creative player must never be targeted on the hit");
+		context.runAfterDelay(50, () -> {
+			context.assertTrue(zombie.getTarget() == null, "A creative player must never be re-acquired either");
+			context.succeed();
+		});
+	}
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 1200)
+	public void grudgeEndsAfterItsMemoryTime(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		Player player = spawnPlayer(context, zombie, 2, 0);
+
+		context.assertTrue(hit(context, zombie, player), "The hit should land");
+		long hitTime = context.getLevel().getGameTime();
+		long memoryTicks = 45L * 20L;
+		zombie.setTarget(null);
+
+		boolean[] sawReacquire = {false};
+		clearTargetUntil(context, zombie, player, hitTime + memoryTicks + 20, sawReacquire, () -> {
+			context.runAfterDelay(40, () -> {
+				context.assertTrue(sawReacquire[0], "The zombie should have re-acquired the visible player before the grudge ended");
+				context.assertTrue(zombie.getTarget() == null,
+						"After 45 seconds the grudge should end and the player should not be re-acquired");
+				context.succeed();
+			});
+		});
+	}
+
+	private static void clearTargetUntil(GameTestHelper context, Mob zombie, Player player, long clearUntil,
+			boolean[] sawReacquire, Runnable then) {
+		context.runAfterDelay(1, () -> {
+			if (zombie.getTarget() == player) {
+				sawReacquire[0] = true;
+			}
+
+			if (context.getLevel().getGameTime() < clearUntil) {
+				zombie.setTarget(null);
+				clearTargetUntil(context, zombie, player, clearUntil, sawReacquire, then);
+			} else {
+				then.run();
+			}
+		});
+	}
+
+	private static boolean hit(GameTestHelper context, Mob mob, Player player) {
+		return mob.hurtServer(context.getLevel(), context.getLevel().damageSources().playerAttack(player), 1.0F);
+	}
+
+	private static Player spawnPlayer(GameTestHelper context, Mob near, double dx, double dz) {
+		return spawnPlayer(context, near, dx, dz, GameType.SURVIVAL);
+	}
+
+	private static Player spawnPlayer(GameTestHelper context, Mob near, double dx, double dz, GameType mode) {
+		ServerLevel level = context.getLevel();
+		MinecraftServer server = level.getServer();
+		GameProfile profile = new GameProfile(UUID.randomUUID(), "revenge-test-player");
+		ClientInformation information = ClientInformation.createDefault();
+		ServerPlayer player = new TestPlayer(server, level, profile, information, mode);
+		Connection connection = new Connection(PacketFlow.SERVERBOUND);
+		new EmbeddedChannel(connection);
+		server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
+		mode.updatePlayerAbilities(player.getAbilities());
+		player.onUpdateAbilities();
+		player.teleportTo(near.getX() + dx, near.getY(), near.getZ() + dz);
+		return player;
+	}
+
+	/**
+	 * A player in the level with a configurable game mode. The mock player of
+	 * {@link GameTestHelper#makeMockServerPlayerInLevel()} reports creative mode, which is
+	 * never a target of revenge, so these tests need their own mock player.
+	 */
+	private static final class TestPlayer extends ServerPlayer {
+		private final GameType mode;
+
+		TestPlayer(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation information,
+				GameType mode) {
+			super(server, level, profile, information);
+			this.mode = mode;
+		}
+
+		@Override
+		public GameType gameMode() {
+			return mode;
+		}
+
+		@Override
+		public boolean isClientAuthoritative() {
+			return false;
+		}
+	}
+
+	/** Sets the overworld clock and updates the sky brightness, as in FleeGameTest and DifficultyGameTest. */
+	private static void setClock(GameTestHelper context, long clockTicks) {
+		ServerLevel level = context.getLevel();
+		level.getServer().clockManager().setTotalTicks(level.registryAccess().getOrThrow(WorldClocks.OVERWORLD), clockTicks);
+		level.updateSkyBrightness();
+		context.assertTrue(level.getOverworldClockTime() == clockTicks, "The clock should be at " + clockTicks + ", not "
+				+ level.getOverworldClockTime());
+	}
+
+	private static void waitFor(GameTestHelper context, String what, Supplier<Boolean> condition, int maxTicks, Runnable then) {
+		context.runAfterDelay(1, () -> {
+			if (condition.get()) {
+				then.run();
+			} else if (maxTicks <= 1) {
+				context.assertTrue(false, "The game did not settle in time: waited for " + what);
+			} else {
+				waitFor(context, what, condition, maxTicks - 1, then);
+			}
+		});
+	}
+}

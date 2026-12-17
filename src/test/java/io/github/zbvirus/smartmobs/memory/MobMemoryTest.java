@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import net.minecraft.core.BlockPos;
 
@@ -41,6 +42,7 @@ class MobMemoryTest {
 		assertEquals(0, memory.nextAlarmTime());
 		assertTrue(memory.alarmAllowed(0));
 		assertFalse(memory.leader());
+		assertEquals(MobMemory.NO_LEVEL, memory.grudgeLevel());
 	}
 
 	@Test
@@ -203,6 +205,24 @@ class MobMemoryTest {
 		assertFalse(memory.alarmAllowed(499));
 		assertTrue(memory.alarmAllowed(500));
 		assertEquals(500, memory.nextAlarmTime());
+	}
+
+	@Test
+	void theGrudgeLevelIsKeptUntilItIsSetAgain() {
+		MobMemory memory = new MobMemory();
+		memory.setGrudgeLevel(3);
+
+		assertEquals(3, memory.grudgeLevel());
+		memory.setGrudgeLevel(MobMemory.NO_LEVEL);
+		assertEquals(MobMemory.NO_LEVEL, memory.grudgeLevel());
+	}
+
+	@ParameterizedTest(name = "rejects the grudge level {0}")
+	@ValueSource(ints = {-1, 5, Integer.MAX_VALUE})
+	void grudgeLevelsOutsideTheRangeAreRejected(int bad) {
+		MobMemory memory = new MobMemory();
+
+		assertThrows(IllegalArgumentException.class, () -> memory.setGrudgeLevel(bad));
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package io.github.zbvirus.smartmobs.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -222,13 +223,13 @@ class ConfigLoaderTest {
 
 	@Test
 	void unknownKeysAndGroupsAreIgnoredWithAWarning() throws Exception {
-		write("{\"general\": {}, \"revenge\": {\"enabled\": true, \"revengeRadius\": 32}, \"oldMechanic\": {\"enabled\": true}}");
+		write("{\"general\": {}, \"revenge\": {\"enabled\": true, \"notAnOption\": 32}, \"oldMechanic\": {\"enabled\": true}}");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
 		List<Correction> corrections = result.config().corrections();
 		assertEquals(2, corrections.size());
-		assertEquals(new Correction("revenge.revengeRadius", "32", "", Reason.UNKNOWN_KEY, ""), corrections.get(0));
+		assertEquals(new Correction("revenge.notAnOption", "32", "", Reason.UNKNOWN_KEY, ""), corrections.get(0));
 		assertEquals(Correction.unknownGroup("oldMechanic", "{\"enabled\":true}"), corrections.get(1));
 		assertDefaults(result.config());
 	}
@@ -407,24 +408,27 @@ class ConfigLoaderTest {
 	void readsEveryOptionTypeOfASchema() throws Exception {
 		ConfigOption.Decimal chance = new ConfigOption.Decimal("test", "chance", 0.75, 0.0, 1.0);
 		ConfigOption.IntList levels = new ConfigOption.IntList("test", "levels", List.of(2, 3), 1, 4, 2, true);
+		ConfigOption.StringList ids = new ConfigOption.StringList("test", "ids", List.of("minecraft:zombie"));
 		ConfigSchema schema = ConfigSchema.builder()
 				.group("test")
-				.add(new ConfigOption.Bool("test", "on", true), chance, levels)
+				.add(new ConfigOption.Bool("test", "on", true), chance, levels, ids)
 				.build();
 		Path file = directory.resolve("test.json");
-		Files.writeString(file, "{\"test\": {\"on\": false, \"chance\": 1.5, \"levels\": [4, 4]}}");
+		Files.writeString(file, "{\"test\": {\"on\": false, \"chance\": 1.5, \"levels\": [4, 4], \"ids\": [\"minecraft:creeper\"]}}");
 
 		SmartMobsConfig config = ConfigLoader.load(file, schema).config();
 
 		assertFalse(config.get(new ConfigOption.Bool("test", "on", true)));
 		assertEquals(1.0, config.get(chance), "clamped to the maximum");
 		assertEquals(List.of(2, 3), config.get(levels), "equal entries are not increasing, so the default is used");
+		assertEquals(List.of("minecraft:creeper"), config.get(ids));
 		assertEquals(2, config.correctionCount());
 
-		Files.writeString(file, "{\"test\": {\"chance\": 0.1, \"levels\": [3, 4]}}");
+		Files.writeString(file, "{\"test\": {\"chance\": 0.1, \"levels\": [3, 4], \"ids\": [\"modid:custom/mob\"]}}");
 		SmartMobsConfig valid = ConfigLoader.load(file, schema).config();
 		assertEquals(0.1, valid.get(chance));
 		assertEquals(List.of(3, 4), valid.get(levels));
+		assertEquals(List.of("modid:custom/mob"), valid.get(ids));
 		assertTrue(valid.get(new ConfigOption.Bool("test", "on", true)));
 	}
 
@@ -442,7 +446,13 @@ class ConfigLoaderTest {
 				    "levelRefreshTicks": 200
 				  },
 				  "revenge": {
-				    "enabled": true
+				    "enabled": true,
+				    "grudgeMemorySeconds": 45,
+				    "revengeRadius": 32,
+				    "grudgeMemorySecondsHigh": 90,
+				    "revengeRadiusHigh": 48,
+				    "revengeLevels": [2, 3],
+				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
 				  },
 				  "reinforcements": {
 				    "enabled": true
@@ -530,6 +540,122 @@ class ConfigLoaderTest {
 		assertEquals("fleeCheckTicks", ConfigOptions.FLEE_CHECK_TICKS.key());
 		assertEquals("waryPlayerRadiusHigh", ConfigOptions.WARY_PLAYER_RADIUS_HIGH.key());
 		assertEquals("fleeLevels", ConfigOptions.FLEE_LEVELS.key());
+	}
+
+	@Test
+	void theRevengeOptionsHaveTheDocumentedDefaultsAndRanges() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertTrue(defaults.get(ConfigOptions.REVENGE_ENABLED));
+		assertEquals(45, defaults.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS));
+		assertEquals(32, defaults.get(ConfigOptions.REVENGE_RADIUS));
+		assertEquals(90, defaults.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH));
+		assertEquals(48, defaults.get(ConfigOptions.REVENGE_RADIUS_HIGH));
+		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.REVENGE_LEVELS));
+		assertEquals(List.of("minecraft:wither", "minecraft:warden"), defaults.get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+
+		assertEquals("revenge", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.group());
+		assertEquals("grudgeMemorySeconds", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.key());
+		assertEquals(1, ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.min());
+		assertEquals(300, ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.max());
+		assertEquals("revengeRadius", ConfigOptions.REVENGE_RADIUS.key());
+		assertEquals(1, ConfigOptions.REVENGE_RADIUS.min());
+		assertEquals(64, ConfigOptions.REVENGE_RADIUS.max());
+		assertEquals("grudgeMemorySecondsHigh", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH.key());
+		assertEquals("revengeRadiusHigh", ConfigOptions.REVENGE_RADIUS_HIGH.key());
+		assertEquals("revengeLevels", ConfigOptions.REVENGE_LEVELS.key());
+		assertEquals("skippedTypes", ConfigOptions.REVENGE_SKIPPED_TYPES.key());
+	}
+
+	@Test
+	void revengeOptionsThatAreOutOfRangeOrBreakTheirRuleAreCorrected() throws Exception {
+		writeDefaultsChanged(
+				"revenge.enabled", "false",
+				"revenge.grudgeMemorySeconds", "0",
+				"revenge.revengeRadius", "65",
+				"revenge.grudgeMemorySecondsHigh", "301",
+				"revenge.revengeRadiusHigh", "0",
+				"revenge.revengeLevels", "[3, 3]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		SmartMobsConfig config = result.config();
+		assertEquals(5, config.correctionCount());
+		assertFalse(config.get(ConfigOptions.REVENGE_ENABLED));
+		assertEquals(1, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS), "clamped to the minimum");
+		assertEquals(64, config.get(ConfigOptions.REVENGE_RADIUS), "clamped to the maximum");
+		assertEquals(300, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH), "clamped to the maximum");
+		assertEquals(1, config.get(ConfigOptions.REVENGE_RADIUS_HIGH), "clamped to the minimum");
+		assertEquals(List.of(2, 3), config.get(ConfigOptions.REVENGE_LEVELS), "equal entries use the default");
+	}
+
+	@Test
+	void validRevengeOptionsAreRead() throws Exception {
+		writeDefaultsChanged(
+				"revenge.enabled", "false",
+				"revenge.grudgeMemorySeconds", "30",
+				"revenge.revengeRadius", "20",
+				"revenge.grudgeMemorySecondsHigh", "120",
+				"revenge.revengeRadiusHigh", "40",
+				"revenge.revengeLevels", "[3, 4]",
+				"revenge.skippedTypes", "[\"minecraft:zombie\", \"mymod:boss/zombie\"]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		SmartMobsConfig config = result.config();
+		assertFalse(config.get(ConfigOptions.REVENGE_ENABLED));
+		assertEquals(30, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS));
+		assertEquals(20, config.get(ConfigOptions.REVENGE_RADIUS));
+		assertEquals(120, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH));
+		assertEquals(40, config.get(ConfigOptions.REVENGE_RADIUS_HIGH));
+		assertEquals(List.of(3, 4), config.get(ConfigOptions.REVENGE_LEVELS));
+		assertEquals(List.of("minecraft:zombie", "mymod:boss/zombie"), config.get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+	}
+
+	@ParameterizedTest(name = "falls back to the default skippedTypes for {0}")
+	@ValueSource(strings = {
+			"\"minecraft:zombie\"",
+			"1",
+			"null",
+			"{}",
+			"[1]",
+			"[true]",
+			"[null]",
+			"[\"minecraft:zombie\", 2]",
+			"[\"Zombie\"]",
+			"[\"zombie\"]",
+			"[\"minecraft:\"]",
+			"[\":zombie\"]",
+			"[\"minecraft:zombie\", \"no colon\"]",
+			"[\"minecraft:zombie\", \"minecraft:bad space\"]"
+	})
+	void skippedTypesOfTheWrongTypeOrWithANonIdentifierEntryUseTheDefault(String json) throws Exception {
+		writeDefaultsChanged("revenge.skippedTypes", json);
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals("revenge.skippedTypes", correction.path());
+		assertEquals(Reason.INVALID, correction.reason());
+		assertEquals(List.of("minecraft:wither", "minecraft:warden"), result.config().get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+	}
+
+	@Test
+	void anEmptySkippedTypesListIsAccepted() throws Exception {
+		writeDefaultsChanged("revenge.skippedTypes", "[]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(List.of(), result.config().get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+	}
+
+	@Test
+	void aStringListOptionRejectsAnInvalidDefault() {
+		assertThrows(IllegalArgumentException.class,
+				() -> new ConfigOption.StringList("test", "ids", List.of("not an id")));
 	}
 
 	@Test

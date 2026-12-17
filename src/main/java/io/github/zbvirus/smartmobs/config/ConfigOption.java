@@ -12,7 +12,8 @@ import java.util.List;
  *
  * @param <T> the Java type of the option's value
  */
-public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.Int, ConfigOption.Decimal, ConfigOption.IntList {
+public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.Int, ConfigOption.Decimal, ConfigOption.IntList,
+		ConfigOption.StringList {
 	/** The object in the file that holds the option, usually the mechanic's name. */
 	String group();
 
@@ -34,6 +35,7 @@ public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.
 			case Decimal option -> "a number from " + option.min() + " to " + option.max();
 			case IntList option -> "a list of " + option.size() + " whole numbers from " + option.min() + " to " + option.max()
 					+ (option.strictlyIncreasing() ? ", each greater than the one before" : "");
+			case StringList option -> "a list of entity ids, each in namespace:path form such as minecraft:zombie";
 		};
 	}
 
@@ -80,4 +82,32 @@ public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.
 			}
 		}
 	}
+
+	/**
+	 * A list of entity id strings. An entry must be a Minecraft identifier in
+	 * {@code namespace:path} form, with lowercase letters, digits and {@code _-.} in the
+	 * namespace and lowercase letters, digits and {@code /_.-} in the path. The list is used
+	 * only if it is an array and every entry is a string of that form. Otherwise the default
+	 * list is used. An empty list is valid.
+	 */
+	record StringList(String group, String key, List<String> defaultValue) implements ConfigOption<List<String>> {
+		private static final java.util.regex.Pattern IDENTIFIER = java.util.regex.Pattern
+				.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
+
+		public StringList {
+			defaultValue = List.copyOf(defaultValue);
+			for (String value : defaultValue) {
+				if (!isIdentifier(value)) {
+					throw new IllegalArgumentException(path() + ": the default " + defaultValue + " contains '" + value
+							+ "', which is not an identifier");
+				}
+			}
+		}
+
+		/** Whether the string is an identifier in namespace:path form. */
+		static boolean isIdentifier(String value) {
+			return value != null && IDENTIFIER.matcher(value).matches();
+		}
+	}
+
 }

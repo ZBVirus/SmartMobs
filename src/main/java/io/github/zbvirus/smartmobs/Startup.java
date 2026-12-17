@@ -11,6 +11,7 @@ import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
+import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 
 /**
  * Server entrypoint. Runs once when a dedicated server starts, before any world is
@@ -26,6 +27,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		start(SmartMobs.version(), SmartMobs.LOGGER);
 		ConfigManager.init();
 		MemoryStore.init();
+		RevengeManager.init();
 		FleeManager.init();
 		RetreatManager.init();
 	}

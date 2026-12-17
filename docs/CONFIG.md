@@ -22,7 +22,13 @@ The file as it is created:
     "levelRefreshTicks": 200
   },
   "revenge": {
-    "enabled": true
+    "enabled": true,
+    "grudgeMemorySeconds": 45,
+    "revengeRadius": 32,
+    "grudgeMemorySecondsHigh": 90,
+    "revengeRadiusHigh": 48,
+    "revengeLevels": [2, 3],
+    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
   },
   "reinforcements": {
     "enabled": true
@@ -82,7 +88,7 @@ The file must be strict JSON: no comments, no trailing commas, names in double q
 | --- | --- | --- |
 | A number outside its range | The nearest limit of the range | A warning |
 | A value of the wrong type, such as `"10"` for an integer or `"true"` for a boolean | The option's default | A warning |
-| A list that breaks its rule, such as the wrong length or values that are not increasing | The option's default | A warning |
+| A list that breaks its rule, such as the wrong length, values that are not increasing or an entry that is not an identifier | The option's default | A warning |
 | An unknown key or an unknown group | Nothing; the key is ignored | A warning |
 | A missing option | The option's default | Nothing |
 | A `schemaVersion` newer than this version of the mod reads | The whole file is replaced with the defaults | A warning |
@@ -132,11 +138,17 @@ The tier, the game day and the resulting pressure level are read only when a mec
 
 ### Revenge
 
-The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md#31-revenge). It is not implemented yet, so `enabled` has no effect.
+The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md#31-revenge). It is implemented in this build: every living mob remembers the living attacker that hurt it, the game time and the last position where it saw the attacker, and a monster at pressure level 2 or higher keeps a grudge that sets its target at once if it has none and re-acquires the attacker when it has no target, can see it and it is within the radius. Level 1 does nothing, and bosses and brain-based mobs listed in `skippedTypes` never take a grudge.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
-| `enabled` | Whether the revenge mechanic runs. | `true` or `false` | `true` |
+| `enabled` | Whether the revenge mechanic runs. When false, revenge sets no grudge and re-targets nothing; the damage event still records the attacker in memory for flee and reinforcements. | `true` or `false` | `true` |
+| `grudgeMemorySeconds` | How long a grudge lasts at the base step (the first entry of `revengeLevels` and up to the step before the second entry), in seconds. 20 ticks are one second. | 1 to 300 | `45` |
+| `revengeRadius` | Radius in blocks within which the attacker is re-acquired at the base step. | 1 to 64 | `32` |
+| `grudgeMemorySecondsHigh` | How long a grudge lasts at the stronger step (the second entry of `revengeLevels` and up), in seconds. | 1 to 300 | `90` |
+| `revengeRadiusHigh` | Radius in blocks within which the attacker is re-acquired at the stronger step. | 1 to 64 | `48` |
+| `revengeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the stronger memory time and radius. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `skippedTypes` | Entity ids that never take a grudge, in namespace:path form. Defaults to the Wither and the Warden, the boss and brain-based mobs of rule 8. | A list of entity ids, each in namespace:path form such as `minecraft:zombie`; an empty list is allowed | `["minecraft:wither", "minecraft:warden"]` |
 
 ### Reinforcements
 
@@ -197,7 +209,7 @@ The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHAN
 
 ## Adding an option
 
-1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal or a list of integers, each with its default and, for numbers, its range.
+1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal, a list of integers or a list of entity identifier strings, each with its default and, for numbers, its range. A string list is used only if every entry is an identifier in `namespace:path` form with lowercase letters, digits and `_-.` in the namespace and `/_.-` in the path; otherwise the default is used with a warning.
 2. Read the value in the mechanic through `ConfigManager.config()` and the typed getter for the option.
 3. Add the option to the mechanic's table in this document, in the same change.
 
@@ -210,6 +222,8 @@ The file is read twice at most per server session: once when the server has star
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
 
 `tickIntervalTicks` bounds the cost of retreat. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. The cost grows with the number of monsters that take damage and the number that are retreating, not with the number of loaded monsters, and there are no goals added to mobs.
+
+`tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` or `grudgeMemorySeconds` as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates. It never runs from an alarm start (an alarmed animal does not chain), and alarmed animals are not evaluated again in the same pass. In one pass at most `maxAffectedAnimals` per player can start a flee, so the worst case is one such query per new flee start, at most `maxAffectedAnimals` queries per player per `fleeCheckTicks`, each affecting at most `herdAlarmMax` animals. There is no per-tick work.
 

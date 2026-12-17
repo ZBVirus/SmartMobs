@@ -33,6 +33,16 @@ public final class ConfigOptions {
 			1200);
 
 	public static final ConfigOption.Bool REVENGE_ENABLED = new ConfigOption.Bool("revenge", "enabled", true);
+	public static final ConfigOption.Int REVENGE_GRUDGE_MEMORY_SECONDS = new ConfigOption.Int("revenge", "grudgeMemorySeconds", 45, 1,
+			300);
+	public static final ConfigOption.Int REVENGE_RADIUS = new ConfigOption.Int("revenge", "revengeRadius", 32, 1, 64);
+	public static final ConfigOption.Int REVENGE_GRUDGE_MEMORY_SECONDS_HIGH = new ConfigOption.Int("revenge",
+			"grudgeMemorySecondsHigh", 90, 1, 300);
+	public static final ConfigOption.Int REVENGE_RADIUS_HIGH = new ConfigOption.Int("revenge", "revengeRadiusHigh", 48, 1, 64);
+	public static final ConfigOption.IntList REVENGE_LEVELS = new ConfigOption.IntList("revenge", "revengeLevels", List.of(2, 3), 1,
+			4, 2, true);
+	public static final ConfigOption.StringList REVENGE_SKIPPED_TYPES = new ConfigOption.StringList("revenge", "skippedTypes",
+			List.of("minecraft:wither", "minecraft:warden"));
 	public static final ConfigOption.Bool REINFORCEMENTS_ENABLED = new ConfigOption.Bool("reinforcements", "enabled", true);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
@@ -74,7 +84,8 @@ public final class ConfigOptions {
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, LEVEL_REFRESH_TICKS)
 			.schemaVersion(SCHEMA_VERSION_OPTION)
 			.group("revenge")
-			.add(REVENGE_ENABLED)
+			.add(REVENGE_ENABLED, REVENGE_GRUDGE_MEMORY_SECONDS, REVENGE_RADIUS, REVENGE_GRUDGE_MEMORY_SECONDS_HIGH,
+					REVENGE_RADIUS_HIGH, REVENGE_LEVELS, REVENGE_SKIPPED_TYPES)
 			.group("reinforcements")
 			.add(REINFORCEMENTS_ENABLED)
 			.group("retreat")
