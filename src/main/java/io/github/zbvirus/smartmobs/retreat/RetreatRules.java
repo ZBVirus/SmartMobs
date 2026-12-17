@@ -69,13 +69,32 @@ public final class RetreatRules {
 	 */
 	public static boolean ends(RetreatTuning tuning, long endTime, long now, boolean mobAlive, boolean threatAlive,
 			double threatDistance) {
-		if (!tuning.enabled() || !mobAlive || !threatAlive) {
-			return true;
+		return endReason(tuning, endTime, now, mobAlive, threatAlive, threatDistance) != RetreatEnd.NONE;
+	}
+
+	/**
+	 * Why an active retreat ends now. The duration is reported only when the threat is still
+	 * alive, in range and the mechanic is on, so a recovery that builds on a finished retreat
+	 * never starts when the retreat ended for another reason.
+	 */
+	public static RetreatEnd endReason(RetreatTuning tuning, long endTime, long now, boolean mobAlive,
+			boolean threatAlive, double threatDistance) {
+		if (!tuning.enabled()) {
+			return RetreatEnd.OFF;
+		}
+		if (!mobAlive) {
+			return RetreatEnd.MOB_GONE;
+		}
+		if (!threatAlive) {
+			return RetreatEnd.THREAT_GONE;
+		}
+		if (threatDistance > tuning.giveUpDistance()) {
+			return RetreatEnd.TOO_FAR;
 		}
 		if (now >= endTime) {
-			return true;
+			return RetreatEnd.DURATION;
 		}
-		return threatDistance > tuning.giveUpDistance();
+		return RetreatEnd.NONE;
 	}
 
 	/** The cooldown after a retreat at a pressure level, in ticks. */
