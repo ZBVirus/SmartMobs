@@ -451,7 +451,19 @@ class ConfigLoaderTest {
 				    "enabled": true
 				  },
 				  "flee": {
-				    "enabled": true
+				    "enabled": true,
+				    "passiveFleeRadius": 10,
+				    "waryPlayerRadius": 7,
+				    "waryPlayerRadiusHigh": 10,
+				    "fleeDistance": 10,
+				    "fleeSpeed": 1.25,
+				    "minFleeTicks": 30,
+				    "fleeStopDistance": 15,
+				    "fleeMemoryTicks": 200,
+				    "waryOfArmedPlayers": true,
+				    "fleeCheckTicks": 20,
+				    "fleeLevels": [2, 3],
+				    "maxAffectedAnimals": 16
 				  }
 				}
 				""", text);
@@ -479,5 +491,84 @@ class ConfigLoaderTest {
 		assertEquals(1200, ConfigOptions.LEVEL_REFRESH_TICKS.max());
 		assertEquals("general", ConfigOptions.LEVEL_REFRESH_TICKS.group());
 		assertEquals("levelRefreshTicks", ConfigOptions.LEVEL_REFRESH_TICKS.key());
+	}
+
+	@Test
+	void theFleeOptionsHaveTheDocumentedDefaultsAndRanges() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertEquals(10, defaults.get(ConfigOptions.PASSIVE_FLEE_RADIUS));
+		assertEquals(7, defaults.get(ConfigOptions.WARY_PLAYER_RADIUS));
+		assertEquals(10, defaults.get(ConfigOptions.WARY_PLAYER_RADIUS_HIGH));
+		assertEquals(10, defaults.get(ConfigOptions.FLEE_DISTANCE));
+		assertEquals(1.25, defaults.get(ConfigOptions.FLEE_SPEED));
+		assertEquals(30, defaults.get(ConfigOptions.FLEE_MIN_TICKS));
+		assertEquals(15, defaults.get(ConfigOptions.FLEE_STOP_DISTANCE));
+		assertEquals(200, defaults.get(ConfigOptions.FLEE_MEMORY_TICKS));
+		assertTrue(defaults.get(ConfigOptions.WARY_OF_ARMED_PLAYERS));
+		assertEquals(20, defaults.get(ConfigOptions.FLEE_CHECK_TICKS));
+		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.FLEE_LEVELS));
+		assertEquals(16, defaults.get(ConfigOptions.MAX_AFFECTED_ANIMALS));
+
+		assertEquals("flee", ConfigOptions.PASSIVE_FLEE_RADIUS.group());
+		assertEquals(2, ConfigOptions.FLEE_CHECK_TICKS.min());
+		assertEquals(200, ConfigOptions.FLEE_CHECK_TICKS.max());
+		assertEquals("fleeCheckTicks", ConfigOptions.FLEE_CHECK_TICKS.key());
+		assertEquals("waryPlayerRadiusHigh", ConfigOptions.WARY_PLAYER_RADIUS_HIGH.key());
+		assertEquals("fleeLevels", ConfigOptions.FLEE_LEVELS.key());
+	}
+
+	@Test
+	void fleeOptionsThatAreOutOfRangeOrBreakTheirRuleAreCorrected() throws Exception {
+		writeDefaultsChanged(
+				"flee.fleeCheckTicks", "1",
+				"flee.fleeSpeed", "9.0",
+				"flee.fleeLevels", "[4, 4]",
+				"flee.minFleeTicks", "0");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		SmartMobsConfig config = result.config();
+		assertEquals(4, config.correctionCount());
+		assertEquals(2, config.get(ConfigOptions.FLEE_CHECK_TICKS), "clamped to the minimum");
+		assertEquals(3.0, config.get(ConfigOptions.FLEE_SPEED), "clamped to the maximum");
+		assertEquals(List.of(2, 3), config.get(ConfigOptions.FLEE_LEVELS), "equal entries use the default");
+		assertEquals(1, config.get(ConfigOptions.FLEE_MIN_TICKS), "clamped to the minimum");
+	}
+
+	@Test
+	void validFleeOptionsAreRead() throws Exception {
+		writeDefaultsChanged(
+				"flee.enabled", "false",
+				"flee.passiveFleeRadius", "12",
+				"flee.waryPlayerRadius", "5",
+				"flee.waryPlayerRadiusHigh", "9",
+				"flee.fleeDistance", "8",
+				"flee.fleeSpeed", "1.1",
+				"flee.minFleeTicks", "40",
+				"flee.fleeStopDistance", "18",
+				"flee.fleeMemoryTicks", "120",
+				"flee.waryOfArmedPlayers", "false",
+				"flee.fleeCheckTicks", "40",
+				"flee.fleeLevels", "[3, 4]",
+				"flee.maxAffectedAnimals", "8");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		SmartMobsConfig config = result.config();
+		assertFalse(config.get(ConfigOptions.FLEE_ENABLED));
+		assertEquals(12, config.get(ConfigOptions.PASSIVE_FLEE_RADIUS));
+		assertEquals(5, config.get(ConfigOptions.WARY_PLAYER_RADIUS));
+		assertEquals(9, config.get(ConfigOptions.WARY_PLAYER_RADIUS_HIGH));
+		assertEquals(8, config.get(ConfigOptions.FLEE_DISTANCE));
+		assertEquals(1.1, config.get(ConfigOptions.FLEE_SPEED));
+		assertEquals(40, config.get(ConfigOptions.FLEE_MIN_TICKS));
+		assertEquals(18, config.get(ConfigOptions.FLEE_STOP_DISTANCE));
+		assertEquals(120, config.get(ConfigOptions.FLEE_MEMORY_TICKS));
+		assertFalse(config.get(ConfigOptions.WARY_OF_ARMED_PLAYERS));
+		assertEquals(40, config.get(ConfigOptions.FLEE_CHECK_TICKS));
+		assertEquals(List.of(3, 4), config.get(ConfigOptions.FLEE_LEVELS));
+		assertEquals(8, config.get(ConfigOptions.MAX_AFFECTED_ANIMALS));
 	}
 }

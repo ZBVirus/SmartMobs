@@ -31,7 +31,19 @@ The file as it is created:
     "enabled": true
   },
   "flee": {
-    "enabled": true
+    "enabled": true,
+    "passiveFleeRadius": 10,
+    "waryPlayerRadius": 7,
+    "waryPlayerRadiusHigh": 10,
+    "fleeDistance": 10,
+    "fleeSpeed": 1.25,
+    "minFleeTicks": 30,
+    "fleeStopDistance": 15,
+    "fleeMemoryTicks": 200,
+    "waryOfArmedPlayers": true,
+    "fleeCheckTicks": 20,
+    "fleeLevels": [2, 3],
+    "maxAffectedAnimals": 16
   }
 }
 ```
@@ -130,11 +142,23 @@ The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 
 ### Flee
 
-The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34-flee). It is not implemented yet, so `enabled` has no effect.
+The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34-flee). It is implemented in this build: passive animals run from a visible threat, work is done around the players on an interval, and nothing runs at pressure level 1.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the flee mechanic runs. | `true` or `false` | `true` |
+| `passiveFleeRadius` | Radius in blocks for a remembered attacker and a monster to count as a threat. | 1 to 64 | `10` |
+| `waryPlayerRadius` | Radius in blocks for a threatening player at the base step. A player counts when sprinting or, when `waryOfArmedPlayers` is on, holding a sword or axe in the main hand. | 1 to 64 | `7` |
+| `waryPlayerRadiusHigh` | The wider player radius at the stronger step (`fleeLevels`' second entry). | 1 to 64 | `10` |
+| `fleeDistance` | How many blocks from the animal the escape point lies, directly away from the threat. | 1 to 64 | `10` |
+| `fleeSpeed` | Navigation speed multiplier while fleeing. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.25` |
+| `minFleeTicks` | The minimum time a flee lasts, in server ticks. 20 ticks are one second. | 1 to 200 | `30` |
+| `fleeStopDistance` | Distance in blocks beyond which a threat no longer keeps a flee going. A threat within this distance and in line of sight extends the flee. | 1 to 64 | `15` |
+| `fleeMemoryTicks` | How long a remembered attacker counts as a threat for flee, in server ticks. The default of 200 ticks (10 seconds) is a plain starting value and is not playtested. | 20 to 1200 | `200` |
+| `waryOfArmedPlayers` | Whether holding a sword or axe in the main hand makes a player a threat. When false, a sprinting player still counts. | `true` or `false` | `true` |
+| `fleeCheckTicks` | How many server ticks pass between two runs of the flee check. | 2 to 200 | `20` |
+| `fleeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `waryPlayerRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `maxAffectedAnimals` | Cap on the number of new animals evaluated around one player in one check. Animals already fleeing are re-evaluated separately. | 1 to 128 | `16` |
 
 ## Adding an option
 
@@ -147,6 +171,8 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 The file is read twice at most per server session: once when the server has started, and once for each `smartmobs reload`. The mod does nothing with the file per tick. The values are held in memory after they are read.
 
 `levelRefreshTicks` bounds the cost of the pressure level. The level of one mob is computed when a mechanic asks for it and at most once per `levelRefreshTicks`: four small reads at the mob's position and one lookup of the structure references of the mob's chunk. No mob has its level computed unless a mechanic asks for it.
+
+`fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
 
 ## Code
 

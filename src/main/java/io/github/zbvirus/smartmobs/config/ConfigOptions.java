@@ -36,6 +36,18 @@ public final class ConfigOptions {
 	public static final ConfigOption.Bool REINFORCEMENTS_ENABLED = new ConfigOption.Bool("reinforcements", "enabled", true);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
+	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
+	public static final ConfigOption.Int WARY_PLAYER_RADIUS = new ConfigOption.Int("flee", "waryPlayerRadius", 7, 1, 64);
+	public static final ConfigOption.Int WARY_PLAYER_RADIUS_HIGH = new ConfigOption.Int("flee", "waryPlayerRadiusHigh", 10, 1, 64);
+	public static final ConfigOption.Int FLEE_DISTANCE = new ConfigOption.Int("flee", "fleeDistance", 10, 1, 64);
+	public static final ConfigOption.Decimal FLEE_SPEED = new ConfigOption.Decimal("flee", "fleeSpeed", 1.25, 0.5, 3.0);
+	public static final ConfigOption.Int FLEE_MIN_TICKS = new ConfigOption.Int("flee", "minFleeTicks", 30, 1, 200);
+	public static final ConfigOption.Int FLEE_STOP_DISTANCE = new ConfigOption.Int("flee", "fleeStopDistance", 15, 1, 64);
+	public static final ConfigOption.Int FLEE_MEMORY_TICKS = new ConfigOption.Int("flee", "fleeMemoryTicks", 200, 20, 1200);
+	public static final ConfigOption.Bool WARY_OF_ARMED_PLAYERS = new ConfigOption.Bool("flee", "waryOfArmedPlayers", true);
+	public static final ConfigOption.Int FLEE_CHECK_TICKS = new ConfigOption.Int("flee", "fleeCheckTicks", 20, 2, 200);
+	public static final ConfigOption.IntList FLEE_LEVELS = new ConfigOption.IntList("flee", "fleeLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int MAX_AFFECTED_ANIMALS = new ConfigOption.Int("flee", "maxAffectedAnimals", 16, 1, 128);
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
@@ -48,7 +60,9 @@ public final class ConfigOptions {
 			.group("retreat")
 			.add(RETREAT_ENABLED)
 			.group("flee")
-			.add(FLEE_ENABLED)
+			.add(FLEE_ENABLED, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
+					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,
+					FLEE_CHECK_TICKS, FLEE_LEVELS, MAX_AFFECTED_ANIMALS)
 			.build();
 
 	private ConfigOptions() {
