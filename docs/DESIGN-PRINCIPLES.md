@@ -86,7 +86,7 @@ A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPig
 
 The game never makes a leader on Easy, because its chance is 0 below effective difficulty 2. The mod keeps that rule: its extra leader chance runs only on Normal and Hard, at pressure level 2 or higher, on a fresh spawn and only when the game did not already make the mob a leader. A mob loaded from disk is never rolled again. The chance is `min(leaderChanceMax, leaderChance * ageStep)` with `leaderChance` 0.05 and `leaderChanceMax` 0.30, so a new world gets only the leaders the game makes. Only zombies can be leaders, so a zombie leader counts for any monster within the reinforcement radius.
 
-Kinds of mechanic that need a leader (leader-only): coordinated group movement such as flanking, a front and a back line, and pack hunting. Kinds of mechanic that never need a leader: revenge, retreat, flee and the herd alarm. Same-type reinforcement alerts work without a leader, with weaker numbers; a leader strengthens them and, from the configured world stage, lets them reach every type as mixed groups.
+Kinds of mechanic that need a leader (leader-only): coordinated group movement such as flanking and a front and a back line; pack hunting instead is gated by pack size, at least two same-type wild hunters, because its coordinators are predator animals that have no leaders and the pack itself is the coordinator. Kinds of mechanic that never need a leader: revenge, retreat, flee and the herd alarm. Same-type reinforcement alerts work without a leader, with weaker numbers; a leader strengthens them and, from the configured world stage, lets them reach every type as mixed groups.
 
 ### What a mechanic must specify
 

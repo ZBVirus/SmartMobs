@@ -258,6 +258,20 @@ The file as it is created:
     "flankCheckTicks": 20,
     "flankQueryRadius": 24,
     "maxAffectedMonsters": 16
+  },
+  "packHunt": {
+    "enabled": true,
+    "packHuntRadius": 16,
+    "packHuntRadiusHigh": 20,
+    "packHuntMax": 4,
+    "packHuntMaxHigh": 6,
+    "packHuntPreyTypes": ["minecraft:sheep", "minecraft:rabbit", "minecraft:chicken"],
+    "packHuntSpeed": 1.1,
+    "packHuntInterceptDistance": 4,
+    "packHuntLevels": [2, 3],
+    "packHuntCheckTicks": 20,
+    "packHuntQueryRadius": 24,
+    "maxAffectedHunters": 16
   }
 }
 ```
@@ -720,6 +734,8 @@ Reinforcements makes one bounded entity query per damaging hit from a living att
 
 `flankCheckTicks` bounds the cost of flanking. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `flankQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest per player are evaluated. Each candidate or active monster makes one bounded query around its target of radius `max(flankRadius, leaderRadiusHigh)` (24 at most with the defaults) for the monsters sharing the target within `flankRadius` and the nearest living leader; at most `maxFlankersHigh` (8) of those group members are selected and steered, and when `safePathing.enabled` is on the approach point check reads at most `maxFlankersHigh` candidate columns with the shared `2 + safePathMaxDrop + 1` block reads each (48 reads at the defaults). The active set holds only selected flankers that joined from earlier capped queries and still have a target, a leader and a place in their group. There is no per-tick work and no scan of loaded mobs beyond the bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` evaluated monsters per player plus the active set, each with one target-centred monster query of radius `max(flankRadius, leaderRadiusHigh)` and at most `maxFlankersHigh` destination-column checks. The options are documented above and in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling).
 
+`packHuntCheckTicks` bounds the cost of pack hunting. Each pass, for each player, one bounded entity query looks for wild wolves, foxes and hoglins in a box of `packHuntQueryRadius` (24 by default) around the player, and at most the `maxAffectedHunters` (16) nearest per player are evaluated; each hunter's target is read from the entity with no query. Each evaluated hunter or active cut-off hunter whose target is an allowed prey animal makes one bounded query around the prey of radius `packHuntRadiusHigh` (20 by default) for same-type wild hunters sharing that target, capped by the hunter cap (`packHuntMaxHigh` at most, 6 by default), and when a cut-off point is chosen at most four candidate columns are checked with the shared `2 + safePathMaxDrop + 1` block reads each when `safePathing.enabled` is on. The active set holds only cut-off hunters that joined from earlier capped queries and still have a pack, a target and the cut-off role. There is no per-tick work and no scan of loaded mobs beyond those bounded queries. The worst case per pass is one predator query per player plus up to `maxAffectedHunters` evaluated hunters per player plus the active set, each with one bounded same-type query around the prey of radius `packHuntRadiusHigh` and at most four destination-column checks. The options are documented above and in [MECHANICS.md 4.17](MECHANICS.md#417-pack-hunting).
+
 ### Keeping distance
 
 The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANICS.md#411-keeping-distance). It is implemented in this build but switched off by default: ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) that have a target back away through their own navigation when the target gets horizontally closer than `rangedMinDistance`, and keep moving away only until the target is at least the maximum distance away, within the navigation's waypoint tolerance. The destination is the point on the ray from the target through the monster at `rangedMaxDistance` from the target (`rangedMaxDistanceHigh` from the second `kitingLevels` entry), re-issued on every `kitingCheckTicks` pass while the move lasts. If the monster is already at or beyond that distance there is no move. When the straight-away point is unsafe by the danger-aware pathing rules (lava, fire, cactus, sweet berry bush, powder snow, or a drop deeper than `safePathMaxDrop`), the next safe candidate in the seven-angle order used by fleeing is chosen, and when every candidate is unsafe the monster is cornered and does not move. It never sets or clears a target, changes no attribute and makes no sound. While a vanilla ranged attack goal is drawing or charging a shot, navigation is not called and the destination is re-issued on the next pass. It does not run at pressure level 1, while another behaviour owns the monster (retreat, numbers backoff, search, patrol, sun shelter or a giving-up cooldown), or when `safePathing.enabled` is off it uses the straight-away destination without block reads. The level is taken when a kiting move starts and kept until it ends. Work happens on the interval from the players: each player has one bounded query of radius `rangedMaxDistanceHigh` for ranged monsters with a target, capped at `maxAffectedArchers` nearest per player per pass, plus the active kiting set re-checked on the same pass; each considered monster reads candidate columns through the shared safe-path helper at most once per pass. There is no per-tick work and no scan of loaded mobs.
@@ -755,6 +771,27 @@ The group is `flank`. The mechanic is described in [MECHANICS.md 4.1](MECHANICS.
 | `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active flankers are re-checked separately on the same pass. | 1 to 128 | `16` |
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never flanks and never counts as a group member or a leader for it. A list of its own is not added.
+
+### Pack hunting
+
+The group is `packHunt`. The mechanic is described in [MECHANICS.md 4.17](MECHANICS.md#417-pack-hunting). It is implemented in this build: wild wolves, foxes and hoglins that share the same prey target with at least one other wild hunter of the same entity type within `packHuntRadius` of the prey form a small pack, at most `packHuntMax` hunters, nearest the prey first. Tamed wolves never join (a tamed `TamableAnimal`, or an owned `OwnableEntity`). Only `Animal` targets whose entity id is in `packHuntPreyTypes` count as prey; the mechanic never gives a hunter a new target and only coordinates hunters that already share the prey as their target. One hunter, the one nearest the prey, takes the cut-off role and moves through its own navigation at the `packHuntSpeed` multiplier (no attribute change) to a point `packHuntInterceptDistance` blocks from the prey on the far side of the prey from the nearest other hunter; if that point is dangerous by the shared danger-aware rules, the next candidate around the prey at the same distance, nearest to the far-side point first, is tried (four candidates in all), and if none is safe nobody cuts off that pass. Within 2.5 blocks of the prey steering stops and vanilla attack takes over. Other pack members are not steered. It never sets or clears a target and yields while the hunter is retreating, recovering, searching, patrolling, backing off, hesitating, kiting, moving under cover, detouring around a remembered danger spot, sheltering from the sun or in a giving-up cooldown, or while a vanilla attack or panic goal is moving it. Nothing runs at pressure level 1; from the first `packHuntLevels` entry (2) the base behaviour runs, and from the second entry (3) `packHuntRadiusHigh` replaces `packHuntRadius` and `packHuntMaxHigh` replaces `packHuntMax`. The level is taken when a cut-off starts and kept until it ends. Its in-world reason is the pack: pack hunters herd prey together, and that coordination belongs to woods and caves at night, the Nether and old worlds, not to a fresh daylight surface. Every `packHuntCheckTicks`, each player has the wild predators within `packHuntQueryRadius` queried in one bounded box, capped at the `maxAffectedHunters` nearest per player; each hunter's target is then read from the entity with no query, and a hunter with a prey target makes one bounded query around the prey for same-type wild hunters sharing that target within the pack radius, capped at the hunter cap, plus at most four destination-column checks when a cut-off point is chosen. There is no per-tick work and no scan of loaded mobs.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the pack hunting mechanic runs. When false any running cut-off ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `packHuntRadius` | Radius in blocks around the prey in which same-type wild hunters form a pack at the base step (below the second `packHuntLevels` entry). | 1 to 64 | `16` |
+| `packHuntRadiusHigh` | The pack radius around the prey from the second `packHuntLevels` entry and up. | 1 to 64 | `20` |
+| `packHuntMax` | Cap on pack hunters nearest the prey at the base step; only the nearest one cuts off and the rest keep their normal chase. | 1 to 16 | `4` |
+| `packHuntMaxHigh` | Cap on pack hunters nearest the prey from the second `packHuntLevels` entry and up. | 1 to 16 | `6` |
+| `packHuntPreyTypes` | Entity ids that count as prey when the target entity is an `Animal`. Only hunters that already target one of these animals are coordinated; the mod never gives a hunter a new target. An entry that is not an identifier in `namespace:path` form falls back to the default list with a warning. | A list of entity ids, each in namespace:path form; an empty list is allowed | `["minecraft:sheep", "minecraft:rabbit", "minecraft:chicken"]` |
+| `packHuntSpeed` | Navigation speed multiplier while cutting off. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `packHuntInterceptDistance` | Distance in blocks from the prey of the cut-off point on the far side from the nearest other hunter, and of the three fallback points around the prey. | 1 to 64 | `4` |
+| `packHuntLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `packHuntRadiusHigh` and larger `packHuntMaxHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `packHuntCheckTicks` | How many server ticks pass between two runs of the pack hunting pass. 20 ticks are one second. | 2 to 200 | `20` |
+| `packHuntQueryRadius` | Radius in blocks around a player in which wild hunters are queried on each pass. | 1 to 64 | `24` |
+| `maxAffectedHunters` | Cap on the nearest wild hunters evaluated around one player in one pass. Active cut-off hunters are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never hunts in a pack. A list of its own is not added. `packHuntPreyTypes` uses the same list validation as `revenge.skippedTypes`: if any entry is not an identifier in `namespace:path` form, the whole option falls back to its default list with a warning. Pack hunting changes behaviour only, with no attributes, sounds or abilities, and adds no goals or mixins.
 
 ## Code
 
