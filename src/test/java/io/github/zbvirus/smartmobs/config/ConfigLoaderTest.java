@@ -669,6 +669,20 @@ class ConfigLoaderTest {
 				    "coverCooldownTicks": 100,
 				    "maxAffectedMonsters": 16
 				  },
+				  "flank": {
+				    "enabled": true,
+				    "flankLeaderRadius": 16,
+				    "flankLeaderRadiusHigh": 24,
+				    "flankRadius": 12,
+				    "flankAngleSpread": 180.0,
+				    "maxFlankers": 6,
+				    "maxFlankersHigh": 8,
+				    "flankSpeed": 1.1,
+				    "flankLevels": [2, 3],
+				    "flankCheckTicks": 20,
+				    "flankQueryRadius": 24,
+				    "maxAffectedMonsters": 16
+				  },
 				  "dodge": {
 				    "enabled": false,
 				    "dodgeChance": 0.35,
@@ -699,7 +713,7 @@ class ConfigLoaderTest {
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
-				"sunShelter", "safePathing", "threat", "kiting", "coverApproach", "dodge"),
+				"sunShelter", "safePathing", "threat", "kiting", "coverApproach", "flank", "dodge"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

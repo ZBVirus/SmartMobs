@@ -293,6 +293,10 @@ public class BattleLinesGameTest {
 				original = Files.readString(file, StandardCharsets.UTF_8);
 				originalRef[0] = original;
 				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
+				JsonObject flank = root.getAsJsonObject("flank");
+				if (flank != null) {
+					flank.addProperty("enabled", false);
+				}
 				JsonObject battleLines = root.getAsJsonObject("battleLines");
 				for (Map.Entry<String, Object> entry : options.entrySet()) {
 					if (entry.getValue() instanceof Boolean bool) {

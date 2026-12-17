@@ -12,6 +12,7 @@ import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.dodge.DodgeManager;
+import io.github.zbvirus.smartmobs.flank.FlankManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.formation.BattleLinesManager;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
@@ -56,6 +57,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		DodgeManager.init();
 		CoverManager.init();
 		BattleLinesManager.init();
+		FlankManager.init();
 		SunShelterManager.init();
 		PlaceMemoryManager.init();
 	}
