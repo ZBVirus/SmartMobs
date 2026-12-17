@@ -67,6 +67,22 @@ class MobMemoryTest {
 	}
 
 	@Test
+	void theLastSeenTargetIsKeptAlongsideThePositionAndCleared() {
+		MobMemory memory = new MobMemory();
+		memory.rememberLastSeen(POSITION, ATTACKER, 50);
+		assertEquals(ATTACKER, memory.lastSeenTarget());
+		assertEquals(POSITION, memory.lastSeenPosition(50, 100));
+
+		memory.rememberLastSeen(POSITION, 60);
+		assertNull(memory.lastSeenTarget(), "the two-argument form does not name a target");
+		assertEquals(POSITION, memory.lastSeenPosition(60, 100));
+
+		memory.rememberLastSeen(POSITION, ATTACKER, 70);
+		memory.forgetLastSeen();
+		assertNull(memory.lastSeenTarget());
+	}
+
+	@Test
 	void aSecondAttackerReplacesTheFirstAndRestartsTheMemory() {
 		MobMemory memory = new MobMemory();
 		memory.rememberAttacker(ATTACKER, 100);
