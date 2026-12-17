@@ -29,6 +29,7 @@ import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.HideSight;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 
 /**
  * Runs the retreat mechanic and its recovery extension (MECHANICS.md 3.3 and 4.5) on the
@@ -208,8 +209,11 @@ public final class RetreatManager {
 		SafePathingTuning safeTuning = SafePathingTuning.from(config);
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, attacker.getX(), attacker.getZ(),
 				tuning.distance(), safeTuning);
+		PlaceMemoryManager.markBlockedAngles(mob, levelValue, attacker.getX(), attacker.getZ(), tuning.distance(), now,
+				dangerous);
+		boolean skipDangerous = safeTuning.enabled() || PlaceMemoryManager.isEnabled();
 		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), attacker.getX(),
-				attacker.getZ(), tuning.distance(), tryToHide, hidden, safeTuning.enabled(), dangerous);
+				attacker.getZ(), tuning.distance(), tryToHide, hidden, skipDangerous, dangerous);
 		long endTime = now + tuning.durationTicks();
 		Active active = new Active(mob, attacker.getUUID(), levelValue, endTime, destination.x(), destination.z());
 		state.active.put(id, active);
@@ -333,8 +337,11 @@ public final class RetreatManager {
 		SafePathingTuning safeTuning = SafePathingTuning.from(config);
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, threat.getX(), threat.getZ(), tuning.distance(),
 				safeTuning);
+		PlaceMemoryManager.markBlockedAngles(mob, retreat.level(), threat.getX(), threat.getZ(), tuning.distance(), now,
+				dangerous);
 		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), threat.getX(),
-				threat.getZ(), tuning.distance(), true, hidden, safeTuning.enabled(), dangerous);
+				threat.getZ(), tuning.distance(), true, hidden,
+				safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 		mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), recoverTuning.speed());
 	}
 

@@ -202,6 +202,32 @@ public final class ConfigOptions {
 			200);
 	public static final ConfigOption.Int MAX_AFFECTED_MOBS = new ConfigOption.Int("numbers", "maxAffectedMobs", 16, 1, 128);
 
+	public static final ConfigOption.Bool PLACE_MEMORY_ENABLED = new ConfigOption.Bool("placeMemory", "enabled", true);
+	public static final ConfigOption.Int PLACE_MEMORY_RADIUS = new ConfigOption.Int("placeMemory", "placeMemoryRadius", 8, 1,
+			64);
+	public static final ConfigOption.Int PLACE_MEMORY_RADIUS_HIGH = new ConfigOption.Int("placeMemory",
+			"placeMemoryRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Int PLACE_MEMORY_DECAY_SECONDS = new ConfigOption.Int("placeMemory",
+			"placeMemoryDecaySeconds", 300, 1, 3600);
+	public static final ConfigOption.Int PLACE_MEMORY_DECAY_SECONDS_HIGH = new ConfigOption.Int("placeMemory",
+			"placeMemoryDecaySecondsHigh", 600, 1, 3600);
+	public static final ConfigOption.Int PLACE_MEMORY_THRESHOLD = new ConfigOption.Int("placeMemory",
+			"placeMemoryThreshold", 3, 1, 16);
+	public static final ConfigOption.Int PLACE_MEMORY_CHECK_TICKS = new ConfigOption.Int("placeMemory",
+			"placeMemoryCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int PLACE_MEMORY_CHECK_RADIUS = new ConfigOption.Int("placeMemory",
+			"placeMemoryCheckRadius", 16, 1, 64);
+	public static final ConfigOption.Decimal PLACE_MEMORY_SPEED = new ConfigOption.Decimal("placeMemory",
+			"placeMemorySpeed", 1.0, 0.5, 3.0);
+	public static final ConfigOption.Int PLACE_MEMORY_DETOUR_TICKS = new ConfigOption.Int("placeMemory",
+			"placeMemoryDetourTicks", 100, 1, 1200);
+	public static final ConfigOption.IntList PLACE_MEMORY_LEVELS = new ConfigOption.IntList("placeMemory",
+			"placeMemoryLevels", List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int MAX_REMEMBERED_SPOTS = new ConfigOption.Int("placeMemory", "maxRememberedSpots",
+			256, 1, 4096);
+	public static final ConfigOption.Int PLACE_MEMORY_MAX_AFFECTED_MONSTERS = new ConfigOption.Int("placeMemory",
+			"maxAffectedMonsters", 16, 1, 128);
+
 	public static final ConfigOption.Bool VILLAGE_SHELTER_ENABLED = new ConfigOption.Bool("villageShelter", "enabled", true);
 	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS = new ConfigOption.Int("villageShelter", "golemSearchRadius", 24, 1,
 			64);
@@ -344,6 +370,11 @@ public final class ConfigOptions {
 			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
 					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
 					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS)
+			.group("placeMemory")
+			.add(PLACE_MEMORY_ENABLED, PLACE_MEMORY_RADIUS, PLACE_MEMORY_RADIUS_HIGH, PLACE_MEMORY_DECAY_SECONDS,
+					PLACE_MEMORY_DECAY_SECONDS_HIGH, PLACE_MEMORY_THRESHOLD, PLACE_MEMORY_CHECK_TICKS,
+					PLACE_MEMORY_CHECK_RADIUS, PLACE_MEMORY_SPEED, PLACE_MEMORY_DETOUR_TICKS, PLACE_MEMORY_LEVELS,
+					MAX_REMEMBERED_SPOTS, PLACE_MEMORY_MAX_AFFECTED_MONSTERS)
 			.group("villageShelter")
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,

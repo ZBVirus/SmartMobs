@@ -574,6 +574,21 @@ class ConfigLoaderTest {
 				    "numbersCheckTicks": 20,
 				    "maxAffectedMobs": 16
 				  },
+				  "placeMemory": {
+				    "enabled": true,
+				    "placeMemoryRadius": 8,
+				    "placeMemoryRadiusHigh": 12,
+				    "placeMemoryDecaySeconds": 300,
+				    "placeMemoryDecaySecondsHigh": 600,
+				    "placeMemoryThreshold": 3,
+				    "placeMemoryCheckTicks": 20,
+				    "placeMemoryCheckRadius": 16,
+				    "placeMemorySpeed": 1.0,
+				    "placeMemoryDetourTicks": 100,
+				    "placeMemoryLevels": [2, 4],
+				    "maxRememberedSpots": 256,
+				    "maxAffectedMonsters": 16
+				  },
 				  "villageShelter": {
 				    "enabled": true,
 				    "golemSearchRadius": 24,
@@ -653,8 +668,8 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
-				"giveUp", "alarmSounds", "search", "patrol", "numbers", "villageShelter", "battleLines", "sunShelter",
-				"safePathing", "threat", "kiting"),
+				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
+				"sunShelter", "safePathing", "threat", "kiting"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

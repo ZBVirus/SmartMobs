@@ -150,6 +150,21 @@ The file as it is created:
     "numbersCheckTicks": 20,
     "maxAffectedMobs": 16
   },
+  "placeMemory": {
+    "enabled": true,
+    "placeMemoryRadius": 8,
+    "placeMemoryRadiusHigh": 12,
+    "placeMemoryDecaySeconds": 300,
+    "placeMemoryDecaySecondsHigh": 600,
+    "placeMemoryThreshold": 3,
+    "placeMemoryCheckTicks": 20,
+    "placeMemoryCheckRadius": 16,
+    "placeMemorySpeed": 1.0,
+    "placeMemoryDetourTicks": 100,
+    "placeMemoryLevels": [2, 4],
+    "maxRememberedSpots": 256,
+    "maxAffectedMonsters": 16
+  },
   "villageShelter": {
     "enabled": true,
     "golemSearchRadius": 24,
@@ -489,6 +504,30 @@ The group is `numbers`. The mechanic is described in [MECHANICS.md 4.6](MECHANIC
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never backs off and never counts as an ally. A list of its own is not added.
 
+### Place memory
+
+The group is `placeMemory`. The mechanic is described in [MECHANICS.md 4.14](MECHANICS.md#414-place-memory). It is implemented in this build as a session-only memory with no goals added to mobs. When a mob dies, the server records its position, entity type, dimension and the current game time, with or without a living killer, so falls, lava and farms count too. Deaths of the same entity type in the same dimension within `placeMemoryRadius` of each other inside `placeMemoryDecaySeconds` build a danger spot of that type: it becomes active once `placeMemoryThreshold` deaths are in it and stays active until its newest death decays or the server stops. Nothing is saved to disk and the memory is dropped when the server stops. The remembered spot count is capped at `maxRememberedSpots`, evicting the oldest spot first. Types in `revenge.skippedTypes` are ignored, and nothing is recorded at pressure level 1; `placeMemoryLevels` gates the base step at level 2 and the high step at level 4, from which `placeMemoryRadiusHigh` and `placeMemoryDecaySecondsHigh` replace the base radius and decay for deaths at that level. The level of a detour is taken when it starts and kept until it ends.
+
+Every `placeMemoryCheckTicks`, each player has the monsters within `placeMemoryCheckRadius` queried in one bounded box, only for entity types that have an active spot within that radius of the player, capped at the `maxAffectedMonsters` nearest per player; active detours are re-checked from a small per-server set on the same pass. A monster of the spot's type with a target outside its melee range that is not already attacking (not aggressive, not using an item and not running a vanilla attack goal), not running a vanilla panic or avoid goal, and not retreating, recovering, searching, patrolling, backing off, hesitating or sheltering from the sun, whose straight line to its target passes through an active spot of its type, gets one of two tangent waypoints at `placeMemoryRadius` from the spot centre, on the side nearest the straight line. The two candidates are checked with the shared danger-aware pathing check so the detour is not itself hazardous when `safePathing.enabled` is on; when both are dangerous the nearer one is still used. The monster moves through its own navigation at the `placeMemorySpeed` multiplier (no attribute change), re-issued on each pass, until it is past the spot, the line no longer crosses it, the spot decays, it is in melee range, another behaviour takes over, or `placeMemoryDetourTicks` runs out. It never sets or clears a target. A new hit on the monster clears its detour at once and it reacts as usual; revenge's re-acquire pass skips a detouring monster while a new hit still targets at once. Flee, retreat, herd alarm, backoff and formation destination choices also skip candidates inside an active danger spot of the mob's type when the spot is closer than the radius for its level to the candidate.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the place memory mechanic runs. When false no death is recorded, no detour starts and any running detour ends and stops navigating. | `true` or `false` | `true` |
+| `placeMemoryRadius` | Radius in blocks at the base step (below the second `placeMemoryLevels` entry): deaths within this distance of a spot's centre join it, and the detour waypoint lies this far from the spot's centre. Also the radius for the other mechanics' candidate skip and the spot radius for a detour started at this step. | 1 to 64 | `8` |
+| `placeMemoryRadiusHigh` | The radius in blocks at the second `placeMemoryLevels` entry and up. | 1 to 64 | `12` |
+| `placeMemoryDecaySeconds` | How long a spot lasts after its newest death at the base step (below the second `placeMemoryLevels` entry), in seconds. 20 ticks are one second. | 1 to 3600 | `300` |
+| `placeMemoryDecaySecondsHigh` | How long a spot lasts after its newest death for deaths and detours at the second `placeMemoryLevels` entry and up, in seconds. | 1 to 3600 | `600` |
+| `placeMemoryThreshold` | How many deaths of the same entity type in one spot are needed to form a danger spot. | 1 to 16 | `3` |
+| `placeMemoryCheckTicks` | How many server ticks pass between two runs of the steering pass. 20 ticks are one second. | 2 to 200 | `20` |
+| `placeMemoryCheckRadius` | Radius in blocks around a player in which monsters and active spots are looked for on each pass. | 1 to 64 | `16` |
+| `placeMemorySpeed` | Navigation speed multiplier while detouring. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.0` |
+| `placeMemoryDetourTicks` | How long one detour lasts at most, in server ticks. 20 ticks are one second. | 1 to 1200 | `100` |
+| `placeMemoryLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the high radius and decay. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 4]` |
+| `maxRememberedSpots` | Cap on the remembered death spots (active and pending). When the cap is exceeded the oldest spot is evicted first. | 1 to 4096 | `256` |
+| `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active detours are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+Place memory also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never forms or joins a spot and never detours or counts as blocked. A list of its own is not added. A new hit clears the detour. The exact behaviour is also described in [BEHAVIOUR.md](BEHAVIOUR.md).
+
 ### Front and back line
 
 The group is `battleLines`. The mechanic is described in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line). It is implemented in this build: a formation belongs to a living leader zombie (the game's own `leader_zombie_bonus` leader) within `leaderRadius` (16 blocks) at the base step, or `leaderRadiusHigh` (24 blocks) from the second `battleLinesLevels` entry. Nothing happens at pressure level 1; the level is taken when a monster joins the formation and kept until it leaves. Every `battleLinesCheckTicks`, each player has the monsters within `battleLinesRadius` queried in one bounded box and at most the `maxAffectedMonsters` nearest are evaluated, with active formation members re-checked from a small per-server set on the same pass. The formation splits monsters sharing the same target into ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) and melee monsters (`Monster` that is not a `RangedAttackMob`), taking up to `maxLineAllies` nearest the target of each kind. Types in `revenge.skippedTypes` are left out.
@@ -619,6 +658,8 @@ The patrol is event-driven from the clean search end, with no entity query and n
 `tickIntervalTicks` bounds the cost of the search. The last-seen position is updated without any extra query: a hit costs one memory update and one line-of-sight check (none when `searchRequiresLineOfSight` is false), and the giving-up chase tracker's existing bounded per-player query calls the search recording for each monster near a player with a target, capped by `maxTrackedMobs` per player. A per-server watch set holds those monsters; each interval does one map lookup per watched monster to notice a lost target and at most one pressure-level read per start (at most once per `levelRefreshTicks` per monster). A search start evaluates at most sixteen candidate standing points, each with a few block-state reads and two bounded block-collider rays (no entity query, no pathfinding change), once. Each interval then checks the active searching monsters (only mobs that are actually searching): one entity lookup and one line-of-sight check for the lost target, one look-control call when arrived, and at most one navigation re-issue when the path has stopped before arrival. There is no per-tick work and no scan of loaded mobs beyond the chase tracker's capped box queries.
 
 `giveUpCheckTicks` bounds the cost of giving up. Every pass, each player has one entity query in a box of `giveUpTrackingRadius` blocks around it, and at most `maxTrackedMobs` nearest monsters with a target are evaluated per player. Tracked records are re-evaluated from a per-server map on the same pass, one per mob seen near players or kept only for its cooldown, bounded by the number of players times `maxTrackedMobs` plus the monsters that gave up within `giveUpCooldownTicks`. Starting a chase reads the mob's pressure level (at most once per `levelRefreshTicks` per monster); a hit costs one map lookup and updates the map; revenge's re-acquire and hit checks cost one map lookup each. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player.
+
+`placeMemoryCheckTicks` bounds the cost of place memory. A death costs a pressure-level read (at most once per `levelRefreshTicks` per mob) and a few map operations over at most `maxRememberedSpots` entries, with no entity query. Each pass, each player with an active spot within `placeMemoryCheckRadius` has one bounded entity query of that radius, capped at `maxAffectedMonsters` nearest; each considered monster does map lookups and at most one segment lookup over the capped spot list, and a detour start checks at most two tangent destination columns with the shared danger-aware block reads (at most `2 + safePathMaxDrop + 1` each when `safePathing.enabled` is on). Active detours are re-checked from a small per-server set on the same pass with no entity query. There is no per-tick work, no scan of loaded mobs and the memory is dropped when the server stops. The memory also adds a few map lookups to the candidate destination choices of flee, retreat, herd alarm, numbers backoff, threat-assessment backoff, kiting and formation, bounded by their existing seven candidates and spot cap.
 
 Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, over living mobs of every type, so that a zombie leader of any type is found and mixed groups can be considered. The leader check and the candidates are folded into that same query, so there is no second query. At most the applicable cap responders are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by all living mobs loaded inside that box, affecting at most the cap (at most `maxReinforcementsMax` at the strongest and oldest step); in a dense farm every hit can pay one such query. A leader sound adds no query. The extra leader roll runs only when a fresh zombie is added to the world, with no entity query: it reads the zombie's pressure level, world stage and age step and rolls one random number.
 

@@ -39,6 +39,7 @@ import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -248,7 +249,7 @@ public final class ThreatManager {
 					mob.getLookControl().setLookAt(opponent, 30.0F, 30.0F);
 				}
 			} else if (opponent != null && mob.level() instanceof ServerLevel level) {
-				double[] point = destination(level, mob, opponent, tuning, safeTuning);
+				double[] point = destination(level, mob, opponent, tuning, safeTuning, active.level, now);
 				active.targetX = point[0];
 				active.targetZ = point[1];
 				mob.getNavigation().moveTo(point[0], mob.getY(), point[1], ThreatRules.BACK_OFF_SPEED);
@@ -337,7 +338,7 @@ public final class ThreatManager {
 			return;
 		}
 
-		double[] point = destination(level, monster, target, tuning, safeTuning);
+		double[] point = destination(level, monster, target, tuning, safeTuning, levelValue, now);
 		long endTime = now + tuning.backOffTicks();
 		state.active.put(id, new Active(monster, ThreatMode.BACK_OFF, levelValue, endTime, target.getUUID(), 0));
 		monster.setTarget(null);
@@ -347,11 +348,14 @@ public final class ThreatManager {
 
 	/** Handles the destination point with the shared danger-aware pathing check when it is on. */
 	private static double[] destination(ServerLevel level, Mob mob, LivingEntity opponent, ThreatTuning tuning,
-			SafePathingTuning safeTuning) {
+			SafePathingTuning safeTuning, int levelValue, long now) {
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, opponent.getX(), opponent.getZ(),
 				tuning.backOffDistance(), safeTuning);
+		PlaceMemoryManager.markBlockedAngles(mob, levelValue, opponent.getX(), opponent.getZ(), tuning.backOffDistance(),
+				now, dangerous);
 		ThreatRules.Destination destination = ThreatRules.destination(mob.getX(), mob.getZ(), opponent.getX(),
-				opponent.getZ(), tuning.backOffDistance(), safeTuning.enabled(), dangerous);
+				opponent.getZ(), tuning.backOffDistance(),
+				safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 		return new double[] {destination.x(), destination.z()};
 	}
 
