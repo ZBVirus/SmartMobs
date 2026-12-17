@@ -330,6 +330,27 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int FLANK_MAX_AFFECTED_MONSTERS = new ConfigOption.Int("flank", "maxAffectedMonsters",
 			16, 1, 128);
 
+	public static final ConfigOption.Bool PACK_HUNT_ENABLED = new ConfigOption.Bool("packHunt", "enabled", true);
+	public static final ConfigOption.Int PACK_HUNT_RADIUS = new ConfigOption.Int("packHunt", "packHuntRadius", 16, 1, 64);
+	public static final ConfigOption.Int PACK_HUNT_RADIUS_HIGH = new ConfigOption.Int("packHunt", "packHuntRadiusHigh", 20, 1,
+			64);
+	public static final ConfigOption.Int PACK_HUNT_MAX = new ConfigOption.Int("packHunt", "packHuntMax", 4, 1, 16);
+	public static final ConfigOption.Int PACK_HUNT_MAX_HIGH = new ConfigOption.Int("packHunt", "packHuntMaxHigh", 6, 1, 16);
+	public static final ConfigOption.StringList PACK_HUNT_PREY_TYPES = new ConfigOption.StringList("packHunt",
+			"packHuntPreyTypes", List.of("minecraft:sheep", "minecraft:rabbit", "minecraft:chicken"));
+	public static final ConfigOption.Decimal PACK_HUNT_SPEED = new ConfigOption.Decimal("packHunt", "packHuntSpeed", 1.1, 0.5,
+			3.0);
+	public static final ConfigOption.Int PACK_HUNT_INTERCEPT_DISTANCE = new ConfigOption.Int("packHunt",
+			"packHuntInterceptDistance", 4, 1, 64);
+	public static final ConfigOption.IntList PACK_HUNT_LEVELS = new ConfigOption.IntList("packHunt", "packHuntLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int PACK_HUNT_CHECK_TICKS = new ConfigOption.Int("packHunt", "packHuntCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int PACK_HUNT_QUERY_RADIUS = new ConfigOption.Int("packHunt", "packHuntQueryRadius", 24,
+			1, 64);
+	public static final ConfigOption.Int MAX_AFFECTED_HUNTERS = new ConfigOption.Int("packHunt", "maxAffectedHunters", 16, 1,
+			128);
+
 	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
 	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
@@ -466,6 +487,10 @@ public final class ConfigOptions {
 			.add(FLANK_ENABLED, FLANK_LEADER_RADIUS, FLANK_LEADER_RADIUS_HIGH, FLANK_RADIUS, FLANK_ANGLE_SPREAD,
 					FLANK_MAX_FLANKERS, FLANK_MAX_FLANKERS_HIGH, FLANK_SPEED, FLANK_LEVELS, FLANK_CHECK_TICKS,
 					FLANK_QUERY_RADIUS, FLANK_MAX_AFFECTED_MONSTERS)
+			.group("packHunt")
+			.add(PACK_HUNT_ENABLED, PACK_HUNT_RADIUS, PACK_HUNT_RADIUS_HIGH, PACK_HUNT_MAX, PACK_HUNT_MAX_HIGH,
+					PACK_HUNT_PREY_TYPES, PACK_HUNT_SPEED, PACK_HUNT_INTERCEPT_DISTANCE, PACK_HUNT_LEVELS,
+					PACK_HUNT_CHECK_TICKS, PACK_HUNT_QUERY_RADIUS, MAX_AFFECTED_HUNTERS)
 			.group("dodge")
 			.add(DODGE_ENABLED, DODGE_CHANCE, DODGE_CHANCE_HIGH, DODGE_RADIUS, DODGE_RADIUS_HIGH, DODGE_DISTANCE,
 					DODGE_SPEED, DODGE_LOOKAHEAD_TICKS, DODGE_COOLDOWN_TICKS, DODGE_LEVELS, DODGE_CHECK_TICKS,
