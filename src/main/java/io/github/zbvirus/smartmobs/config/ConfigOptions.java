@@ -287,6 +287,19 @@ public final class ConfigOptions {
 	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
+	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
+	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
+	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
+	public static final ConfigOption.Int RANGED_MAX_DISTANCE_HIGH = new ConfigOption.Int("kiting", "rangedMaxDistanceHigh", 16, 1,
+			64);
+	public static final ConfigOption.Decimal RANGED_KITE_SPEED = new ConfigOption.Decimal("kiting", "rangedKiteSpeed", 1.1,
+			0.5, 3.0);
+	public static final ConfigOption.IntList KITING_LEVELS = new ConfigOption.IntList("kiting", "kitingLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int KITING_CHECK_TICKS = new ConfigOption.Int("kiting", "kitingCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
+			128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -350,6 +363,9 @@ public final class ConfigOptions {
 					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
+			.group("kiting")
+			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
+					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
 			.build();
 
 	private ConfigOptions() {
