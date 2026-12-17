@@ -81,7 +81,7 @@ Each commit should build and pass the tests. A pull request is squash merged, bu
 
 - **Unit tests** for pure logic: timers, thresholds, rules and anything that decides without a running server. They go in `src/test/java`.
 - **Game tests** for behaviour that needs a running server with real mobs: goals, targeting and movement. They go in `src/gametest`.
-- **Doc updates** in the same change. A new mechanic gets a section in [docs/MECHANICS.md](docs/MECHANICS.md). A new file goes into the project layout in the [README](README.md). A change to a rule updates [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md).
+- **Doc updates** in the same change. A new mechanic gets a section in [docs/MECHANICS.md](docs/MECHANICS.md). A new file goes into the project layout in the [README](README.md). A change to a rule updates [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md). A change that adds or changes a mechanic updates [docs/BEHAVIOUR.md](docs/BEHAVIOUR.md).
 - **A changelog entry** under `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 - **A config option with a sane default** for every new mechanic, and for every number it depends on. The default is documented with the mechanic.
 - **Difficulty steps and an in-world reason** for every new mechanic, as described in the design principles.

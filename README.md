@@ -273,6 +273,7 @@ message style and how releases are made.
 
 ## Design documents
 
+- [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md): the short reference of what each mob does.
 - [`docs/CONFIG.md`](docs/CONFIG.md): the reference for every config option, the validation rules of the config file and the reload command.
 - [`docs/MECHANICS.md`](docs/MECHANICS.md): the mechanics with their grades,
   scores and risks, the recommendations and the open questions.
