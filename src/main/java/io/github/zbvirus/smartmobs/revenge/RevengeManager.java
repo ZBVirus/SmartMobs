@@ -232,7 +232,7 @@ public final class RevengeManager {
 					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)
 					|| PlaceMemoryManager.isDetouring(mob) || ThreatManager.isHesitating(mob)
 					|| ThreatManager.isBackingOff(mob) || AmbushManager.isStalking(mob)
-					|| CoverManager.isCoverSteering(mob)) {
+					|| CoverManager.isCoverSteering(mob) || NumbersManager.isWaiting(mob)) {
 				continue;
 			}
 

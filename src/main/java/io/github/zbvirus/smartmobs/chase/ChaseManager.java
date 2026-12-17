@@ -26,6 +26,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
 
 /**
@@ -201,7 +202,7 @@ public final class ChaseManager {
 				continue;
 			}
 
-			Entity target = mob.getTarget();
+			Entity target = NumbersManager.isWaiting(mob) ? null : mob.getTarget();
 			if (target == null) {
 				if (ChaseRules.shouldDrop(false, tracked.state.giveUpUntil(), now)) {
 					state.tracked.remove(id);
@@ -230,7 +231,8 @@ public final class ChaseManager {
 
 			AABB box = player.getBoundingBox().inflate(radius);
 			List<Monster> monsters = new ArrayList<>(level.getEntitiesOfClass(Monster.class, box,
-					monster -> monster.isAlive() && !monster.isRemoved() && monster.getTarget() != null));
+					monster -> monster.isAlive() && !monster.isRemoved() && monster.getTarget() != null
+							&& !NumbersManager.isWaiting(monster)));
 			monsters.sort(Comparator.comparingDouble(monster -> monster.distanceToSqr(player)));
 
 			int considered = 0;
