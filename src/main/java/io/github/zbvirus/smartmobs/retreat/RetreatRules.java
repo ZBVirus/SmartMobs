@@ -10,12 +10,12 @@ public final class RetreatRules {
 
 	/**
 	 * Whether a monster that was just hurt starts a retreat. It must have a living attacker,
-	 * be strictly below the health fraction, be at the base pressure level or higher, and its
-	 * cooldown must have passed.
+	 * not be a skipped type, be strictly below the health fraction, be at the base pressure
+	 * level or higher, and its cooldown must have passed.
 	 */
 	public static boolean canStart(RetreatTuning tuning, boolean alreadyRetreating, boolean livingAttacker,
-			double healthFraction, int level, long now, long nextRetreatStart) {
-		if (!tuning.enabled() || alreadyRetreating || !livingAttacker) {
+			String entityTypeId, double healthFraction, int level, long now, long nextRetreatStart) {
+		if (!tuning.enabled() || alreadyRetreating || !livingAttacker || tuning.isSkipped(entityTypeId)) {
 			return false;
 		}
 		if (healthFraction >= tuning.healthFraction()) {

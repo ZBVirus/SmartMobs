@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -18,7 +17,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -44,12 +42,6 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 public final class RetreatManager {
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
 	private static final Binding BINDING = new Binding();
-
-	/**
-	 * Mobs left alone by retreat: bosses and brain-based mobs. This is a constant for now;
-	 * turning it into a config option is a follow-up.
-	 */
-	static final Set<EntityType<?>> SKIPPED_TYPES = Set.of(EntityTypes.WITHER, EntityTypes.WARDEN);
 
 	private RetreatManager() {
 	}
@@ -111,13 +103,14 @@ public final class RetreatManager {
 		record.lastAttacker = attacker == null ? null : attacker.getUUID();
 
 		RetreatTuning tuning = RetreatTuning.from(ConfigManager.config());
-		if (SKIPPED_TYPES.contains(mob.getType()) || state.active.containsKey(id)) {
+		String typeId = EntityType.getKey(mob.getType()).toString();
+		if (state.active.containsKey(id)) {
 			return;
 		}
 
 		int levelValue = MobDifficulty.level(mob);
 		double healthFraction = mob.getHealth() / mob.getMaxHealth();
-		if (!RetreatRules.canStart(tuning, false, attacker != null, healthFraction, levelValue, now,
+		if (!RetreatRules.canStart(tuning, false, attacker != null, typeId, healthFraction, levelValue, now,
 				record.nextRetreatStart)) {
 			return;
 		}

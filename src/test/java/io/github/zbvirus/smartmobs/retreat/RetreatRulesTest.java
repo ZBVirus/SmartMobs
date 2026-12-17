@@ -15,43 +15,56 @@ import org.junit.jupiter.api.Test;
  * retreat. No Minecraft class is involved.
  */
 class RetreatRulesTest {
+	private static final List<String> SKIPPED = List.of("minecraft:wither", "minecraft:warden");
 	private static final RetreatTuning TUNING = new RetreatTuning(true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3,
-			28);
+			28, SKIPPED);
 	private static final UUID THREAT = UUID.fromString("00000000-0000-0000-0000-000000000020");
 
 	@Test
 	void aRetreatStartsStrictlyBelowTheHealthFractionAtLevelThreeOrHigher() {
-		assertTrue(RetreatRules.canStart(TUNING, false, true, 0.34, 3, 100, 0));
-		assertFalse(RetreatRules.canStart(TUNING, false, true, 0.35, 3, 100, 0),
+		assertTrue(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.34, 3, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.35, 3, 100, 0),
 				"the health fraction must be strictly below the threshold");
-		assertFalse(RetreatRules.canStart(TUNING, false, true, 0.36, 3, 100, 0));
-		assertTrue(RetreatRules.canStart(TUNING, false, true, 0.1, 4, 100, 0), "level 4 also starts");
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.36, 3, 100, 0));
+		assertTrue(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 4, 100, 0), "level 4 also starts");
 	}
 
 	@Test
 	void nothingHappensAtLevelsOneAndTwo() {
-		assertFalse(RetreatRules.canStart(TUNING, false, true, 0.1, 1, 100, 0));
-		assertFalse(RetreatRules.canStart(TUNING, false, true, 0.1, 2, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 1, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 2, 100, 0));
 	}
 
 	@Test
 	void aRetreatNeedsALivingAttackerAndMustNotAlreadyBeRunning() {
-		assertFalse(RetreatRules.canStart(TUNING, false, false, 0.1, 3, 100, 0));
-		assertFalse(RetreatRules.canStart(TUNING, true, true, 0.1, 3, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, false, false, "minecraft:zombie", 0.1, 3, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, true, true, "minecraft:zombie", 0.1, 3, 100, 0));
+	}
+
+	@Test
+	void skippedTypesNeverStartARetreat() {
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:wither", 0.1, 4, 100, 0));
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:warden", 0.1, 4, 100, 0));
+		assertTrue(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
+
+		RetreatTuning custom = new RetreatTuning(true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28,
+				List.of("minecraft:zombie"));
+		assertFalse(RetreatRules.canStart(custom, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
+		assertTrue(RetreatRules.canStart(custom, false, true, "minecraft:skeleton", 0.1, 4, 100, 0));
 	}
 
 	@Test
 	void aRetreatWaitsForItsCooldown() {
-		assertFalse(RetreatRules.canStart(TUNING, false, true, 0.1, 3, 99, 100));
-		assertTrue(RetreatRules.canStart(TUNING, false, true, 0.1, 3, 100, 100),
+		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 3, 99, 100));
+		assertTrue(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 3, 100, 100),
 				"the cooldown has passed at its start time");
 	}
 
 	@Test
 	void theMechanicSwitchedOffNeverStartsARetreat() {
-		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28);
+		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
 
-		assertFalse(RetreatRules.canStart(off, false, true, 0.1, 4, 100, 0));
+		assertFalse(RetreatRules.canStart(off, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
 	}
 
 	@Test
@@ -97,7 +110,7 @@ class RetreatRulesTest {
 
 	@Test
 	void turningTheMechanicOffEndsARunningRetreat() {
-		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28);
+		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
 
 		assertTrue(RetreatRules.ends(off, 150, 100, true, true, 5));
 	}
@@ -107,7 +120,7 @@ class RetreatRulesTest {
 		assertEquals(220, RetreatRules.cooldownTicks(3, TUNING));
 		assertEquals(140, RetreatRules.cooldownTicks(4, TUNING));
 
-		RetreatTuning moved = new RetreatTuning(true, 0.35, 50, 300, 100, List.of(2, 4), 14, 1.3, 28);
+		RetreatTuning moved = new RetreatTuning(true, 0.35, 50, 300, 100, List.of(2, 4), 14, 1.3, 28, SKIPPED);
 		assertEquals(300, RetreatRules.cooldownTicks(2, moved));
 		assertEquals(300, RetreatRules.cooldownTicks(3, moved));
 		assertEquals(100, RetreatRules.cooldownTicks(4, moved));
