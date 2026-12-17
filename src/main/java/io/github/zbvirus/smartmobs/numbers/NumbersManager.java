@@ -182,6 +182,18 @@ public final class NumbersManager {
 		return waiting == null ? 0 : waiting.endTime;
 	}
 
+	/** Why the monster's last gather wait ended, or null when none has ended. Used by the game tests. */
+	public static GatherEnd lastGatherEnd(LivingEntity mob) {
+		if (mob == null) {
+			return null;
+		}
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return null;
+		}
+		return BINDING.state(server).lastGatherEnd.get(mob.getUUID());
+	}
+
 	/** A new hit from a living attacker ends a gather wait at once so the monster reacts as usual. */
 	private static void onAfterDamage(LivingEntity victim, DamageSource source, float damageTaken, float baseDamage,
 			boolean blocked) {
@@ -206,6 +218,7 @@ public final class NumbersManager {
 			return;
 		}
 		state.waiting.remove(id);
+		state.lastGatherEnd.put(id, GatherEnd.HIT);
 		mob.getNavigation().stop();
 	}
 
@@ -376,6 +389,7 @@ public final class NumbersManager {
 				continue;
 			}
 			state.waiting.remove(id);
+			state.lastGatherEnd.put(id, GatherEnd.TARGET_GONE);
 			gatherEvaluated.add(id);
 			if (alive && inLevel) {
 				mob.getNavigation().stop();
@@ -453,6 +467,7 @@ public final class NumbersManager {
 					counts.othersComing, waiting.waitedWithOther);
 			if (end != null) {
 				state.waiting.remove(id);
+				state.lastGatherEnd.put(id, end);
 				gatherEvaluated.add(id);
 				if (alive && inLevel && GatherRules.stopsNavigation(end)) {
 					mob.getNavigation().stop();
@@ -575,6 +590,7 @@ public final class NumbersManager {
 		for (Waiting waiting : new ArrayList<>(state.waiting.values())) {
 			Mob mob = waiting.mob;
 			state.waiting.remove(mob.getUUID());
+			state.lastGatherEnd.put(mob.getUUID(), end);
 			if (mob.isRemoved() || !mob.isAlive()) {
 				continue;
 			}
@@ -785,6 +801,7 @@ public final class NumbersManager {
 		private final Map<UUID, Active> active = new HashMap<>();
 		private final Map<UUID, Long> cooldownUntil = new HashMap<>();
 		private final Map<UUID, Waiting> waiting = new HashMap<>();
+		private final Map<UUID, GatherEnd> lastGatherEnd = new HashMap<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
 
@@ -805,6 +822,7 @@ public final class NumbersManager {
 				state.active.remove(id);
 				state.cooldownUntil.remove(id);
 				state.waiting.remove(id);
+				state.lastGatherEnd.remove(id);
 			}
 		}
 

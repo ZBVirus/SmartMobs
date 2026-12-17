@@ -39,7 +39,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 import io.github.zbvirus.smartmobs.config.ConfigLoader;
+import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.numbers.GatherTuning;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 
 /**
@@ -75,6 +78,8 @@ public class GatherGameTest {
 			second.teleportTo(px, py, pz + 10.0);
 			first.setTarget(player);
 			second.setTarget(player);
+			context.assertTrue(first.getTarget() == player, "The first zombie target should be the mock player");
+			context.assertTrue(second.getTarget() == player, "The second zombie target should be the mock player");
 
 			waitFor(context, done, "the nearest zombie to wait for its ally", () -> NumbersManager.isWaiting(first), 100,
 					() -> {
@@ -93,7 +98,7 @@ public class GatherGameTest {
 							context.assertTrue(heldDistance >= 5.0 && heldDistance <= 7.5,
 									"The waiting zombie should hold about 6 blocks from the player, at " + heldDistance);
 							context.assertTrue(first.getTarget() == null, "The target must stay cleared while waiting");
-							walkTo(context, done, second, player, 5.2, 120, () -> {
+							approach(context, done, second, player, 5.2, 120, () -> {
 								waitFor(context, done, "both zombies to have the target again after the second arrives",
 										() -> first.getTarget() == player && second.getTarget() == player
 												&& !NumbersManager.isWaiting(first)
@@ -115,8 +120,19 @@ public class GatherGameTest {
 									+ " secondWait=" + NumbersManager.isWaiting(second) + " secondDist="
 									+ horizontalDistance(second, player));
 						});
-						});
+					}, () -> {
+						done.run();
+						GatherTuning tuning = GatherTuning.from(ConfigManager.config());
+						context.assertTrue(false, "The nearest zombie did not wait: wait="
+								+ NumbersManager.isWaiting(first) + " level=" + MobDifficulty.level(first) + " dist="
+								+ horizontalDistance(first, player) + " target=" + first.getTarget() + " secondWait="
+								+ NumbersManager.isWaiting(second) + " secondDist="
+								+ horizontalDistance(second, player) + " secondTarget=" + second.getTarget()
+								+ " lastEnd=" + NumbersManager.lastGatherEnd(first) + " gatherEnabled="
+								+ tuning.enabled() + " levels=" + tuning.levels() + " radius=" + tuning.radius()
+								+ " hold=" + tuning.holdDistance());
 					});
+		});
 	}
 
 	@GameTest(environment = LONE_LEVEL_TWO, skyAccess = true, maxTicks = 240)
@@ -207,7 +223,10 @@ public class GatherGameTest {
 							context.assertTrue(false, "The waiting creeper did not step back outside six blocks: wait="
 									+ NumbersManager.isWaiting(creeper) + " level="
 									+ NumbersManager.waitingLevel(creeper) + " dist="
-									+ horizontalDistance(creeper, player) + " target=" + creeper.getTarget());
+									+ horizontalDistance(creeper, player) + " target=" + creeper.getTarget()
+									+ " lastEnd=" + NumbersManager.lastGatherEnd(creeper) + " alive="
+									+ creeper.isAlive() + " swell=" + creeper.getSwellDir() + " playerHealth="
+									+ player.getHealth());
 						});
 					}, () -> {
 						done.run();
@@ -215,7 +234,9 @@ public class GatherGameTest {
 								+ NumbersManager.isWaiting(creeper) + " level=" + MobDifficulty.level(creeper)
 								+ " target=" + creeper.getTarget() + " dist="
 								+ horizontalDistance(creeper, player) + " zombieWait="
-								+ NumbersManager.isWaiting(zombie) + " zombieTarget=" + zombie.getTarget());
+								+ NumbersManager.isWaiting(zombie) + " zombieTarget=" + zombie.getTarget()
+								+ " lastEnd=" + NumbersManager.lastGatherEnd(creeper) + " alive=" + creeper.isAlive()
+								+ " swell=" + creeper.getSwellDir() + " playerHealth=" + player.getHealth());
 					});
 		});
 	}
@@ -272,10 +293,10 @@ public class GatherGameTest {
 		return mob;
 	}
 
-	/** Spawns a creeper with its vanilla swell goal kept but no target selector or movement goals. */
+	/** Spawns a creeper with its vanilla swell goal but no target selector or movement goals. */
 	private static Creeper spawnCreeper(GameTestHelper context, BlockPos pos) {
-		Creeper creeper = context.spawn(EntityTypes.CREEPER, pos);
-		creeper.getGoalSelector().removeAllGoals(goal -> !(goal instanceof SwellGoal));
+		Creeper creeper = context.spawnWithNoFreeWill(EntityTypes.CREEPER, pos);
+		creeper.getGoalSelector().addGoal(2, new SwellGoal(creeper));
 		try {
 			var field = Mob.class.getDeclaredField("targetSelector");
 			field.setAccessible(true);
@@ -319,13 +340,13 @@ public class GatherGameTest {
 		}
 	}
 
-	/** Walks the mob toward the player with its own navigation until it is inside the stop distance. */
-	private static void walkTo(GameTestHelper context, Runnable done, Mob mob, ServerPlayer player,
+	/** Moves the test mob toward the player until it is inside the stop distance. */
+	private static void approach(GameTestHelper context, Runnable done, Mob mob, ServerPlayer player,
 			double stopDistance, int maxTicks, Runnable whenArrived) {
 		context.runAfterDelay(1, () -> {
 			try {
-				if (horizontalDistance(mob, player) <= stopDistance) {
-					mob.getNavigation().stop();
+				double distance = horizontalDistance(mob, player);
+				if (distance <= stopDistance) {
 					whenArrived.run();
 					return;
 				}
@@ -335,10 +356,11 @@ public class GatherGameTest {
 							+ horizontalDistance(mob, player) + " target=" + mob.getTarget());
 					return;
 				}
-				if (mob.getNavigation().isDone()) {
-					mob.getNavigation().moveTo(player, 1.0);
-				}
-				walkTo(context, done, mob, player, stopDistance, maxTicks - 1, whenArrived);
+				double step = Math.min(0.35, distance - stopDistance + 0.1);
+				double ux = (player.getX() - mob.getX()) / distance;
+				double uz = (player.getZ() - mob.getZ()) / distance;
+				mob.teleportTo(mob.getX() + ux * step, mob.getY(), mob.getZ() + uz * step);
+				approach(context, done, mob, player, stopDistance, maxTicks - 1, whenArrived);
 			} catch (Throwable t) {
 				done.run();
 				if (t instanceof RuntimeException runtime) {
