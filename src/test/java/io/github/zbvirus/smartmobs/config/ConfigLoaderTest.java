@@ -541,6 +541,18 @@ class ConfigLoaderTest {
 				    "searchRequiresLineOfSight": true,
 				    "searchAttackPosition": true
 				  },
+				  "patrol": {
+				    "enabled": true,
+				    "patrolRadius": 8,
+				    "patrolRadiusHigh": 12,
+				    "patrolPoints": 3,
+				    "patrolDurationTicks": 200,
+				    "patrolDurationTicksHigh": 400,
+				    "patrolSpeed": 1.0,
+				    "patrolWaypointPauseTicks": 20,
+				    "patrolCooldownTicks": 200,
+				    "patrolLevels": [3, 4]
+				  },
 				  "numbers": {
 				    "enabled": true,
 				    "numbersRadius": 12,
@@ -582,7 +594,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "numbers", "villageShelter", "safePathing"),
+				"search", "patrol", "numbers", "villageShelter", "safePathing"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
