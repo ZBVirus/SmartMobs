@@ -564,6 +564,10 @@ class ConfigLoaderTest {
 				    "villageShelterLevels": [2, 3],
 				    "villageShelterCheckTicks": 20,
 				    "maxAffectedVillagers": 16
+				  },
+				  "safePathing": {
+				    "enabled": true,
+				    "safePathMaxDrop": 3
 				  }
 				}
 				""", text);
@@ -578,7 +582,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "numbers", "villageShelter"),
+				"search", "numbers", "villageShelter", "safePathing"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
@@ -591,6 +595,8 @@ class ConfigLoaderTest {
 		assertTrue(defaults.get(ConfigOptions.RETREAT_TRY_TO_HIDE));
 		assertTrue(defaults.get(ConfigOptions.FLEE_ENABLED));
 		assertTrue(defaults.get(ConfigOptions.FLEE_TRY_TO_HIDE));
+		assertTrue(defaults.get(ConfigOptions.SAFE_PATHING_ENABLED));
+		assertEquals(3, defaults.get(ConfigOptions.SAFE_PATH_MAX_DROP));
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION_OPTION.min());
 		assertEquals(200, ConfigOptions.TICK_INTERVAL_TICKS.max());
 		assertEquals(200, defaults.get(ConfigOptions.LEVEL_REFRESH_TICKS));

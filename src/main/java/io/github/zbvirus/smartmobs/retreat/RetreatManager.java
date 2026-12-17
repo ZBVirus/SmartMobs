@@ -26,6 +26,8 @@ import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.HideSight;
+import io.github.zbvirus.smartmobs.flee.SafePathCheck;
+import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 
 /**
  * Runs the retreat mechanic on the server without adding goals to mobs. A retreat starts
@@ -138,8 +140,11 @@ public final class RetreatManager {
 				? HideSight.hiddenAngles(level, attacker.getEyePosition(), mob, attacker.getX(), attacker.getZ(),
 						tuning.distance())
 				: new boolean[HidePoint.CANDIDATE_COUNT];
+		SafePathingTuning safeTuning = SafePathingTuning.from(ConfigManager.config());
+		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, attacker.getX(), attacker.getZ(),
+				tuning.distance(), safeTuning);
 		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), attacker.getX(),
-				attacker.getZ(), tuning.distance(), tryToHide, hidden);
+				attacker.getZ(), tuning.distance(), tryToHide, hidden, safeTuning.enabled(), dangerous);
 		long endTime = now + tuning.durationTicks();
 		Active active = new Active(mob, attacker.getUUID(), levelValue, endTime, destination.x(), destination.z());
 		state.active.put(id, active);

@@ -88,7 +88,17 @@ public final class FleeRules {
 	 */
 	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
 			double distance, boolean tryToHide, boolean[] hidden) {
-		HidePoint.Point point = HidePoint.choose(animalX, animalZ, threatX, threatZ, distance, tryToHide, hidden);
+		return destination(animalX, animalZ, threatX, threatZ, distance, tryToHide, hidden, false, null);
+	}
+
+	/**
+	 * The escape point chosen from the seven candidates around the threat, skipping
+	 * dangerous destinations when {@code safePathing} is on.
+	 */
+	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
+			double distance, boolean tryToHide, boolean[] hidden, boolean safePathing, boolean[] dangerous) {
+		HidePoint.Point point = HidePoint.choose(animalX, animalZ, threatX, threatZ, distance, tryToHide, hidden,
+				safePathing, dangerous);
 		return new Destination(point.x(), point.z());
 	}
 
@@ -118,6 +128,20 @@ public final class FleeRules {
 	 */
 	public static FleeAction decide(FleeState state, long now, int currentLevel, List<ThreatCandidate> candidates,
 			double animalX, double animalZ, FleeTuning tuning, Function<ThreatCandidate, boolean[]> hiddenAngles) {
+		return decide(state, now, currentLevel, candidates, animalX, animalZ, tuning, hiddenAngles, false, null);
+	}
+
+	/**
+	 * Decides what happens to one animal in one pass with both the hiding and the danger
+	 * facts. The danger facts are asked for only when the flee starts and safe pathing is
+	 * on, and the choice is kept for the rest of the flee.
+	 *
+	 * @param safePathing    whether dangerous candidate destinations are skipped
+	 * @param dangerousAngles the danger result for each candidate angle of a chosen threat
+	 */
+	public static FleeAction decide(FleeState state, long now, int currentLevel, List<ThreatCandidate> candidates,
+			double animalX, double animalZ, FleeTuning tuning, Function<ThreatCandidate, boolean[]> hiddenAngles,
+			boolean safePathing, Function<ThreatCandidate, boolean[]> dangerousAngles) {
 		if (state == null) {
 			if (currentLevel < tuning.baseLevel()) {
 				return FleeAction.none();
@@ -130,8 +154,9 @@ public final class FleeRules {
 
 			ThreatCandidate threat = chosen.get();
 			boolean[] hidden = tuning.tryToHide() ? hiddenAngles.apply(threat) : null;
+			boolean[] dangerous = safePathing && dangerousAngles != null ? dangerousAngles.apply(threat) : null;
 			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance(),
-					tuning.tryToHide(), hidden);
+					tuning.tryToHide(), hidden, safePathing, dangerous);
 			FleeState started = new FleeState(currentLevel, now, now + tuning.minFleeTicks(), destination.x(),
 					destination.z());
 			return FleeAction.start(started, threat);
