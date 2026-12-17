@@ -71,7 +71,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 500)
 	public void withLeaderAndGroupCreeperBreachesWoodenWallAtLevelTwo(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true, "breachCheckTicks", 2), done -> {
+		withBreachConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -103,7 +103,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 320)
 	public void withoutALeaderNothingBreachesAndTheWallStands(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true, "breachCheckTicks", 2), done -> {
+		withBreachConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -137,7 +137,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 320)
 	public void levelOneNothingBreachesAndTheWallStands(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true, "breachCheckTicks", 2), done -> {
+		withBreachConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, NOON_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -169,7 +169,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = OBSIDIAN, skyAccess = true, maxTicks = 320)
 	public void anObsidianWallIsNotAttacked(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true, "breachCheckTicks", 2), done -> {
+		withBreachConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OBSIDIAN);
 			Creeper creeper = spawnCreeper(context);
