@@ -428,6 +428,34 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_PROJECTILES = new ConfigOption.Int("dodge", "maxProjectiles", 32, 1, 128);
 	public static final ConfigOption.Int MAX_DODGING_MOBS = new ConfigOption.Int("dodge", "maxDodgingMobs", 8, 1, 128);
 
+	public static final ConfigOption.Bool BREACH_ENABLED = new ConfigOption.Bool("breach", "enabled", true);
+	public static final ConfigOption.Int BREACH_LEADER_RADIUS = new ConfigOption.Int("breach", "breachLeaderRadius", 16, 1,
+			64);
+	public static final ConfigOption.Int BREACH_LEADER_RADIUS_HIGH = new ConfigOption.Int("breach",
+			"breachLeaderRadiusHigh", 24, 1, 64);
+	public static final ConfigOption.Int BREACH_MIN_GROUP = new ConfigOption.Int("breach", "breachMinGroup", 3, 1, 12);
+	public static final ConfigOption.Int BREACH_GROUP_RADIUS = new ConfigOption.Int("breach", "breachGroupRadius", 8, 1,
+			64);
+	public static final ConfigOption.Int BREACH_RADIUS = new ConfigOption.Int("breach", "breachRadius", 6, 1, 64);
+	public static final ConfigOption.Int BREACH_RADIUS_HIGH = new ConfigOption.Int("breach", "breachRadiusHigh", 8, 1,
+			64);
+	public static final ConfigOption.Decimal BREACH_MAX_BLAST_RESISTANCE = new ConfigOption.Decimal("breach",
+			"breachMaxBlastResistance", 3.0, 0.0, 1200.0);
+	public static final ConfigOption.Decimal BREACH_MAX_BLAST_RESISTANCE_HIGH = new ConfigOption.Decimal("breach",
+			"breachMaxBlastResistanceHigh", 6.0, 0.0, 1200.0);
+	public static final ConfigOption.Decimal BREACH_SPEED = new ConfigOption.Decimal("breach", "breachSpeed", 1.1, 0.5,
+			3.0);
+	public static final ConfigOption.IntList BREACH_LEVELS = new ConfigOption.IntList("breach", "breachLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int BREACH_CHECK_TICKS = new ConfigOption.Int("breach", "breachCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int BREACH_QUERY_RADIUS = new ConfigOption.Int("breach", "breachQueryRadius", 24, 1,
+			64);
+	public static final ConfigOption.Int BREACH_MAX_AFFECTED_CREEPERS = new ConfigOption.Int("breach",
+			"maxAffectedCreepers", 8, 1, 128);
+	public static final ConfigOption.Int BREACH_LAST_SEEN_SECONDS = new ConfigOption.Int("breach",
+			"breachLastSeenSeconds", 30, 1, 300);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -519,6 +547,11 @@ public final class ConfigOptions {
 			.add(DODGE_ENABLED, DODGE_CHANCE, DODGE_CHANCE_HIGH, DODGE_RADIUS, DODGE_RADIUS_HIGH, DODGE_DISTANCE,
 					DODGE_SPEED, DODGE_LOOKAHEAD_TICKS, DODGE_COOLDOWN_TICKS, DODGE_LEVELS, DODGE_CHECK_TICKS,
 					DODGE_QUERY_RADIUS, MAX_PROJECTILES, MAX_DODGING_MOBS)
+			.group("breach")
+			.add(BREACH_ENABLED, BREACH_LEADER_RADIUS, BREACH_LEADER_RADIUS_HIGH, BREACH_MIN_GROUP, BREACH_GROUP_RADIUS,
+					BREACH_RADIUS, BREACH_RADIUS_HIGH, BREACH_MAX_BLAST_RESISTANCE, BREACH_MAX_BLAST_RESISTANCE_HIGH,
+					BREACH_SPEED, BREACH_LEVELS, BREACH_CHECK_TICKS, BREACH_QUERY_RADIUS, BREACH_MAX_AFFECTED_CREEPERS,
+					BREACH_LAST_SEEN_SECONDS)
 			.build();
 
 	private ConfigOptions() {

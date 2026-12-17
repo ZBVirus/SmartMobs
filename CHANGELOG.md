@@ -16,6 +16,7 @@ The first pre-release feature set; nothing has been playtested yet.
 - The config file `config/smartmobs.json` with validated per-mechanic options and the console command `smartmobs reload`; all options are documented in `docs/CONFIG.md` and the player-facing summary in `docs/BEHAVIOUR.md`.
 - Unit tests for the pure rules and options, and headless game tests for the mechanics on a real server, both run by `./gradlew build` and by GitHub Actions on every push and pull request.
 - Design and planning documents: the graded mechanics in `docs/MECHANICS.md`, `docs/TOP-10.md`, `docs/BACKLOG.md` and `docs/DESIGN-PRINCIPLES.md`, plus the contribution guide, changelog, pull request template and README.
+- Mobbing: breaching obstacles, on by default (`breach.enabled` true) with the warning that it destroys blocks and can be switched off: a group creeper under a living leader's orders walks to the first low-resistance block between it and the player target and starts its own vanilla fuse, using the current player position when seen or a fresh last-seen position otherwise.
 - The `smartmobs-jar` build artifact uploaded on a successful build and kept for 14 days.
 
 ### Changed

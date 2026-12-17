@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -94,6 +95,62 @@ class MemoryStoreTest {
 	@Test
 	void aNewStoreIsEmpty() {
 		assertEquals(0, new MemoryStore().size());
+	}
+
+	@Test
+	void theMostRecentLastSeenPositionIsKeptPerTarget() {
+		MemoryStore store = new MemoryStore();
+		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");
+		UUID otherTarget = UUID.fromString("00000000-0000-0000-0000-000000000011");
+		BlockPos older = new BlockPos(1, 2, 3);
+		BlockPos newer = new BlockPos(4, 5, 6);
+		BlockPos other = new BlockPos(7, 8, 9);
+		store.getOrCreate(MOB).rememberLastSeen(older, target, 100);
+		store.getOrCreate(OTHER_MOB).rememberLastSeen(newer, target, 200);
+		store.getOrCreate(MOB).rememberLastSeen(other, otherTarget, 300);
+
+		assertEquals(new MemoryStore.LastSeen(newer, 200), store.lastSeen(target));
+		assertEquals(new MemoryStore.LastSeen(other, 300), store.lastSeen(otherTarget));
+		assertNull(store.lastSeen(OTHER_MOB));
+
+		store.getOrCreate(OTHER_MOB).forgetLastSeen();
+		assertNull(store.lastSeen(target), "forgetting the record that set the newest entry clears it");
+		assertEquals(new MemoryStore.LastSeen(other, 300), store.lastSeen(otherTarget));
+	}
+
+	@Test
+	void removingARecordRemovesItsLastSeenEntry() {
+		MemoryStore store = new MemoryStore();
+		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");
+		BlockPos position = new BlockPos(1, 2, 3);
+		store.getOrCreate(MOB).rememberLastSeen(position, target, 100);
+
+		store.remove(MOB);
+
+		assertNull(store.lastSeen(target));
+	}
+
+	@Test
+	void replacingTheLastSeenTargetReplacesTheTargetIndex() {
+		MemoryStore store = new MemoryStore();
+		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");
+		UUID otherTarget = UUID.fromString("00000000-0000-0000-0000-000000000011");
+		store.getOrCreate(MOB).rememberLastSeen(new BlockPos(1, 2, 3), target, 100);
+		store.getOrCreate(MOB).rememberLastSeen(new BlockPos(4, 5, 6), otherTarget, 200);
+
+		assertNull(store.lastSeen(target));
+		assertEquals(new MemoryStore.LastSeen(new BlockPos(4, 5, 6), 200), store.lastSeen(otherTarget));
+	}
+
+	@Test
+	void clearingDropsTheLastSeenIndexToo() {
+		MemoryStore store = new MemoryStore();
+		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");
+		store.getOrCreate(MOB).rememberLastSeen(new BlockPos(1, 2, 3), target, 100);
+
+		store.clear();
+
+		assertNull(store.lastSeen(target));
 	}
 
 	@Test

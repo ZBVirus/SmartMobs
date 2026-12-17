@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.sun.SunShelterRules.Candidate;
@@ -259,7 +260,7 @@ public final class SunShelterManager {
 			return;
 		}
 		UUID id = mob.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(mob)) {
 			return;
 		}
 

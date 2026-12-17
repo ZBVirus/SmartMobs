@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.flank.FlankManager;
@@ -279,7 +280,7 @@ public final class AmbushManager {
 	private static void evaluate(ServerLevel level, Creeper creeper, Player player, ServerState state,
 			AmbushTuning tuning, SafePathingTuning safeTuning, long now) {
 		UUID id = creeper.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(creeper)) {
 			return;
 		}
 		String typeId = EntityType.getKey(creeper.getType()).toString();

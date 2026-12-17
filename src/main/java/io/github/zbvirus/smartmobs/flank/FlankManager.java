@@ -31,6 +31,7 @@ import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
@@ -357,7 +358,8 @@ public final class FlankManager {
 				|| ThreatManager.isBackingOff(mob)
 				|| KitingManager.isKiting(mob)
 				|| SunShelterManager.isSheltering(mob)
-				|| ChaseManager.isGivingUp(mob, now);
+				|| ChaseManager.isGivingUp(mob, now)
+				|| BreachManager.isBreaching(mob);
 	}
 
 	/** Whether a running vanilla attack or panic goal is moving the monster. */
