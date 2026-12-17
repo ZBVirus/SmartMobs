@@ -182,7 +182,7 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 - It applies to every monster, including bosses such as the Wither, unless a boss filter is built in. Brain-based mobs such as the Warden may ignore goal-based behaviour, which needs checking. A boss fleeing at 35% health is a large, probably unwanted change, so the filter is a build-time decision.
 - It fights with revenge. Revenge re-targets the attacker on its next pass while the retreat goal clears the target every 10 ticks. Without a rule for which one wins, the target can flicker and the mob may re-engage sooner than intended. The simplest rule is that revenge does not run while a retreat is in progress.
 - Decide which threat the mob retreats from: the attacker that just hurt it, or its current target. Retreating from the current target can look wrong when a third party lands the hit, for example a zombie that was attacking a villager and is then hit by a player.
-- The flee point is a straight line. The mob can run into lava, a cliff or cactus.
+- The flee point is a straight line. Danger-aware pathing (4.16) skips destinations at lava, fire, cactus, sweet berry bush, powder snow or a drop deeper than `safePathMaxDrop`, but the path to the point can still cross a hazard.
 - 50 ticks is short. In practice the mob may barely leave melee range before it returns.
 - The hurt window is 120 ticks. A mob that drops to 35% from a single big hit and then waits will not retreat later, because the hurt is stale.
 
@@ -217,7 +217,7 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 - Any monster within 10 blocks counts, even through a wall or in a cage. Animals near a caged zombie or a spawner may never settle. A line-of-sight check or a settling rule is needed.
 - An animal with a rider, such as a saddled pig or horse, is not the same as an animal that is riding something, so the goal can fight the rider's steering. Add a check for having a rider.
 - Tamed horses are not covered by the vanilla owner check, which applies to pets such as wolves and cats. Without an owner check for horses, a player holding a sword near their own horse may scare it.
-- The flee point is a straight line. Animals can run into water, lava, cliffs or fences.
+- The flee point is a straight line. Danger-aware pathing (4.16) skips destinations at lava, fire, cactus, sweet berry bush, powder snow or a drop deeper than `safePathMaxDrop`, but the path to the point can still cross a hazard, water or a fence.
 - Armed players within 7 blocks are enough to scare animals, even if the player is walking and not looking at them. This can make farms and pens annoying.
 - The goal only applies to animals. Fish and squid are not included.
 
@@ -662,15 +662,17 @@ The grades treat this as one quiet rule, but it also stops revenge, search and r
 
 ### 4.16 Danger-aware pathing
 
-**Description.** Fleeing and retreating mobs avoid cliffs, lava, cactus and deep water when choosing a direction. They may still take a risky path if there is no alternative. The aim is to stop mobs from killing themselves in obvious ways.
+**Description.** Fleeing animals, retreating monsters, animals alarmed by the herd alarm and backing-off monsters in strength in numbers avoid obviously fatal destinations when choosing where to run or step. Each behaviour still considers the same candidate destination points in the existing order: the seven points around the threat for flee, retreat and alarmed animals, and the seven points around the nearest counted player for numbers. A candidate at lava, fire (including soul fire), cactus, sweet berry bush or powder snow, or over a drop deeper than `safePathMaxDrop` blocks, is skipped and the next safe candidate in the existing order is tried. Among safe candidates the hiding preference is kept: a hidden safe point still wins over an earlier visible one. When every candidate is dangerous, the behaviour falls back to the straight-away point so a cornered mob still moves. The check reads the block column at each candidate destination only and never scans along the whole path, so a mob may still cross a hazard on the way to a safe point. With `safePathing.enabled` false destination choice is exactly as before.
 
-**How the player notices it.** Mobs in the Nether stop walking into lava while fleeing. Animals do not run off cliffs as often. It is subtle until you notice it.
+**Difficulty.** This is safety, not a harder behaviour, so it has no pressure level or levels of its own. It runs wherever the behaviours it serves run: flee from level 1, the herd alarm from its level, retreat from level 3 (or its configured step), and numbers from its first step. Its in-world reason is that animals and mobs avoid fire, lava and cliffs.
 
-**Implementation sketch.** Add hazard checks to the flee or retreat destination selection, or wrap navigation with a custom pathfinder. Checking a few candidate directions for hazards is manageable. Changing the pathfinder itself is much harder and risks clashing with other mods. I am not sure a custom `PathNavigation` is practical without mixins; a candidate-point filter is the safer first version.
+**How the player notices it.** Mobs in the Nether stop choosing a landing spot in lava while fleeing. Animals do not run toward a cliff as often. It is subtle until you notice it.
 
-**Main risks.** Avoidance can trap mobs in corners. Pathfinding hooks are fragile. Extra block checks add cost.
+**Implementation sketch.** The shared pure rule `SafePath` takes the danger facts of each candidate in order and returns the chosen index: it skips dangerous candidates, keeps the hiding preference among safe ones, and falls back to index 0 when every candidate is dangerous or the option is off. `HidePoint.choose` uses it with the existing seven candidates and hiding facts, keeping the old selection when `safePathing.enabled` is false. `SafePathCheck` is the small server helper next to `HideSight`: for each candidate column it reads the block at and one above the destination for hazards (lava, fire including soul fire, cactus, sweet berry bush and powder snow), then looks down at most `safePathMaxDrop + 1` blocks for ground; a column in an unloaded chunk is treated as safe and is not loaded. The check is wired into the shared candidate selection of flee (including alarmed animals and chained alarms), retreat and the numbers backoff. For once-chosen destinations (flee, retreat and alarmed animals) it runs once at the start; for the numbers destination re-issued each pass it runs on each numbers pass. No pathfinder changes and no mixins are needed. Cost, worst case: at most seven candidates per start or numbers pass, each reading at most `2 + safePathMaxDrop + 1` blocks (6 reads per candidate and 42 per start at the default `safePathMaxDrop` 3; up to 19 reads per candidate and 133 per start at the maximum 16). With `safePathing.enabled` false no block is read. `safePathing.hazardCheckTicks` is not added: flee destinations are chosen once at the start and flee passes already run on `fleeCheckTicks`, retreat checks on `general.tickIntervalTicks`, and numbers re-issues and re-checks its destination on `numbersCheckTicks`.
 
-**Suggested config.** `safePathingEnabled` (true), `hazardCheckRadius` (4), `hazardCheckTicks` (10).
+**Main risks.** Avoidance can trap mobs in corners, although the straight-away fallback still lets a cornered mob move. The check covers the destination only, so a mob may still cross lava, fire, cactus, a sweet berry bush, powder snow or a drop on the way. Extra block checks add cost, bounded by the seven candidates and the look-down depth. Pathfinding itself is unchanged, so hooks stay compatible.
+
+**Suggested config.** `safePathing.enabled` (true), `safePathing.safePathMaxDrop` (3, range 0 to 16).
 
 **Grades.**
 
