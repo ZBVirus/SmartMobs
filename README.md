@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position, strength in numbers, and villagers running to the nearest iron golem in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, makes a lone monster fall back when it sees more players than it and its allies can match, and sends a panicking villager to its nearest iron golem. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, strength in numbers is implemented from section 4.6, villagers run to the nearest iron golem is implemented from section 4.7, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position, patrolling the last-seen area, strength in numbers, and villagers running to the nearest iron golem in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, patrols the area around that position, makes a lone monster fall back when it sees more players than it and its allies can match, and sends a panicking villager to its nearest iron golem. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, the last-seen patrol is implemented from section 4.21, strength in numbers is implemented from section 4.6, villagers run to the nearest iron golem is implemented from section 4.7, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -78,6 +78,12 @@ The `search` package implements the mechanic described in [MECHANICS.md 4.3](doc
 The search adds no goal to mobs. The monster moves through its own navigation at `searchSpeed` (1.0 by default, no attribute change) to the last-seen block or, with `searchAttackPosition` on, to the first standing point with a clear block path and line of sight to it: the four cardinal and four diagonal offsets one block away, then the same directions on a ring at `searchRadius` (`searchRadiusHigh` at the second `searchLevels` entry, 12 at level 4 and up), nearest first, at most sixteen candidates checked once at the start, falling back to the last-seen block. On arrival it holds position and turns its look control every interval toward the next of four repeating directions around the last-seen position, until `searchDurationTicks` (`searchDurationTicksHigh` at level 4 and up) from the start. The search ends early when the monster sees its lost target again (one entity lookup and line-of-sight check per searching mob per interval), gets a new target by any means, starts a retreat, dies, leaves the level, or when `search.enabled` is false. It never sets a target itself and never makes a mob chase through a wall. With `searchRequiresLineOfSight` false the target position is recorded through walls and a valid lost target counts as visible through walls; with `searchAttackPosition` false the mob always walks to the exact last-seen block. The clean end state `SearchEnd.FINISHED_NOT_FOUND` is exposed for the patrol of section 4.21.
 
 Cost, worst case: no entity queries and no per-tick work. The watch set is bounded by the chase tracker's capped per-player results; each interval does one map lookup per watched monster, one entity lookup and sight check per searching monster and at most one look-control call per arrived searching monster; a search start checks at most sixteen candidate points with bounded block rays once, with no pathfinding change. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#searching-the-last-seen-position).
+
+### Patrolling the last-seen area
+
+The `patrol` package implements the mechanic described in [MECHANICS.md 4.21](docs/MECHANICS.md#421-patrolling-the-last-seen-area). It listens through `SearchManager`'s public end listener for a search that ended by its duration without finding the target (`SearchEnd.FINISHED_NOT_FOUND`). At the first entry of `patrolLevels` ([3, 4]) or above, with `patrol.enabled` on, the type not in `revenge.skippedTypes`, no target, no retreat, no backoff, no giving-up cooldown and no running `patrolCooldownTicks` cooldown, the monster starts patrolling around the same last-seen position with the level the search ran at and the lost target the search recorded; the last-seen position and time are the search memory's, not a second memory. `patrolPoints` (3, from 1 to 4) waypoints are spaced evenly around the last-seen position at `patrolRadius` (8; `patrolRadiusHigh` 12 at the second `patrolLevels` entry), starting on the side the monster came from and falling back to +X when the direction is unknown. The monster walks through its own navigation at `patrolSpeed` (1.0, no attribute change) from one waypoint to the next, wrapping around the ring, and pauses `patrolWaypointPauseTicks` (20) on arrival while turning its look control around. A waypoint whose navigation finished early or that makes no progress for 40 ticks is skipped, and a full ring of unreachable waypoints ends the patrol.
+
+The patrol lasts `patrolDurationTicks` (200), or `patrolDurationTicksHigh` (400) at the second `patrolLevels` entry, and ends early when the monster sees its lost target again (one entity lookup and line-of-sight check per interval), gets a new target, starts a retreat or a backoff, becomes a skipped type, dies, leaves the level, or `patrol.enabled` is false. The patrol never sets a target and never chases through a wall. After it ends, `patrolCooldownTicks` (200) must pass before the same monster patrols again. Revenge's re-acquire pass skips a patrolling monster through `PatrolManager.isPatrolling`, while a new hit still targets at once as usual. Types in `revenge.skippedTypes` never patrol, and the mechanic changes behaviour only: no attributes, sounds or abilities. Cost, worst case: no entity query and no per-tick work; the active set holds only mobs that are patrolling, and each `general.tickIntervalTicks` interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call; a patrol start builds at most four waypoints and issues one navigation move with no raycast. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#patrolling-the-last-seen-area).
 
 ### Strength in numbers
 
@@ -171,8 +177,8 @@ src/main/java/io/github/zbvirus/smartmobs/
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
                                  registers the config, the memory store, alarm sounds, revenge, reinforcements
-                                 and leaders, retreat, flee, giving up, the last-seen search, strength in numbers
-                                 and villagers running to the nearest iron golem
+                                 and leaders, retreat, flee, giving up, the last-seen search, the last-seen patrol,
+                                 strength in numbers and villagers running to the nearest iron golem
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -251,8 +257,17 @@ src/main/java/io/github/zbvirus/smartmobs/
         SearchTuning.java         The search options, without Minecraft classes
         SearchState.java          One monster's active search and the level it started with
         SearchPoint.java          A block position for the pure search rules
-        SearchEnd.java            Why a search ended, including FINISHED_NOT_FOUND for a later patrol
+        SearchEnd.java            Why a search ended, including FINISHED_NOT_FOUND for the patrol
+        SearchEndListener.java    Called when a search ends; the patrol listens for FINISHED_NOT_FOUND
         SearchSight.java          Server-side standing, path and line-of-sight checks for attack points
+    patrol/
+        PatrolManager.java        The server-side patrol on an interval, active set, navigation, pause,
+                                  unreachable-waypoint skip, cooldown and isPatrolling for revenge
+        PatrolRules.java          The pure patrol rules: start, waypoints, progression, skip, end and cooldown
+        PatrolTuning.java         The patrol options, without Minecraft classes
+        PatrolState.java          One monster's active patrol and the kept level and waypoints
+        PatrolEnd.java            Why a patrol ended
+        PatrolAction.java         What one interval check should do for a patrolling monster
     numbers/
         NumbersManager.java       The server-side pass from the players, active backoffs and cooldowns,
                                   and isBackingOff for revenge
@@ -282,7 +297,9 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
                                   chase/ChaseRulesTest and its config options in
                                   chase/GivingUpConfigTest, the search rules in
                                   search/SearchRulesTest with its config options in
-                                  search/SearchConfigTest, the strength-in-numbers rules in
+                                  search/SearchConfigTest, the patrol rules in
+                                  patrol/PatrolRulesTest with its config options in
+                                  patrol/PatrolConfigTest, the strength-in-numbers rules in
                                   numbers/NumbersRulesTest with its config options in
                                   numbers/NumbersConfigTest, and the village shelter rules in
                                   villagers/VillageShelterRulesTest with its config options in
@@ -290,7 +307,8 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
 src/gametest/                    Game tests and their own fabric.mod.json, including
                                   RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
                                   FleeGameTest, HerdAlarmGameTest, ChaseGameTest,
-                                  SearchGameTest, NumbersGameTest and VillageShelterGameTest
+                                  SearchGameTest, PatrolGameTest, NumbersGameTest and
+                                  VillageShelterGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
