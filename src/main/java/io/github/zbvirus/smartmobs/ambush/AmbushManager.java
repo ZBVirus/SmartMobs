@@ -31,6 +31,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.cover.CoverManager;
+import io.github.zbvirus.smartmobs.flank.FlankManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.HideSight;
@@ -521,12 +523,9 @@ public final class AmbushManager {
 		return false;
 	}
 
-	/**
-	 * Whether the creeper is being steered by the advancing-under-cover mechanic. That
-	 * package is developed separately; when it is not present this is always false.
-	 */
+	/** Whether the creeper is being steered under cover or by a flanking group. */
 	private static boolean isUnderCover(LivingEntity mob) {
-		return false;
+		return CoverManager.isCoverSteering(mob) || FlankManager.isFlanking(mob);
 	}
 
 	private static HidePoint.Point toHidePoint(AmbushRules.Point point) {

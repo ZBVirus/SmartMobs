@@ -245,6 +245,34 @@ The file as it is created:
     "ambushLevels": [3, 4],
     "ambushCheckTicks": 20,
     "maxAffectedCreepers": 8
+  },
+  "coverApproach": {
+    "enabled": false,
+    "coverSearchRadius": 8,
+    "coverSearchRadiusHigh": 12,
+    "coverMinDistance": 4,
+    "coverMaxDetour": 12,
+    "coverSpeed": 1.1,
+    "coverLevels": [2, 4],
+    "coverCheckTicks": 20,
+    "coverQueryRadius": 24,
+    "coverStallTicks": 40,
+    "coverCooldownTicks": 100,
+    "maxAffectedMonsters": 16
+  },
+  "flank": {
+    "enabled": true,
+    "flankLeaderRadius": 16,
+    "flankLeaderRadiusHigh": 24,
+    "flankRadius": 12,
+    "flankAngleSpread": 180.0,
+    "maxFlankers": 6,
+    "maxFlankersHigh": 8,
+    "flankSpeed": 1.1,
+    "flankLevels": [2, 3],
+    "flankCheckTicks": 20,
+    "flankQueryRadius": 24,
+    "maxAffectedMonsters": 16
   }
 }
 ```
@@ -615,6 +643,31 @@ The check covers the destination column only, never the whole path, so a mob may
 | `enabled` | Whether candidate destinations are checked for hazards and deep drops. When false no block is read and destination choice is exactly as before. | `true` or `false` | `true` |
 | `safePathMaxDrop` | The deepest drop below a destination that is still considered safe, in blocks. A destination whose first ground block is more than this many blocks below the standing spot is dangerous. | 0 to 16 | `3` |
 
+### Advancing under cover
+
+The group is `coverApproach`. The mechanic is described in [MECHANICS.md 4.20](MECHANICS.md#420-advancing-under-cover). It is implemented in this build but switched off by default until the cover search is shown not to stall mobs. A monster (`Monster`) with a living target farther than `coverMinDistance` tries to approach behind cover instead of crossing open ground. Every `coverCheckTicks`, each player has the monsters with a target within `coverQueryRadius` queried in one bounded box, and at most the nearest `maxAffectedMonsters` per player are evaluated; monsters already being steered are re-checked from a small per-server active set on the same pass. The level is taken when steering starts and kept until it ends. Nothing runs at pressure level 1; from the first `coverLevels` entry (2) the base behaviour runs, and from the second entry (4) `coverSearchRadiusHigh` replaces `coverSearchRadius`.
+
+The waypoint is chosen among at most sixteen candidate standing points around the monster's block: eight directions at half and full radius (`coverSearchRadius`, or `coverSearchRadiusHigh` at the second step), nearest first. A candidate must be safe by the shared danger-aware rules (no lava, fire, cactus, sweet berry bush, powder snow or drop deeper than `safePathMaxDrop`), outside an active remembered danger spot of its type when place memory is present and active, and no farther than `coverMaxDetour` blocks of extra horizontal distance over the monster's current distance to the target. It must also be hidden from the target's eye by the shared block raycast. A candidate hidden at both eye and feet height is preferred; otherwise the nearest candidate hidden at the monster's eye height is used. If none exists, steering stops, navigation is stopped and the monster is left to its normal movement for `coverCooldownTicks`.
+
+The monster walks to the waypoint through its own navigation at the `coverSpeed` multiplier (no attribute change) and re-evaluates from its new position on each pass. It never sets or clears a target. Steering stops when the target is within `coverMinDistance` or the monster can attack in melee range, when the target is lost, when the monster dies or leaves the level, while it is retreating, recovering, searching, patrolling, backing off, hesitating, sheltering from the sun, kiting, or in a giving-up cooldown, and while a vanilla attack or panic goal is moving it; navigation is never called in those cases. Stall protection: if the monster has not moved at least one block toward its current waypoint within `coverStallTicks`, that waypoint is dropped and steering stops for `coverCooldownTicks`; a monster that cannot reach two waypoints in a row also stops for the cooldown. A type in `revenge.skippedTypes` is skipped, and revenge's re-acquire pass skips a monster that is moving under cover, while a new hit still targets at once.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the advancing-under-cover mechanic runs. Off by default as section 6 recommends until the cover search is shown not to stall mobs. When false no steering starts and active steering stops its navigation. | `true` or `false` | `false` |
+| `coverSearchRadius` | Radius in blocks of the candidate standing points around the monster at the base step (below the second `coverLevels` entry). Eight directions are sampled at half and full radius, at most 16 candidates. | 1 to 64 | `8` |
+| `coverSearchRadiusHigh` | Radius in blocks of the candidate standing points at the second `coverLevels` entry and up. | 1 to 64 | `12` |
+| `coverMinDistance` | Horizontal distance in blocks at or below which cover steering stops and vanilla attack takes over. A waypoint is chosen only when the target is farther than this and not in melee range. | 1 to 64 | `4` |
+| `coverMaxDetour` | Extra horizontal distance in blocks over the monster's current distance to the target that a candidate waypoint may be. 0 allows only candidates no farther than the current distance. | 0 to 64 | `12` |
+| `coverSpeed` | Navigation speed multiplier while moving under cover. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `coverLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `coverSearchRadiusHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 4]` |
+| `coverCheckTicks` | How many server ticks pass between two runs of the cover check and the waypoint re-evaluation. 20 ticks are one second. | 2 to 200 | `20` |
+| `coverQueryRadius` | Radius in blocks around each player in which monsters with a target are queried. | 1 to 64 | `24` |
+| `coverStallTicks` | How long a monster may go without moving at least one block toward its current waypoint before that waypoint is dropped and steering stops for the cooldown, in server ticks. 20 ticks are one second. | 1 to 1200 | `40` |
+| `coverCooldownTicks` | How long after no candidate, a stall or two unreachable waypoints in a row the same monster must wait before cover steering starts again, in server ticks. 0 means no cooldown. | 0 to 1200 | `100` |
+| `maxAffectedMonsters` | Cap on the nearest monsters with a target evaluated around one player in one pass. Active cover-steering monsters are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never uses cover steering. A list of its own is not added.
+
 ### Threat assessment
 
 The group is `threat`. The mechanic is described in [MECHANICS.md 4.4](MECHANICS.md#44-threat-assessment). It is implemented in this build, off by default: a monster at the first entry of `threatLevels` ([3, 4]) or above with a target it can see within `threatAssessRadius` scores the opponent and itself before committing. The opponent score is `armourPoints / 20 * threatArmourWeight + weaponScore + (1 - opponentHealthFraction) * 0.5`, where `weaponScore` is 1.0 for a sword or axe, 0.6 for a bow, crossbow or trident and 0.2 for any other item (including an empty hand). The monster's own score is `0.5 + min(nearbyAllies, 6) * threatAllyWeight + ownHealthFraction * 0.5`, counting living monsters within `threatAllyRadius`, same entity type plus any other `Monster` from the second `threatLevels` entry and up, excluding types in `revenge.skippedTypes` (which never assess either). The margin is `opponentStrength - ownStrength + levelBonus`, with the 0.5 `levelBonus` from the second step and up. A margin above 0 and at or below `threatBackOffMargin` makes the monster wait; above the margin it backs off; equal or negative it attacks as normal. The level is taken when the hesitation or backoff starts and kept until it ends.
@@ -672,6 +725,8 @@ The herd alarm adds one bounded entity query per flee start: a box of `herdAlarm
 
 The patrol is event-driven from the clean search end, with no entity query and no per-tick work. A per-server active set holds only mobs actually patrolling; each interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call. A patrol start builds at most four waypoints and issues one navigation move with no raycast. Its cost grows with the mobs that are patrolling, not with loaded mobs.
 
+`coverCheckTicks` bounds the cost of advancing under cover. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `coverQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest are evaluated; the active steering set is re-checked on the same pass. Each considered or active monster checks at most sixteen candidate standing points, each with the shared destination-column safety reads (at most `2 + safePathMaxDrop + 1` block reads when `safePathing.enabled` is on, none when off), one optional place-memory danger-spot lookup, the detour test, and, only for candidates that pass those, at most two block-collider raycasts (one to eye height by the shared `HideSight` helper and one to feet height). The worst case per steered or considered monster per pass is therefore 16 candidate checks and at most 32 raycasts (well under the 112-raycast bound of seven per candidate), and per pass one bounded query per player plus `maxAffectedMonsters` evaluations per player plus the active set. There is no per-tick work, no scan of loaded mobs beyond those bounded queries and no goal added to mobs.
+
 `tickIntervalTicks` bounds the cost of the search. The last-seen position is updated without any extra query: a hit costs one memory update and one line-of-sight check (none when `searchRequiresLineOfSight` is false), and the giving-up chase tracker's existing bounded per-player query calls the search recording for each monster near a player with a target, capped by `maxTrackedMobs` per player. A per-server watch set holds those monsters; each interval does one map lookup per watched monster to notice a lost target and at most one pressure-level read per start (at most once per `levelRefreshTicks` per monster). A search start evaluates at most sixteen candidate standing points, each with a few block-state reads and two bounded block-collider rays (no entity query, no pathfinding change), once. Each interval then checks the active searching monsters (only mobs that are actually searching): one entity lookup and one line-of-sight check for the lost target, one look-control call when arrived, and at most one navigation re-issue when the path has stopped before arrival. There is no per-tick work and no scan of loaded mobs beyond the chase tracker's capped box queries.
 
 `giveUpCheckTicks` bounds the cost of giving up. Every pass, each player has one entity query in a box of `giveUpTrackingRadius` blocks around it, and at most `maxTrackedMobs` nearest monsters with a target are evaluated per player. Tracked records are re-evaluated from a per-server map on the same pass, one per mob seen near players or kept only for its cooldown, bounded by the number of players times `maxTrackedMobs` plus the monsters that gave up within `giveUpCooldownTicks`. Starting a chase reads the mob's pressure level (at most once per `levelRefreshTicks` per monster); a hit costs one map lookup and updates the map; revenge's re-acquire and hit checks cost one map lookup each. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player.
@@ -679,6 +734,8 @@ The patrol is event-driven from the clean search end, with no entity query and n
 `placeMemoryCheckTicks` bounds the cost of place memory. A death costs a pressure-level read (at most once per `levelRefreshTicks` per mob) and a few map operations over at most `maxRememberedSpots` entries, with no entity query. Each pass, each player with an active spot within `placeMemoryCheckRadius` has one bounded entity query of that radius, capped at `maxAffectedMonsters` nearest; each considered monster does map lookups and at most one segment lookup over the capped spot list, and a detour start checks at most two tangent destination columns with the shared danger-aware block reads (at most `2 + safePathMaxDrop + 1` each when `safePathing.enabled` is on). Active detours are re-checked from a small per-server set on the same pass with no entity query. There is no per-tick work, no scan of loaded mobs and the memory is dropped when the server stops. The memory also adds a few map lookups to the candidate destination choices of flee, retreat, herd alarm, numbers backoff, threat-assessment backoff, kiting and formation, bounded by their existing seven candidates and spot cap.
 
 Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, over living mobs of every type, so that a zombie leader of any type is found and mixed groups can be considered. The leader check and the candidates are folded into that same query, so there is no second query. At most the applicable cap responders are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by all living mobs loaded inside that box, affecting at most the cap (at most `maxReinforcementsMax` at the strongest and oldest step); in a dense farm every hit can pay one such query. A leader sound adds no query. The extra leader roll runs only when a fresh zombie is added to the world, with no entity query: it reads the zombie's pressure level, world stage and age step and rolls one random number.
+
+`flankCheckTicks` bounds the cost of flanking. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `flankQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest per player are evaluated. Each candidate or active monster makes one bounded query around its target of radius `max(flankRadius, leaderRadiusHigh)` (24 at most with the defaults) for the monsters sharing the target within `flankRadius` and the nearest living leader; at most `maxFlankersHigh` (8) of those group members are selected and steered, and when `safePathing.enabled` is on the approach point check reads at most `maxFlankersHigh` candidate columns with the shared `2 + safePathMaxDrop + 1` block reads each (48 reads at the defaults). The active set holds only selected flankers that joined from earlier capped queries and still have a target, a leader and a place in their group. There is no per-tick work and no scan of loaded mobs beyond the bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` evaluated monsters per player plus the active set, each with one target-centred monster query of radius `max(flankRadius, leaderRadiusHigh)` and at most `maxFlankersHigh` destination-column checks. The options are documented above and in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling).
 
 ### Keeping distance
 
@@ -718,6 +775,26 @@ The player is watching the creeper when the angle between the player's view dire
 | `maxAffectedCreepers` | Cap on creepers targeting the player considered around one player in one pass. Active stalkers are re-checked separately on the same pass. | 1 to 128 | `8` |
 
 Hide and ambush also uses `revenge.skippedTypes` (a listed type never stalks) and the shared `safePathing` options for its danger checks and reposition radius column reads. A list of its own is not added.
+### Flanking and encircling
+
+The group is `flank`. The mechanic is described in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling). It is implemented in this build: when several living `Monster` entities share a target and a living leader zombie is within `flankLeaderRadius` of the target, up to `maxFlankers` of them (nearest the target first) flank. Nothing happens at pressure level 1; the level is taken when a monster's flank steering starts and kept until it ends. From the second `flankLevels` entry and up, `flankLeaderRadiusHigh` replaces `flankLeaderRadius` and `maxFlankersHigh` replaces `maxFlankers`. The group is the non-skipped monsters sharing the target within `flankRadius` of the target; any type can take part, not only the same type, and types in `revenge.skippedTypes` are left out. The nearest flanker takes slot 0 (the straight line to the target), the next slots are +90 and -90 degrees, then +45 and -45, then +135 and -135, and so on, with the angles drawn from `flankAngleSpread`: slot angles are the fractions 1/2, 1/4, 3/4, 1/8, ... of the spread, positive and negative alternately. Each flanker aims for a point `FlankRules.MELEE_DISTANCE` (2.5) blocks from the target on that ray from the target through the monster, and moves there through its own navigation at the `flankSpeed` multiplier (no attribute change), re-issued every `flankCheckTicks` pass while the target is farther than 2.5 blocks. Inside melee range steering stops and vanilla attack takes over. If the approach point is dangerous by the shared danger-aware rules (lava, fire, cactus, sweet berry bush, powder snow, or a drop deeper than `safePathMaxDrop`), the next flank angle is tried, and if none is safe the monster is not steered that pass. It never sets or clears a target. It does not start or continue while the monster is retreating, recovering, searching, patrolling, moving under cover, detouring around a remembered danger spot, backing off (numbers or threat), hesitating, kiting, sheltering from the sun or in a giving-up cooldown, or while a vanilla attack or panic goal is busy moving it. If the leader dies or moves out of range, all flanking of that group stops. Every `flankCheckTicks`, each player has the monsters with a target within `flankQueryRadius` queried in one bounded box and at most the `maxAffectedMonsters` nearest per player are evaluated, with active flankers re-checked from a per-server active set on the same pass; each candidate or active monster makes one bounded query around its target for the group and the nearest leader. On the leader's death or unload the active flankers of its group stop at once.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the flanking mechanic runs. When false any running flanking ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `flankLeaderRadius` | Radius in blocks around the target in which a living leader zombie enables flanking at the base step (below the second `flankLevels` entry). | 1 to 64 | `16` |
+| `flankLeaderRadiusHigh` | The leader radius around the target from the second `flankLevels` entry and up. | 1 to 64 | `24` |
+| `flankRadius` | Radius in blocks around the target within which monsters sharing the target form the flanking group. The target-centred group query uses `max(flankRadius, leaderRadius)`. | 1 to 64 | `12` |
+| `flankAngleSpread` | Angular spread in degrees from which the slot angles are drawn: 0 puts every flanker on the straight line; the default 180 gives the slot angles 0, +90, -90, +45, -45, +135, -135 degrees, both sides used with positive and negative sides alternating; 360 is a full turn and wraps into (-180, 180]. | 0 to 360 | `180` |
+| `maxFlankers` | Cap on flankers nearest the target at the base step; monsters outside the cap behave normally. | 1 to 16 | `6` |
+| `maxFlankersHigh` | Cap on flankers nearest the target from the second `flankLevels` entry and up. Also the number of candidate flank angles checked by the danger-aware check per pass. | 1 to 16 | `8` |
+| `flankSpeed` | Navigation speed multiplier while flanking. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `flankLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider leader radius and flanker cap. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `flankCheckTicks` | How many server ticks pass between two runs of the flanking pass. 20 ticks are one second. | 2 to 200 | `20` |
+| `flankQueryRadius` | Radius in blocks around a player in which monsters with a target are considered on each pass. | 1 to 64 | `24` |
+| `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active flankers are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never flanks and never counts as a group member or a leader for it. A list of its own is not added.
 
 ## Code
 

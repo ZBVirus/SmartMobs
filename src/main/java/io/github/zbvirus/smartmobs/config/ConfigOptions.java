@@ -313,6 +313,23 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_ASSESSED_MONSTERS = new ConfigOption.Int("threat", "maxAssessedMonsters", 16, 1,
 128);
 
+	public static final ConfigOption.Bool FLANK_ENABLED = new ConfigOption.Bool("flank", "enabled", true);
+	public static final ConfigOption.Int FLANK_LEADER_RADIUS = new ConfigOption.Int("flank", "flankLeaderRadius", 16, 1, 64);
+	public static final ConfigOption.Int FLANK_LEADER_RADIUS_HIGH = new ConfigOption.Int("flank", "flankLeaderRadiusHigh", 24, 1,
+			64);
+	public static final ConfigOption.Int FLANK_RADIUS = new ConfigOption.Int("flank", "flankRadius", 12, 1, 64);
+	public static final ConfigOption.Decimal FLANK_ANGLE_SPREAD = new ConfigOption.Decimal("flank", "flankAngleSpread",
+			180.0, 0.0, 360.0);
+	public static final ConfigOption.Int FLANK_MAX_FLANKERS = new ConfigOption.Int("flank", "maxFlankers", 6, 1, 16);
+	public static final ConfigOption.Int FLANK_MAX_FLANKERS_HIGH = new ConfigOption.Int("flank", "maxFlankersHigh", 8, 1, 16);
+	public static final ConfigOption.Decimal FLANK_SPEED = new ConfigOption.Decimal("flank", "flankSpeed", 1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList FLANK_LEVELS = new ConfigOption.IntList("flank", "flankLevels", List.of(2, 3), 1,
+			4, 2, true);
+	public static final ConfigOption.Int FLANK_CHECK_TICKS = new ConfigOption.Int("flank", "flankCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int FLANK_QUERY_RADIUS = new ConfigOption.Int("flank", "flankQueryRadius", 24, 1, 64);
+	public static final ConfigOption.Int FLANK_MAX_AFFECTED_MONSTERS = new ConfigOption.Int("flank", "maxAffectedMonsters",
+			16, 1, 128);
+
 	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
 	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
@@ -346,6 +363,29 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int AMBUSH_CHECK_TICKS = new ConfigOption.Int("ambush", "ambushCheckTicks", 20, 2, 200);
 	public static final ConfigOption.Int MAX_AFFECTED_CREEPERS = new ConfigOption.Int("ambush", "maxAffectedCreepers", 8, 1,
 			128);
+	public static final ConfigOption.Bool COVER_APPROACH_ENABLED = new ConfigOption.Bool("coverApproach", "enabled", false);
+	public static final ConfigOption.Int COVER_SEARCH_RADIUS = new ConfigOption.Int("coverApproach", "coverSearchRadius", 8, 1,
+			64);
+	public static final ConfigOption.Int COVER_SEARCH_RADIUS_HIGH = new ConfigOption.Int("coverApproach",
+			"coverSearchRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Int COVER_MIN_DISTANCE = new ConfigOption.Int("coverApproach", "coverMinDistance", 4, 1,
+			64);
+	public static final ConfigOption.Int COVER_MAX_DETOUR = new ConfigOption.Int("coverApproach", "coverMaxDetour", 12, 0,
+			64);
+	public static final ConfigOption.Decimal COVER_SPEED = new ConfigOption.Decimal("coverApproach", "coverSpeed", 1.1, 0.5,
+			3.0);
+	public static final ConfigOption.IntList COVER_LEVELS = new ConfigOption.IntList("coverApproach", "coverLevels",
+			List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int COVER_CHECK_TICKS = new ConfigOption.Int("coverApproach", "coverCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int COVER_QUERY_RADIUS = new ConfigOption.Int("coverApproach", "coverQueryRadius", 24, 1,
+			64);
+	public static final ConfigOption.Int COVER_STALL_TICKS = new ConfigOption.Int("coverApproach", "coverStallTicks", 40, 1,
+			1200);
+	public static final ConfigOption.Int COVER_COOLDOWN_TICKS = new ConfigOption.Int("coverApproach", "coverCooldownTicks",
+			100, 0, 1200);
+	public static final ConfigOption.Int MAX_AFFECTED_COVER_MONSTERS = new ConfigOption.Int("coverApproach",
+			"maxAffectedMonsters", 16, 1, 128);
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
@@ -422,6 +462,14 @@ public final class ConfigOptions {
 			.add(AMBUSH_ENABLED, AMBUSH_MIN_DISTANCE, AMBUSH_MAX_DISTANCE, AMBUSH_CHANCE, AMBUSH_CHANCE_HIGH,
 					AMBUSH_WAIT_TICKS, AMBUSH_COOLDOWN_TICKS, AMBUSH_REPOSITION_RADIUS, AMBUSH_REPOSITION_RADIUS_HIGH,
 					AMBUSH_SPEED, AMBUSH_LEVELS, AMBUSH_CHECK_TICKS, MAX_AFFECTED_CREEPERS)
+			.group("coverApproach")
+			.add(COVER_APPROACH_ENABLED, COVER_SEARCH_RADIUS, COVER_SEARCH_RADIUS_HIGH, COVER_MIN_DISTANCE,
+					COVER_MAX_DETOUR, COVER_SPEED, COVER_LEVELS, COVER_CHECK_TICKS, COVER_QUERY_RADIUS,
+					COVER_STALL_TICKS, COVER_COOLDOWN_TICKS, MAX_AFFECTED_COVER_MONSTERS)
+			.group("flank")
+			.add(FLANK_ENABLED, FLANK_LEADER_RADIUS, FLANK_LEADER_RADIUS_HIGH, FLANK_RADIUS, FLANK_ANGLE_SPREAD,
+					FLANK_MAX_FLANKERS, FLANK_MAX_FLANKERS_HIGH, FLANK_SPEED, FLANK_LEVELS, FLANK_CHECK_TICKS,
+					FLANK_QUERY_RADIUS, FLANK_MAX_AFFECTED_MONSTERS)
 			.build();
 
 	private ConfigOptions() {
