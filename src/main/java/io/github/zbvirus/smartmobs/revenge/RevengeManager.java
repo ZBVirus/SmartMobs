@@ -87,15 +87,16 @@ public final class RevengeManager {
 		long now = victim.level().getGameTime();
 		MobMemory memory = MemoryStore.memory(victim);
 		boolean visible = victim.hasLineOfSight(attacker);
+		boolean remembersThroughWalls = !config.get(ConfigOptions.SEARCH_REQUIRES_LINE_OF_SIGHT);
 
 		// A new hit from a living attacker clears a giving-up cooldown and restarts the chase.
 		ChaseManager.clearGiveUpOnHit(mob);
 
 		// Every living mob remembers its attacker, animals included, for flee, reinforcements and revenge.
 		memory.rememberAttacker(attacker.getUUID(), now);
-		if (visible) {
+		if (visible || remembersThroughWalls) {
 			BlockPos seen = attacker.blockPosition();
-			memory.rememberLastSeen(seen, now);
+			memory.rememberLastSeen(seen, attacker.getUUID(), now);
 		} else {
 			memory.forgetLastSeen();
 		}

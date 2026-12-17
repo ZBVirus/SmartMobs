@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm and giving up in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, and ends chases after their time or distance limit. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up and searching the last-seen position in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, and searches the last-seen position of a lost target. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -71,11 +71,19 @@ The `chase` package implements the mechanic described in [MECHANICS.md 4.15](doc
 
 The level taken at the start is kept for the chase. Below the first entry of `giveUpLevels` ([3, 4]) the base limits `giveUpSeconds` (30) and `giveUpDistance` (48) apply; at the first entry and up the high limits `giveUpSecondsHigh` (60) and `giveUpDistanceHigh` (96); at the second entry and up the maximum limits `giveUpSecondsMax` (120) and `giveUpDistanceMax` (192). A chase ends when it has lasted at least its time limit or when the current target is farther than its distance limit from where the mob was when the chase started. Giving up clears the target, stops the mob's navigation and sets the cooldown `giveUpCooldownTicks` (100) from then. While the cooldown runs, revenge does not re-acquire the attacker on its interval pass and does not target it on a hit; a new hit clears the cooldown and restarts the chase, and a retreating monster is still not re-targeted. Giving up changes behaviour only: no attribute, sound or ability is changed. Cost, worst case: one bounded entity query per player every `giveUpCheckTicks`, capped at `maxTrackedMobs` mobs per player per pass, plus re-evaluation of the tracked map (bounded by players times the cap plus monsters cooling down), a map lookup per hit and per revenge check, and nothing per tick. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#giving-up).
 
+### Searching the last-seen position
+
+The `search` package implements the mechanic described in [MECHANICS.md 4.3](docs/MECHANICS.md#43-searching-the-last-seen-position). `MobMemory` keeps the last-seen position, the time it was seen and the target's UUID. A hit records a visible attacker (as revenge already did), and the giving-up chase tracker updates the last-seen position whenever a monster with a target near a player can see its target, on the same bounded per-player query capped by `maxTrackedMobs`; no extra entity query is made. A per-server watch set holds those monsters. On every `general.tickIntervalTicks`, a monster at pressure level 2 or higher that has lost its target while its last-seen position is younger than `searchMemorySeconds` (30, 600 ticks) starts searching at the level taken at that moment, unless its type is in `revenge.skippedTypes`, it is retreating, or it is in a giving-up cooldown. Level 1 does nothing. Types in `revenge.skippedTypes` never search, and a retreat abandons a running search.
+
+The search adds no goal to mobs. The monster moves through its own navigation at `searchSpeed` (1.0 by default, no attribute change) to the last-seen block or, with `searchAttackPosition` on, to the first standing point with a clear block path and line of sight to it: the four cardinal and four diagonal offsets one block away, then the same directions on a ring at `searchRadius` (`searchRadiusHigh` at the second `searchLevels` entry, 12 at level 4 and up), nearest first, at most sixteen candidates checked once at the start, falling back to the last-seen block. On arrival it holds position and turns its look control every interval toward the next of four repeating directions around the last-seen position, until `searchDurationTicks` (`searchDurationTicksHigh` at level 4 and up) from the start. The search ends early when the monster sees its lost target again (one entity lookup and line-of-sight check per searching mob per interval), gets a new target by any means, starts a retreat, dies, leaves the level, or when `search.enabled` is false. It never sets a target itself and never makes a mob chase through a wall. With `searchRequiresLineOfSight` false the target position is recorded through walls and a valid lost target counts as visible through walls; with `searchAttackPosition` false the mob always walks to the exact last-seen block. The clean end state `SearchEnd.FINISHED_NOT_FOUND` is exposed for the patrol of section 4.21.
+
+Cost, worst case: no entity queries and no per-tick work. The watch set is bounded by the chase tracker's capped per-player results; each interval does one map lookup per watched monster, one entity lookup and sight check per searching monster and at most one look-control call per arrived searching monster; a search start checks at most sixteen candidate points with bounded block rays once, with no pathfinding change. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#searching-the-last-seen-position).
+
 ### Memory and difficulty
 
 Every mechanic builds on two packages, `memory` and `difficulty`:
 
-- **The memory record** (`MobMemory`) holds what a mob remembers: who last hurt it and when, where it last saw its attacker and when, the pressure level and age step of its current grudge, the pressure level and place tier it last had and when they were computed, the earliest time of its next retreat and the next herd alarm time. Each entry that expires stores the game time at which it was set. The reading method takes the current game time and the lifetime from the config, so no pass over the loaded mobs is needed to expire an entry.
+- **The memory record** (`MobMemory`) holds what a mob remembers: who last hurt it and when, where it last saw its target, who that target was and when, the pressure level and age step of its current grudge, the pressure level and place tier it last had and when they were computed, the earliest time of its next retreat and the next herd alarm time. Each entry that expires stores the game time at which it was set. The reading method takes the current game time and the lifetime from the config, so no pass over the loaded mobs is needed to expire an entry.
 - **The memory store** (`MemoryStore`) holds the records of the running server, by the mob's UUID. A record is created the first time a mechanic asks for the mob and removed when the entity leaves its level. Nothing is kept from one server to the next.
 - **The pressure level** (`MobDifficulty`) follows rule 5 of the design principles: world stage + (place tier - 1), capped at 4. Past stage 4 the age step keeps rising with the game day and raises the extra leader chance and the high revenge and reinforcement numbers up to their maxima without changing the pressure level; `Difficulty` also holds the pure age-step, extra-leader-chance and scaling functions, covered by unit tests for every boundary. `MobDifficulty` reads the facts for a mob on the server: the dimension, whether it is day, whether the sky light reaches the mob, whether it is in a late-game structure, and the game day. How each fact is read is in [`docs/CONFIG.md`](docs/CONFIG.md#how-the-place-tier-is-read).
 
@@ -149,7 +157,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
                                  registers the config, the memory store, alarm sounds, revenge, reinforcements
-                                 and leaders, retreat, flee and giving up
+                                 and leaders, retreat, flee, giving up and the last-seen search
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -220,6 +228,16 @@ src/main/java/io/github/zbvirus/smartmobs/
                                   time, cooldown and skipped types
         ChaseTuning.java          The giving-up options of one pass or hit, without Minecraft classes
         ChaseState.java           One monster's chase state and the level it started with
+    search/
+        SearchManager.java        The server-side watch and active sets on an interval, target
+                                  observation hook, navigation, look-around and early end state
+        SearchRules.java          The pure search rules: start, candidate points, look-around cycle,
+                                  per-level values, end reasons and skipped types
+        SearchTuning.java         The search options, without Minecraft classes
+        SearchState.java          One monster's active search and the level it started with
+        SearchPoint.java          A block position for the pure search rules
+        SearchEnd.java            Why a search ended, including FINISHED_NOT_FOUND for a later patrol
+        SearchSight.java          Server-side standing, path and line-of-sight checks for attack points
 src/main/resources/fabric.mod.json
 src/main/resources/smartmobs.accesswidener  Widens Mob.getAmbientSound so the alarm sound can use the mob's own sound at a chosen volume
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
@@ -232,10 +250,13 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
                                   rules in alarm/AlarmSoundRulesTest and its options in
                                   alarm/AlarmSoundsConfigTest, the giving-up rules in
                                   chase/ChaseRulesTest and its config options in
-                                  chase/GivingUpConfigTest
+                                  chase/GivingUpConfigTest, and the search rules in
+                                  search/SearchRulesTest with its config options in
+                                  search/SearchConfigTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
                                   RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
-                                  FleeGameTest, HerdAlarmGameTest and ChaseGameTest
+                                  FleeGameTest, HerdAlarmGameTest, ChaseGameTest and
+                                  SearchGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents

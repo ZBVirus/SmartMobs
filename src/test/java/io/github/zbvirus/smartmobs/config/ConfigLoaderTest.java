@@ -528,6 +528,18 @@ class ConfigLoaderTest {
 				    "enabled": true,
 				    "alarmSoundVolume": 1.0,
 				    "alarmSoundCooldownTicks": 40
+				  },
+				  "search": {
+				    "enabled": true,
+				    "searchMemorySeconds": 30,
+				    "searchDurationTicks": 100,
+				    "searchDurationTicksHigh": 200,
+				    "searchRadius": 8,
+				    "searchRadiusHigh": 12,
+				    "searchSpeed": 1.0,
+				    "searchLevels": [2, 4],
+				    "searchRequiresLineOfSight": true,
+				    "searchAttackPosition": true
 				  }
 				}
 				""", text);
@@ -541,7 +553,8 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds"),
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
+				"search"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
