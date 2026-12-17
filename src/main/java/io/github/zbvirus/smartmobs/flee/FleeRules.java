@@ -3,6 +3,7 @@ package io.github.zbvirus.smartmobs.flee;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * The pure flee rules: which threat counts, whether an animal is skipped, where it runs to,
@@ -71,33 +72,40 @@ public final class FleeRules {
 	}
 
 	/**
-	 * The escape point on the ray from the threat through the animal: {@code distance} blocks
-	 * from the threat when the animal is closer than that, otherwise one block further from
-	 * the threat than the animal is now. When the animal and the threat share a horizontal
-	 * position the direction falls back to +X.
+	 * The straight-away escape point on the ray from the threat through the animal:
+	 * {@code distance} blocks from the threat when the animal is closer than that, otherwise
+	 * one block further from the threat than the animal is now. When the animal and the
+	 * threat share a horizontal position the direction falls back to +X.
 	 */
 	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
 			double distance) {
-		double dx = animalX - threatX;
-		double dz = animalZ - threatZ;
-		double length = Math.sqrt(dx * dx + dz * dz);
-		if (length < 1.0e-6) {
-			dx = 1.0;
-			dz = 0.0;
-			length = 1.0;
-		}
-
-		double unitX = dx / length;
-		double unitZ = dz / length;
-		if (length >= distance) {
-			return new Destination(animalX + unitX, animalZ + unitZ);
-		}
-
-		return new Destination(threatX + unitX * distance, threatZ + unitZ * distance);
+		return destination(animalX, animalZ, threatX, threatZ, distance, false, null);
 	}
 
 	/**
-	 * Decides what happens to one animal in one pass.
+	 * The escape point chosen from the seven candidates around the threat. With
+	 * {@code tryToHide} off, or when none is hidden, this is the straight-away point.
+	 */
+	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
+			double distance, boolean tryToHide, boolean[] hidden) {
+		HidePoint.Point point = HidePoint.choose(animalX, animalZ, threatX, threatZ, distance, tryToHide, hidden);
+		return new Destination(point.x(), point.z());
+	}
+
+	/**
+	 * Decides what happens to one animal in one pass, with no hiding facts. A starting flee
+	 * uses the straight-away point.
+	 */
+	public static FleeAction decide(FleeState state, long now, int currentLevel, List<ThreatCandidate> candidates,
+			double animalX, double animalZ, FleeTuning tuning) {
+		return decide(state, now, currentLevel, candidates, animalX, animalZ, tuning,
+				threat -> new boolean[HidePoint.CANDIDATE_COUNT]);
+	}
+
+	/**
+	 * Decides what happens to one animal in one pass. The escape point is chosen once when
+	 * a flee starts, through {@code hiddenAngles} when the hiding option is on; it is kept
+	 * until the flee ends, so later passes ask for no visibility result and make no raycasts.
 	 *
 	 * @param state        the current flee, or null if the animal is not fleeing
 	 * @param now          the current game time
@@ -106,9 +114,10 @@ public final class FleeRules {
 	 * @param animalX      the animal's x position
 	 * @param animalZ      the animal's z position
 	 * @param tuning       the flee options in use
+	 * @param hiddenAngles the visibility result for each candidate angle of a chosen threat
 	 */
 	public static FleeAction decide(FleeState state, long now, int currentLevel, List<ThreatCandidate> candidates,
-			double animalX, double animalZ, FleeTuning tuning) {
+			double animalX, double animalZ, FleeTuning tuning, Function<ThreatCandidate, boolean[]> hiddenAngles) {
 		if (state == null) {
 			if (currentLevel < tuning.baseLevel()) {
 				return FleeAction.none();
@@ -120,7 +129,9 @@ public final class FleeRules {
 			}
 
 			ThreatCandidate threat = chosen.get();
-			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance());
+			boolean[] hidden = tuning.tryToHide() ? hiddenAngles.apply(threat) : null;
+			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance(),
+					tuning.tryToHide(), hidden);
 			FleeState started = new FleeState(currentLevel, now, now + tuning.minFleeTicks(), destination.x(),
 					destination.z());
 			return FleeAction.start(started, threat);
@@ -131,14 +142,6 @@ public final class FleeRules {
 			return FleeAction.stop();
 		}
 
-		FleeState next = state;
-		ThreatCandidate threat = chosen.orElse(null);
-		if (threat != null) {
-			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance());
-			next = new FleeState(state.level(), state.startedAt(), state.minEndTime(), destination.x(), destination.z(),
-					state.alarmed());
-		}
-
-		return FleeAction.continueFlee(next, threat);
+		return FleeAction.continueFlee(state, chosen.orElse(null));
 	}
 }

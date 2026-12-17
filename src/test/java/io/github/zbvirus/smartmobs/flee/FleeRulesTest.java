@@ -23,9 +23,9 @@ class FleeRulesTest {
 	private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-000000000013");
 	private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-000000000014");
 
-	private static final FleeTuning TUNING = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
+	private static final FleeTuning TUNING = new FleeTuning(true, true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
 			List.of(1, 3));
-	private static final FleeTuning UNARMED_TUNING = new FleeTuning(true, 10, 7, 10, false, 10, 1.25, 30, 15, 200, 20,
+	private static final FleeTuning UNARMED_TUNING = new FleeTuning(true, true, 10, 7, 10, false, 10, 1.25, 30, 15, 200, 20,
 			16, List.of(1, 3));
 
 	private static ThreatCandidate monster(double distance, boolean visible) {
@@ -125,7 +125,7 @@ class FleeRulesTest {
 
 	@Test
 	void nothingHappensBelowTheFirstLevel() {
-		FleeTuning later = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16, List.of(3, 4));
+		FleeTuning later = new FleeTuning(true, true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16, List.of(3, 4));
 		assertEquals(FleeAction.Kind.NONE, FleeRules.decide(null, 100, 2, List.of(monster(1, true)), 20, 0, later).kind());
 		assertEquals(FleeAction.Kind.START, FleeRules.decide(null, 100, 3, List.of(monster(1, true)), 20, 0, later).kind());
 	}
@@ -196,14 +196,13 @@ class FleeRulesTest {
 	}
 
 	@Test
-	void aThreatWithinTheStopDistanceMovesTheEscapePointAwayFromIt() {
-		FleeState state = new FleeState(2, 100, 130, 0, 0);
+	void theEscapePointChosenAtTheStartIsKeptWhileTheFleeContinues() {
+		FleeState state = new FleeState(2, 100, 130, -7, 3);
 		FleeAction action = FleeRules.decide(state, 130, 2, List.of(monster(5, true)), 5, 0, TUNING);
 
 		assertEquals(FleeAction.Kind.CONTINUE, action.kind());
-		// Monster candidate is at x=0; the animal at x=5 runs to the ring 10 blocks from x=0.
-		assertEquals(10.0, action.state().targetX(), 1.0e-9);
-		assertEquals(0.0, action.state().targetZ(), 1.0e-9);
+		assertEquals(-7.0, action.state().targetX(), 1.0e-9);
+		assertEquals(3.0, action.state().targetZ(), 1.0e-9);
 	}
 
 	@Test
@@ -241,13 +240,15 @@ class FleeRulesTest {
 	}
 
 	@Test
-	void theDestinationFollowsTheLineFromTheThreatThroughTheAnimalNotTheOldTarget() {
-		FleeState state = new FleeState(2, 100, 130, -10, 0);
-		FleeAction action = FleeRules.decide(state, 130, 2, List.of(monster(5, true)), 5, 0, TUNING);
+	void theEscapePointIsChosenOnTheStartFromTheThreatThroughTheAnimal() {
+		FleeState old = new FleeState(2, 100, 130, -10, 0);
+		FleeAction action = FleeRules.decide(null, 130, 2, List.of(monster(5, true)), 5, 0, TUNING);
 
-		assertEquals(FleeAction.Kind.CONTINUE, action.kind());
+		assertEquals(FleeAction.Kind.START, action.kind());
+		// Monster candidate is at x=0; the animal at x=5 runs to the ring 10 blocks from x=0.
 		assertEquals(10.0, action.state().targetX(), 1.0e-9);
 		assertEquals(0.0, action.state().targetZ(), 1.0e-9);
+		assertEquals(-10.0, old.targetX(), 1.0e-9, "the old state is only a starting point, not reused");
 	}
 
 	@Test
@@ -256,5 +257,56 @@ class FleeRulesTest {
 
 		assertEquals(14.0, destination.x(), 1.0e-9);
 		assertEquals(4.0, destination.z(), 1.0e-9);
+	}
+
+	@Test
+	void aFleeStartUsesTheHiddenAngleWhenHidingIsOn() {
+		ThreatCandidate threat = ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, 4 * 4, 0, 0, 0, true, false);
+		// The 30 degree candidate on the +Z side at distance 10 from (0,0), from animal (5,0).
+		double expectedX = 10.0 * Math.cos(Math.PI / 6.0);
+		double expectedZ = 10.0 * Math.sin(Math.PI / 6.0);
+		boolean[] hidden = {false, true, false, false, false, false, false};
+
+		FleeAction action = FleeRules.decide(null, 100, 2, List.of(threat), 5, 0, TUNING, chosen -> hidden);
+
+		assertEquals(FleeAction.Kind.START, action.kind());
+		assertEquals(expectedX, action.state().targetX(), 1.0e-9);
+		assertEquals(expectedZ, action.state().targetZ(), 1.0e-9);
+	}
+
+	@Test
+	void aFleeStartRunsStraightAwayWhenHidingIsOff() {
+		FleeTuning off = new FleeTuning(true, false, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
+				List.of(1, 3));
+		ThreatCandidate threat = ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, 4 * 4, 0, 0, 0, true, false);
+		boolean[] hidden = {false, true, false, false, false, false, false};
+		int[] calls = {0};
+
+		FleeAction action = FleeRules.decide(null, 100, 2, List.of(threat), 5, 0, off, chosen -> {
+			calls[0]++;
+			return hidden;
+		});
+
+		assertEquals(FleeAction.Kind.START, action.kind());
+		assertEquals(0, calls[0], "no visibility test is made when hiding is off");
+		assertEquals(10.0, action.state().targetX(), 1.0e-9);
+		assertEquals(0.0, action.state().targetZ(), 1.0e-9);
+	}
+
+	@Test
+	void aContinuingFleeMakesNoVisibilityTest() {
+		ThreatCandidate threat = ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, 4 * 4, 0, 0, 0, true, false);
+		int[] calls = {0};
+		FleeState state = new FleeState(2, 100, 130, 8, 8);
+
+		FleeAction action = FleeRules.decide(state, 110, 2, List.of(threat), 5, 0, TUNING, chosen -> {
+			calls[0]++;
+			return new boolean[HidePoint.CANDIDATE_COUNT];
+		});
+
+		assertEquals(FleeAction.Kind.CONTINUE, action.kind());
+		assertEquals(0, calls[0], "the escape point is chosen once, at the start, so no raycasts happen later");
+		assertEquals(8.0, action.state().targetX(), 1.0e-9);
+		assertEquals(8.0, action.state().targetZ(), 1.0e-9);
 	}
 }

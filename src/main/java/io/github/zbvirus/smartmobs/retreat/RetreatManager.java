@@ -20,11 +20,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.flee.HidePoint;
+import io.github.zbvirus.smartmobs.flee.HideSight;
 
 /**
  * Runs the retreat mechanic on the server without adding goals to mobs. A retreat starts
@@ -82,6 +83,23 @@ public final class RetreatManager {
 		return BINDING.state(server).active.containsKey(mob.getUUID());
 	}
 
+	/**
+	 * The game time at which the monster's retreat cooldown ends, or 0 when it has no
+	 * recorded cooldown. Reads the same record the retreat writes when a retreat ends, so a
+	 * test does not have to guess at the interval tick timing.
+	 */
+	public static long nextRetreatStart(LivingEntity mob) {
+		if (mob == null) {
+			return 0;
+		}
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return 0;
+		}
+		Record record = BINDING.state(server).records.get(mob.getUUID());
+		return record == null ? 0 : record.nextRetreatStart;
+	}
+
 	private static void afterDamage(LivingEntity entity, DamageSource source, float baseDamage, float damage, boolean blocked) {
 		if (!(entity instanceof Monster mob) || mob.isRemoved() || !mob.isAlive() || mob.getHealth() <= 0.0F) {
 			return;
@@ -115,10 +133,15 @@ public final class RetreatManager {
 			return;
 		}
 
+		boolean tryToHide = tuning.tryToHide();
+		boolean[] hidden = tryToHide
+				? HideSight.hiddenAngles(level, attacker.getEyePosition(), mob, attacker.getX(), attacker.getZ(),
+						tuning.distance())
+				: new boolean[HidePoint.CANDIDATE_COUNT];
 		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), attacker.getX(),
-				attacker.getZ(), tuning.distance());
+				attacker.getZ(), tuning.distance(), tryToHide, hidden);
 		long endTime = now + tuning.durationTicks();
-		Active active = new Active(mob, attacker.getUUID(), levelValue, endTime);
+		Active active = new Active(mob, attacker.getUUID(), levelValue, endTime, destination.x(), destination.z());
 		state.active.put(id, active);
 		record.retreatEndTime = endTime;
 		record.retreatLevel = levelValue;
@@ -193,12 +216,10 @@ public final class RetreatManager {
 				continue;
 			}
 
-			// Another behaviour may set a target while the retreat runs; clear it again.
+			// Another behaviour may set a target while the retreat runs; clear it again. The
+			// escape point chosen when the retreat started is kept, with no new raycasts.
 			mob.setTarget(null);
-			Vec3 threatPosition = threat.position();
-			RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(),
-					threatPosition.x(), threatPosition.z(), tuning.distance());
-			mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), tuning.speed());
+			mob.getNavigation().moveTo(active.targetX(), mob.getY(), active.targetZ(), tuning.speed());
 		}
 	}
 
@@ -208,12 +229,16 @@ public final class RetreatManager {
 		private final UUID threatId;
 		private final int level;
 		private final long endTime;
+		private final double targetX;
+		private final double targetZ;
 
-		private Active(Mob mob, UUID threatId, int level, long endTime) {
+		private Active(Mob mob, UUID threatId, int level, long endTime, double targetX, double targetZ) {
 			this.mob = Objects.requireNonNull(mob, "mob");
 			this.threatId = Objects.requireNonNull(threatId, "threatId");
 			this.level = level;
 			this.endTime = endTime;
+			this.targetX = targetX;
+			this.targetZ = targetZ;
 		}
 
 		Mob mob() {
@@ -230,6 +255,14 @@ public final class RetreatManager {
 
 		long endTime() {
 			return endTime;
+		}
+
+		double targetX() {
+			return targetX;
+		}
+
+		double targetZ() {
+			return targetZ;
 		}
 	}
 

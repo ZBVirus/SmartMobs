@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  */
 class RetreatRulesTest {
 	private static final List<String> SKIPPED = List.of("minecraft:wither", "minecraft:warden");
-	private static final RetreatTuning TUNING = new RetreatTuning(true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3,
+	private static final RetreatTuning TUNING = new RetreatTuning(true, true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3,
 			28, SKIPPED);
 	private static final UUID THREAT = UUID.fromString("00000000-0000-0000-0000-000000000020");
 
@@ -47,7 +47,7 @@ class RetreatRulesTest {
 		assertFalse(RetreatRules.canStart(TUNING, false, true, "minecraft:warden", 0.1, 4, 100, 0));
 		assertTrue(RetreatRules.canStart(TUNING, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
 
-		RetreatTuning custom = new RetreatTuning(true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28,
+		RetreatTuning custom = new RetreatTuning(true, true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28,
 				List.of("minecraft:zombie"));
 		assertFalse(RetreatRules.canStart(custom, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
 		assertTrue(RetreatRules.canStart(custom, false, true, "minecraft:skeleton", 0.1, 4, 100, 0));
@@ -62,7 +62,7 @@ class RetreatRulesTest {
 
 	@Test
 	void theMechanicSwitchedOffNeverStartsARetreat() {
-		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
+		RetreatTuning off = new RetreatTuning(false, true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
 
 		assertFalse(RetreatRules.canStart(off, false, true, "minecraft:zombie", 0.1, 4, 100, 0));
 	}
@@ -110,7 +110,7 @@ class RetreatRulesTest {
 
 	@Test
 	void turningTheMechanicOffEndsARunningRetreat() {
-		RetreatTuning off = new RetreatTuning(false, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
+		RetreatTuning off = new RetreatTuning(false, true, 0.35, 50, 220, 140, List.of(3, 4), 14, 1.3, 28, SKIPPED);
 
 		assertTrue(RetreatRules.ends(off, 150, 100, true, true, 5));
 	}
@@ -120,7 +120,7 @@ class RetreatRulesTest {
 		assertEquals(220, RetreatRules.cooldownTicks(3, TUNING));
 		assertEquals(140, RetreatRules.cooldownTicks(4, TUNING));
 
-		RetreatTuning moved = new RetreatTuning(true, 0.35, 50, 300, 100, List.of(2, 4), 14, 1.3, 28, SKIPPED);
+		RetreatTuning moved = new RetreatTuning(true, true, 0.35, 50, 300, 100, List.of(2, 4), 14, 1.3, 28, SKIPPED);
 		assertEquals(300, RetreatRules.cooldownTicks(2, moved));
 		assertEquals(300, RetreatRules.cooldownTicks(3, moved));
 		assertEquals(100, RetreatRules.cooldownTicks(4, moved));
@@ -133,5 +133,21 @@ class RetreatRulesTest {
 		assertEquals(3, state.level());
 		assertEquals(150 + 220, RetreatRules.nextRetreatStart(state, 150, TUNING));
 		assertEquals(150 + 140, RetreatRules.nextRetreatStart(new RetreatState(THREAT, 4, 150), 150, TUNING));
+	}
+
+	@Test
+	void theEscapePointPrefersAHiddenCandidateAndFallsBackToStraightWhenOff() {
+		// Mobs at (10,5) and threat at (7,9): straight away is (15.4, -2.2). The 30 degree
+		// candidate on the +90 side is (threat + 14 * rotate((3,-4)/5, +30)).
+		boolean[] hidden = {false, true, false, false, false, false, false};
+		RetreatRules.Destination hiddenPoint = RetreatRules.destination(10, 5, 7, 9, 14, true, hidden);
+		double baseAngle = Math.atan2(-4.0, 3.0);
+		double angle = baseAngle + Math.toRadians(30);
+		assertEquals(7 + 14 * Math.cos(angle), hiddenPoint.x(), 1.0e-9);
+		assertEquals(9 + 14 * Math.sin(angle), hiddenPoint.z(), 1.0e-9);
+
+		RetreatRules.Destination straight = RetreatRules.destination(10, 5, 7, 9, 14, false, hidden);
+		assertEquals(15.4, straight.x(), 1.0e-9);
+		assertEquals(-2.2, straight.z(), 1.0e-9);
 	}
 }

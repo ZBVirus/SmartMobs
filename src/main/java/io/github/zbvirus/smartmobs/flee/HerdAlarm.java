@@ -38,8 +38,8 @@ final class HerdAlarm {
 	 * {@code tuning.max()} animals are alarmed. No line of sight is checked, because the
 	 * alarm is a signal from a herd-mate rather than knowledge of the threat.
 	 */
-	static List<Alarmed> spread(Animal source, FleeState sourceState, ThreatCandidate threat, HerdAlarmTuning tuning,
-			FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
+	static List<Alarmed> spread(Animal source, FleeState sourceState, ThreatCandidate threat, Vec3 threatEye,
+			HerdAlarmTuning tuning, FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
 		if (!tuning.enabled() || !fleeTuning.enabled() || threat == null || sourceState.level() < tuning.baseLevel()) {
 			return List.of();
 		}
@@ -74,12 +74,23 @@ final class HerdAlarm {
 			Animal mate = byId.get(candidate.id());
 			MobMemory memory = MemoryStore.memory(mate);
 			memory.setNextAlarmTime(HerdAlarmRules.nextAlarmTime(now, tuning.cooldownTicks()));
-			FleeState state = HerdAlarmRules.alarmedState(sourceState.level(), now, fleeTuning.minFleeTicks(), mate.getX(),
-					mate.getZ(), threat.x(), threat.z(), fleeTuning.fleeDistance());
+			FleeState state = alarmedState(level, mate, threat.x(), threat.z(), threatEye, sourceState.level(), now,
+					fleeTuning);
 			alarmed.add(new Alarmed(mate, state));
 		}
 
 		return alarmed;
+	}
+
+	/** The flee state of an alarmed herd-mate, choosing a hidden point when the flee option is on. */
+	private static FleeState alarmedState(ServerLevel level, Animal mate, double threatX, double threatZ,
+			Vec3 threatEye, int levelValue, long now, FleeTuning fleeTuning) {
+		boolean tryToHide = fleeTuning.tryToHide();
+		boolean[] hidden = tryToHide
+				? HideSight.hiddenAngles(level, threatEye, mate, threatX, threatZ, fleeTuning.fleeDistance())
+				: new boolean[HidePoint.CANDIDATE_COUNT];
+		return HerdAlarmRules.alarmedState(levelValue, now, fleeTuning.minFleeTicks(), mate.getX(), mate.getZ(),
+				threatX, threatZ, fleeTuning.fleeDistance(), tryToHide, hidden);
 	}
 
 	/**
@@ -89,8 +100,8 @@ final class HerdAlarm {
 	 * most {@code tuning.max()} eye-to-eye line-of-sight raycasts are made. The alarmed
 	 * animals flee from the threat position of the animal that alarmed the source.
 	 */
-	static List<Alarmed> spreadChain(Animal source, FleeState sourceState, double threatX, double threatZ,
-			HerdAlarmTuning tuning, FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
+	static List<Alarmed> spreadChain(Animal source, FleeState sourceState, Vec3 threatEye, HerdAlarmTuning tuning,
+			FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
 		if (!tuning.enabled() || !fleeTuning.enabled() || sourceState.level() < tuning.baseLevel()) {
 			return List.of();
 		}
@@ -140,8 +151,8 @@ final class HerdAlarm {
 			Animal mate = byId.get(candidate.id());
 			MobMemory memory = MemoryStore.memory(mate);
 			memory.setNextAlarmTime(HerdAlarmRules.nextAlarmTime(now, tuning.cooldownTicks()));
-			FleeState state = HerdAlarmRules.alarmedState(sourceState.level(), now, fleeTuning.minFleeTicks(), mate.getX(),
-					mate.getZ(), threatX, threatZ, fleeTuning.fleeDistance());
+			FleeState state = alarmedState(level, mate, threatEye.x(), threatEye.z(), threatEye, sourceState.level(),
+					now, fleeTuning);
 			alarmed.add(new Alarmed(mate, state));
 		}
 

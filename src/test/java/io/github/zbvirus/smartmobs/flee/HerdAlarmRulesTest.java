@@ -23,7 +23,7 @@ class HerdAlarmRulesTest {
 	private static final UUID MONSTER = UUID.fromString("00000000-0000-0000-0000-000000000005");
 
 	private static final HerdAlarmTuning TUNING = new HerdAlarmTuning(true, 12, 12, 8, 100, List.of(2));
-	private static final FleeTuning FLEE_TUNING = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
+	private static final FleeTuning FLEE_TUNING = new FleeTuning(true, true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
 			List.of(1, 3));
 
 	private static AlarmCandidate candidate(UUID id, boolean sameType, double distance) {
@@ -196,5 +196,20 @@ class HerdAlarmRulesTest {
 				HerdAlarmRules.nextAlarmTime(100, TUNING.cooldownTicks()), true);
 		assertFalse(HerdAlarmRules.chainEligible(chosenOnce, TUNING, 150));
 		assertTrue(HerdAlarmRules.chainEligible(chosenOnce, TUNING, 200));
+	}
+
+	@Test
+	void anAlarmedAnimalAlsoRunsToAHiddenPointWithHidingOn() {
+		// Threat at (0,0), animal at (5,0): the straight-away point is (10,0). The 60 degree
+		// candidate on the +Z side is hidden, so the alarmed animal runs there.
+		double expectedX = 10.0 * Math.cos(Math.toRadians(60));
+		double expectedZ = 10.0 * Math.sin(Math.toRadians(60));
+		boolean[] hidden = {false, false, false, true, false, false, false};
+		FleeState state = HerdAlarmRules.alarmedState(2, 100, 30, 5, 0, 0, 0, 10, true, hidden);
+
+		assertTrue(state.alarmed());
+		assertEquals(expectedX, state.targetX(), 1.0e-9);
+		assertEquals(expectedZ, state.targetZ(), 1.0e-9);
+		assertEquals(10.0, Math.hypot(state.targetX(), state.targetZ()), 1.0e-9);
 	}
 }

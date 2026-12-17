@@ -96,13 +96,25 @@ public final class HerdAlarmRules {
 	}
 
 	/**
-	 * The flee state of an alarmed animal. It flees from the threat position of the animal
-	 * that alarmed it: the escape point is {@code fleeDistance} from that position on the ray
-	 * through the alarmed animal, and the state keeps the alarming animal's pressure level.
+	 * The flee state of an alarmed animal using the straight-away point. It flees from the
+	 * threat position of the animal that alarmed it, and the state keeps the alarming
+	 * animal's pressure level.
 	 */
 	public static FleeState alarmedState(int level, long now, int minFleeTicks, double animalX, double animalZ,
 			double threatX, double threatZ, double fleeDistance) {
-		FleeRules.Destination destination = FleeRules.destination(animalX, animalZ, threatX, threatZ, fleeDistance);
+		return alarmedState(level, now, minFleeTicks, animalX, animalZ, threatX, threatZ, fleeDistance, false, null);
+	}
+
+	/**
+	 * The flee state of an alarmed animal, using the same hiding choice as a normal flee:
+	 * the escape point is {@code fleeDistance} away from the threat position it was given,
+	 * and the first of the seven candidates the threat cannot see wins when
+	 * {@code tryToHide} is on. The state keeps the alarming animal's pressure level.
+	 */
+	public static FleeState alarmedState(int level, long now, int minFleeTicks, double animalX, double animalZ,
+			double threatX, double threatZ, double fleeDistance, boolean tryToHide, boolean[] hidden) {
+		HidePoint.Point destination = HidePoint.choose(animalX, animalZ, threatX, threatZ, fleeDistance, tryToHide,
+				hidden);
 		return new FleeState(level, now, now + minFleeTicks, destination.x(), destination.z(), true);
 	}
 

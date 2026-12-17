@@ -10,6 +10,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * the loaded config and passed to the pure rules, so unit tests can use any values.
  *
  * @param enabled              whether the mechanic is on
+ * @param tryToHide            whether the escape point prefers a point the threat cannot see
  * @param passiveFleeRadius    radius for a remembered attacker and a monster
  * @param waryPlayerRadius     radius for a threatening player at the base step
  * @param waryPlayerRadiusHigh radius for a threatening player at the stronger step
@@ -23,7 +24,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * @param maxAffectedAnimals   cap on new animals evaluated around one player in one pass
  * @param levels               the lowest pressure level of each active step
  */
-public record FleeTuning(boolean enabled, int passiveFleeRadius, int waryPlayerRadius, int waryPlayerRadiusHigh,
+public record FleeTuning(boolean enabled, boolean tryToHide, int passiveFleeRadius, int waryPlayerRadius, int waryPlayerRadiusHigh,
 		boolean waryOfArmedPlayers, int fleeDistance, double fleeSpeed, int minFleeTicks, int fleeStopDistance,
 		int fleeMemoryTicks, int checkTicks, int maxAffectedAnimals, List<Integer> levels) {
 	public FleeTuning {
@@ -36,6 +37,7 @@ public record FleeTuning(boolean enabled, int passiveFleeRadius, int waryPlayerR
 	/** Reads the flee options from the loaded config. */
 	public static FleeTuning from(SmartMobsConfig config) {
 		return new FleeTuning(config.get(ConfigOptions.FLEE_ENABLED),
+				config.get(ConfigOptions.FLEE_TRY_TO_HIDE),
 				config.get(ConfigOptions.PASSIVE_FLEE_RADIUS),
 				config.get(ConfigOptions.WARY_PLAYER_RADIUS),
 				config.get(ConfigOptions.WARY_PLAYER_RADIUS_HIGH),
