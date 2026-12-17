@@ -45,6 +45,7 @@ import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
+import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
 /**
  * Runs the place memory mechanic (MECHANICS.md 4.14) on the server without adding goals to
@@ -314,8 +315,8 @@ public final class PlaceMemoryManager {
 
 	private static boolean otherBehaviourOwnsNavigation(Mob mob) {
 		return RetreatManager.isRetreating(mob) || SearchManager.isSearching(mob) || PatrolManager.isPatrolling(mob)
-				|| NumbersManager.isBackingOff(mob) || SunShelterManager.isSheltering(mob)
-				|| BattleLinesManager.isInFormation(mob);
+				|| NumbersManager.isBackingOff(mob) || ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob)
+				|| SunShelterManager.isSheltering(mob) || BattleLinesManager.isInFormation(mob);
 	}
 
 	private static void onServerTick(MinecraftServer server) {
@@ -378,7 +379,8 @@ public final class PlaceMemoryManager {
 				retreating = RetreatManager.isRetreating(mob);
 				searching = SearchManager.isSearching(mob);
 				patrolling = PatrolManager.isPatrolling(mob);
-				backingOff = NumbersManager.isBackingOff(mob);
+				backingOff = NumbersManager.isBackingOff(mob) || ThreatManager.isBackingOff(mob);
+				hesitating = ThreatManager.isHesitating(mob);
 				sheltering = SunShelterManager.isSheltering(mob);
 				spotActive = state.memory.activeSpot(active.spotId, now).isPresent();
 			}
@@ -471,8 +473,8 @@ public final class PlaceMemoryManager {
 		boolean retreating = RetreatManager.isRetreating(monster);
 		boolean searching = SearchManager.isSearching(monster);
 		boolean patrolling = PatrolManager.isPatrolling(monster);
-		boolean backingOff = NumbersManager.isBackingOff(monster);
-		boolean hesitating = false;
+		boolean backingOff = NumbersManager.isBackingOff(monster) || ThreatManager.isBackingOff(monster);
+		boolean hesitating = ThreatManager.isHesitating(monster);
 		boolean sheltering = SunShelterManager.isSheltering(monster);
 
 		int levelValue = MobDifficulty.level(monster);
