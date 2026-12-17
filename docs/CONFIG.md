@@ -199,6 +199,20 @@ The file as it is created:
     "kitingLevels": [2, 3],
     "kitingCheckTicks": 20,
     "maxAffectedArchers": 16
+  },
+  "coverApproach": {
+    "enabled": false,
+    "coverSearchRadius": 8,
+    "coverSearchRadiusHigh": 12,
+    "coverMinDistance": 4,
+    "coverMaxDetour": 12,
+    "coverSpeed": 1.1,
+    "coverLevels": [2, 4],
+    "coverCheckTicks": 20,
+    "coverQueryRadius": 24,
+    "coverStallTicks": 40,
+    "coverCooldownTicks": 100,
+    "maxAffectedMonsters": 16
   }
 }
 ```
@@ -545,6 +559,31 @@ The check covers the destination column only, never the whole path, so a mob may
 | `enabled` | Whether candidate destinations are checked for hazards and deep drops. When false no block is read and destination choice is exactly as before. | `true` or `false` | `true` |
 | `safePathMaxDrop` | The deepest drop below a destination that is still considered safe, in blocks. A destination whose first ground block is more than this many blocks below the standing spot is dangerous. | 0 to 16 | `3` |
 
+### Advancing under cover
+
+The group is `coverApproach`. The mechanic is described in [MECHANICS.md 4.20](MECHANICS.md#420-advancing-under-cover). It is implemented in this build but switched off by default until the cover search is shown not to stall mobs. A monster (`Monster`) with a living target farther than `coverMinDistance` tries to approach behind cover instead of crossing open ground. Every `coverCheckTicks`, each player has the monsters with a target within `coverQueryRadius` queried in one bounded box, and at most the nearest `maxAffectedMonsters` per player are evaluated; monsters already being steered are re-checked from a small per-server active set on the same pass. The level is taken when steering starts and kept until it ends. Nothing runs at pressure level 1; from the first `coverLevels` entry (2) the base behaviour runs, and from the second entry (4) `coverSearchRadiusHigh` replaces `coverSearchRadius`.
+
+The waypoint is chosen among at most sixteen candidate standing points around the monster's block: eight directions at half and full radius (`coverSearchRadius`, or `coverSearchRadiusHigh` at the second step), nearest first. A candidate must be safe by the shared danger-aware rules (no lava, fire, cactus, sweet berry bush, powder snow or drop deeper than `safePathMaxDrop`), outside an active remembered danger spot of its type when place memory is present and active, and no farther than `coverMaxDetour` blocks of extra horizontal distance over the monster's current distance to the target. It must also be hidden from the target's eye by the shared block raycast. A candidate hidden at both eye and feet height is preferred; otherwise the nearest candidate hidden at the monster's eye height is used. If none exists, steering stops, navigation is stopped and the monster is left to its normal movement for `coverCooldownTicks`.
+
+The monster walks to the waypoint through its own navigation at the `coverSpeed` multiplier (no attribute change) and re-evaluates from its new position on each pass. It never sets or clears a target. Steering stops when the target is within `coverMinDistance` or the monster can attack in melee range, when the target is lost, when the monster dies or leaves the level, while it is retreating, recovering, searching, patrolling, backing off, hesitating, sheltering from the sun, kiting, or in a giving-up cooldown, and while a vanilla attack or panic goal is moving it; navigation is never called in those cases. Stall protection: if the monster has not moved at least one block toward its current waypoint within `coverStallTicks`, that waypoint is dropped and steering stops for `coverCooldownTicks`; a monster that cannot reach two waypoints in a row also stops for the cooldown. A type in `revenge.skippedTypes` is skipped, and revenge's re-acquire pass skips a monster that is moving under cover, while a new hit still targets at once.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the advancing-under-cover mechanic runs. Off by default as section 6 recommends until the cover search is shown not to stall mobs. When false no steering starts and active steering stops its navigation. | `true` or `false` | `false` |
+| `coverSearchRadius` | Radius in blocks of the candidate standing points around the monster at the base step (below the second `coverLevels` entry). Eight directions are sampled at half and full radius, at most 16 candidates. | 1 to 64 | `8` |
+| `coverSearchRadiusHigh` | Radius in blocks of the candidate standing points at the second `coverLevels` entry and up. | 1 to 64 | `12` |
+| `coverMinDistance` | Horizontal distance in blocks at or below which cover steering stops and vanilla attack takes over. A waypoint is chosen only when the target is farther than this and not in melee range. | 1 to 64 | `4` |
+| `coverMaxDetour` | Extra horizontal distance in blocks over the monster's current distance to the target that a candidate waypoint may be. 0 allows only candidates no farther than the current distance. | 0 to 64 | `12` |
+| `coverSpeed` | Navigation speed multiplier while moving under cover. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `coverLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `coverSearchRadiusHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 4]` |
+| `coverCheckTicks` | How many server ticks pass between two runs of the cover check and the waypoint re-evaluation. 20 ticks are one second. | 2 to 200 | `20` |
+| `coverQueryRadius` | Radius in blocks around each player in which monsters with a target are queried. | 1 to 64 | `24` |
+| `coverStallTicks` | How long a monster may go without moving at least one block toward its current waypoint before that waypoint is dropped and steering stops for the cooldown, in server ticks. 20 ticks are one second. | 1 to 1200 | `40` |
+| `coverCooldownTicks` | How long after no candidate, a stall or two unreachable waypoints in a row the same monster must wait before cover steering starts again, in server ticks. 0 means no cooldown. | 0 to 1200 | `100` |
+| `maxAffectedMonsters` | Cap on the nearest monsters with a target evaluated around one player in one pass. Active cover-steering monsters are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never uses cover steering. A list of its own is not added.
+
 ## Adding an option
 
 1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal, a list of integers or a list of entity identifier strings, each with its default and, for numbers, its range. A string list is used only if every entry is an identifier in `namespace:path` form with lowercase letters, digits and `_-.` in the namespace and `/_.-` in the path; otherwise the default is used with a warning.
@@ -572,6 +611,8 @@ The herd alarm adds one bounded entity query per flee start: a box of `herdAlarm
 `battleLinesCheckTicks` bounds the cost of the front and back line. Each pass, for each player, one bounded entity query looks for monsters in a box of `battleLinesRadius` around the player, and at most `maxAffectedMonsters` nearest are evaluated. Each considered monster (each new one from the cap and each monster already in the active set) makes one bounded query for monsters sharing its target around itself (radius `rangedStandoffDistanceHigh` for ranged, `cohesionRadius` for melee) and one bounded query for living leaders in `leaderRadiusHigh` around itself. There are no line-of-sight raycasts, no per-tick work and no scan of loaded mobs beyond those bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` considered monsters per player plus the active set, each with at most two bounded box queries of those radii; the active set holds only monsters that joined from earlier capped queries and still have a target, a leader and an ally sharing it. The options are documented above and in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line).
 
 The patrol is event-driven from the clean search end, with no entity query and no per-tick work. A per-server active set holds only mobs actually patrolling; each interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call. A patrol start builds at most four waypoints and issues one navigation move with no raycast. Its cost grows with the mobs that are patrolling, not with loaded mobs.
+
+`coverCheckTicks` bounds the cost of advancing under cover. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `coverQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest are evaluated; the active steering set is re-checked on the same pass. Each considered or active monster checks at most sixteen candidate standing points, each with the shared destination-column safety reads (at most `2 + safePathMaxDrop + 1` block reads when `safePathing.enabled` is on, none when off), one optional place-memory danger-spot lookup, the detour test, and, only for candidates that pass those, at most two block-collider raycasts (one to eye height by the shared `HideSight` helper and one to feet height). The worst case per steered or considered monster per pass is therefore 16 candidate checks and at most 32 raycasts (well under the 112-raycast bound of seven per candidate), and per pass one bounded query per player plus `maxAffectedMonsters` evaluations per player plus the active set. There is no per-tick work, no scan of loaded mobs beyond those bounded queries and no goal added to mobs.
 
 `tickIntervalTicks` bounds the cost of the search. The last-seen position is updated without any extra query: a hit costs one memory update and one line-of-sight check (none when `searchRequiresLineOfSight` is false), and the giving-up chase tracker's existing bounded per-player query calls the search recording for each monster near a player with a target, capped by `maxTrackedMobs` per player. A per-server watch set holds those monsters; each interval does one map lookup per watched monster to notice a lost target and at most one pressure-level read per start (at most once per `levelRefreshTicks` per monster). A search start evaluates at most sixteen candidate standing points, each with a few block-state reads and two bounded block-collider rays (no entity query, no pathfinding change), once. Each interval then checks the active searching monsters (only mobs that are actually searching): one entity lookup and one line-of-sight check for the lost target, one look-control call when arrived, and at most one navigation re-issue when the path has stopped before arrival. There is no per-tick work and no scan of loaded mobs beyond the chase tracker's capped box queries.
 
