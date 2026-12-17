@@ -466,7 +466,15 @@ class ConfigLoaderTest {
 				    "reinforcementAlertSoundCooldownTicks": 40
 				  },
 				  "retreat": {
-				    "enabled": true
+				    "enabled": true,
+				    "retreatHealthFraction": 0.35,
+				    "retreatDurationTicks": 50,
+				    "retreatCooldownTicks": 220,
+				    "retreatCooldownTicksHigh": 140,
+				    "retreatLevels": [3, 4],
+				    "retreatDistance": 14,
+				    "retreatSpeed": 1.3,
+				    "retreatGiveUpDistance": 28
 				  },
 				  "flee": {
 				    "enabled": true,
@@ -833,5 +841,91 @@ class ConfigLoaderTest {
 		assertEquals(40, config.get(ConfigOptions.FLEE_CHECK_TICKS));
 		assertEquals(List.of(3, 4), config.get(ConfigOptions.FLEE_LEVELS));
 		assertEquals(8, config.get(ConfigOptions.MAX_AFFECTED_ANIMALS));
+	}
+
+	@Test
+	void theRetreatOptionsHaveTheDocumentedDefaultsAndRanges() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertTrue(defaults.get(ConfigOptions.RETREAT_ENABLED));
+		assertEquals(0.35, defaults.get(ConfigOptions.RETREAT_HEALTH_FRACTION));
+		assertEquals(50, defaults.get(ConfigOptions.RETREAT_DURATION_TICKS));
+		assertEquals(220, defaults.get(ConfigOptions.RETREAT_COOLDOWN_TICKS));
+		assertEquals(140, defaults.get(ConfigOptions.RETREAT_COOLDOWN_TICKS_HIGH));
+		assertEquals(List.of(3, 4), defaults.get(ConfigOptions.RETREAT_LEVELS));
+		assertEquals(14, defaults.get(ConfigOptions.RETREAT_DISTANCE));
+		assertEquals(1.3, defaults.get(ConfigOptions.RETREAT_SPEED));
+		assertEquals(28, defaults.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE));
+
+		assertEquals("retreat", ConfigOptions.RETREAT_HEALTH_FRACTION.group());
+		assertEquals("retreatHealthFraction", ConfigOptions.RETREAT_HEALTH_FRACTION.key());
+		assertEquals(0.05, ConfigOptions.RETREAT_HEALTH_FRACTION.min());
+		assertEquals(1.0, ConfigOptions.RETREAT_HEALTH_FRACTION.max());
+		assertEquals(1, ConfigOptions.RETREAT_DURATION_TICKS.min());
+		assertEquals(1200, ConfigOptions.RETREAT_DURATION_TICKS.max());
+		assertEquals(1, ConfigOptions.RETREAT_COOLDOWN_TICKS.min());
+		assertEquals(1200, ConfigOptions.RETREAT_COOLDOWN_TICKS.max());
+		assertEquals("retreatCooldownTicksHigh", ConfigOptions.RETREAT_COOLDOWN_TICKS_HIGH.key());
+		assertEquals("retreatLevels", ConfigOptions.RETREAT_LEVELS.key());
+		assertEquals(1, ConfigOptions.RETREAT_DISTANCE.min());
+		assertEquals(64, ConfigOptions.RETREAT_DISTANCE.max());
+		assertEquals(0.5, ConfigOptions.RETREAT_SPEED.min());
+		assertEquals(3.0, ConfigOptions.RETREAT_SPEED.max());
+		assertEquals(1, ConfigOptions.RETREAT_GIVE_UP_DISTANCE.min());
+		assertEquals(64, ConfigOptions.RETREAT_GIVE_UP_DISTANCE.max());
+	}
+
+	@Test
+	void retreatOptionsThatAreOutOfRangeOrBreakTheirRuleAreCorrected() throws Exception {
+		writeDefaultsChanged(
+				"retreat.retreatHealthFraction", "1.5",
+				"retreat.retreatDurationTicks", "0",
+				"retreat.retreatCooldownTicks", "5000",
+				"retreat.retreatCooldownTicksHigh", "0",
+				"retreat.retreatLevels", "[4, 4]",
+				"retreat.retreatDistance", "0",
+				"retreat.retreatSpeed", "0.1",
+				"retreat.retreatGiveUpDistance", "999");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		SmartMobsConfig config = result.config();
+		assertEquals(8, config.correctionCount());
+		assertEquals(1.0, config.get(ConfigOptions.RETREAT_HEALTH_FRACTION), "clamped to the maximum");
+		assertEquals(1, config.get(ConfigOptions.RETREAT_DURATION_TICKS), "clamped to the minimum");
+		assertEquals(1200, config.get(ConfigOptions.RETREAT_COOLDOWN_TICKS), "clamped to the maximum");
+		assertEquals(1, config.get(ConfigOptions.RETREAT_COOLDOWN_TICKS_HIGH), "clamped to the minimum");
+		assertEquals(List.of(3, 4), config.get(ConfigOptions.RETREAT_LEVELS), "equal entries use the default");
+		assertEquals(1, config.get(ConfigOptions.RETREAT_DISTANCE), "clamped to the minimum");
+		assertEquals(0.5, config.get(ConfigOptions.RETREAT_SPEED), "clamped to the minimum");
+		assertEquals(64, config.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE), "clamped to the maximum");
+	}
+
+	@Test
+	void validRetreatOptionsAreRead() throws Exception {
+		writeDefaultsChanged(
+				"retreat.enabled", "false",
+				"retreat.retreatHealthFraction", "0.5",
+				"retreat.retreatDurationTicks", "80",
+				"retreat.retreatCooldownTicks", "200",
+				"retreat.retreatCooldownTicksHigh", "100",
+				"retreat.retreatLevels", "[2, 4]",
+				"retreat.retreatDistance", "10",
+				"retreat.retreatSpeed", "1.5",
+				"retreat.retreatGiveUpDistance", "32");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		SmartMobsConfig config = result.config();
+		assertFalse(config.get(ConfigOptions.RETREAT_ENABLED));
+		assertEquals(0.5, config.get(ConfigOptions.RETREAT_HEALTH_FRACTION));
+		assertEquals(80, config.get(ConfigOptions.RETREAT_DURATION_TICKS));
+		assertEquals(200, config.get(ConfigOptions.RETREAT_COOLDOWN_TICKS));
+		assertEquals(100, config.get(ConfigOptions.RETREAT_COOLDOWN_TICKS_HIGH));
+		assertEquals(List.of(2, 4), config.get(ConfigOptions.RETREAT_LEVELS));
+		assertEquals(10, config.get(ConfigOptions.RETREAT_DISTANCE));
+		assertEquals(1.5, config.get(ConfigOptions.RETREAT_SPEED));
+		assertEquals(32, config.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE));
 	}
 }

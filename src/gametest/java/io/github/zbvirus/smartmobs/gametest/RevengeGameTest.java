@@ -23,6 +23,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
 /**
  * The revenge mechanic on a real server. Every test sets its own clock: noon of the first day
@@ -33,6 +34,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 public class RevengeGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
+	private static final String RETREAT_REVENGE = "smartmobs-gametest:retreat_revenge";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
@@ -156,6 +158,29 @@ public class RevengeGameTest {
 						"After 45 seconds the grudge should end and the player should not be re-acquired");
 				context.succeed();
 			});
+		});
+	}
+
+	@GameTest(environment = RETREAT_REVENGE, skyAccess = true, maxTicks = 240)
+	public void retreatingMonsterIsNotRetargetedByRevenge(GameTestHelper context) {
+		setClock(context, 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		zombie.setNoAi(true);
+		context.assertTrue(MobDifficulty.level(zombie) == 3, "Midnight of day 8 should be level 3");
+		Player player = spawnPlayer(context, zombie, 2, 0);
+		zombie.setHealth(5.0F);
+
+		context.assertTrue(hit(context, zombie, player), "The first hit should land");
+		context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster at level 3 should retreat");
+		context.assertTrue(zombie.getTarget() == null, "A retreat clears the target");
+
+		context.runAfterDelay(25, () -> {
+			context.assertTrue(RetreatManager.isRetreating(zombie), "The retreat should still be running at 25 ticks");
+			player.teleportTo(zombie.getX() + 2, zombie.getY(), zombie.getZ());
+			context.assertTrue(hit(context, zombie, player), "The second hit should land");
+			context.assertTrue(zombie.getTarget() == null, "Revenge must not target a retreating monster on the hit");
+			context.assertTrue(RetreatManager.isRetreating(zombie), "The retreat should still be running after the hit");
+			context.succeed();
 		});
 	}
 

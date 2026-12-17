@@ -59,6 +59,20 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
 			"reinforcementAlertSoundCooldownTicks", 40, 0, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
+	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
+			0.35, 0.05, 1.0);
+	public static final ConfigOption.Int RETREAT_DURATION_TICKS = new ConfigOption.Int("retreat", "retreatDurationTicks", 50, 1,
+			1200);
+	public static final ConfigOption.Int RETREAT_COOLDOWN_TICKS = new ConfigOption.Int("retreat", "retreatCooldownTicks", 220, 1,
+			1200);
+	public static final ConfigOption.Int RETREAT_COOLDOWN_TICKS_HIGH = new ConfigOption.Int("retreat",
+			"retreatCooldownTicksHigh", 140, 1, 1200);
+	public static final ConfigOption.IntList RETREAT_LEVELS = new ConfigOption.IntList("retreat", "retreatLevels",
+			List.of(3, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int RETREAT_DISTANCE = new ConfigOption.Int("retreat", "retreatDistance", 14, 1, 64);
+	public static final ConfigOption.Decimal RETREAT_SPEED = new ConfigOption.Decimal("retreat", "retreatSpeed", 1.3, 0.5, 3.0);
+	public static final ConfigOption.Int RETREAT_GIVE_UP_DISTANCE = new ConfigOption.Int("retreat", "retreatGiveUpDistance", 28,
+			1, 64);
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS = new ConfigOption.Int("flee", "waryPlayerRadius", 7, 1, 64);
@@ -91,7 +105,8 @@ public final class ConfigOptions {
 					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, LEADER_CHANCE,
 					REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
 			.group("retreat")
-			.add(RETREAT_ENABLED)
+			.add(RETREAT_ENABLED, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
+					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE)
 			.group("flee")
 			.add(FLEE_ENABLED, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,

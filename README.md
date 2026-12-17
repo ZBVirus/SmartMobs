@@ -23,13 +23,13 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs flee and lets a fleeing animal alarm its herd. Retreat is not implemented yet, so its `enabled` option switches nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee and lets a fleeing animal alarm its herd. All four core mechanics are implemented, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
 The `revenge` package implements the mechanic described in [MECHANICS.md 3.1](docs/MECHANICS.md#31-revenge). When a living mob takes damage from a living attacker (the direct attacker or the shooter of a projectile), its memory stores the attacker, the game time and the last position where it saw the attacker if it can see it. This recording happens for every living mob, animals included, because flee uses the remembered attacker and reinforcements will alert animals. Only monsters take a grudge, and only at pressure level 2 or higher; `skippedTypes` leaves the Wither and the Warden alone, and a listed mob never takes a grudge. The level is taken when the mob is hit and kept until the grudge ends: levels below the second entry of `revengeLevels` use `grudgeMemorySeconds` and `revengeRadius`, and the second entry and up use `grudgeMemorySecondsHigh` and `revengeRadiusHigh`. A second attacker replaces the first.
 
-On the hit the mob sets the attacker as its target at once if it has no target, the attacker is a valid target (alive, present in the same level, allowed by vanilla's `canAttack` check, and not a creative or spectator player; in Minecraft 26.3 `canAttack` rejects spectators and a normal creative player through the player's invulnerable ability, and the mod also checks the player's game mode explicitly so the rule does not depend on that ability) and the mob can see the attacker. Re-acquiring uses the same validity, requires line of sight, and runs only when the mob has no target and the attacker is within the radius; vanilla's hurt-by-target goal keeps working and a mob that already has a target is not re-targeted. Revenge checks line of sight before every re-target, so it does not track a player through walls, and it changes behaviour only: no attributes, sounds or abilities.
+On the hit the mob sets the attacker as its target at once if it has no target, is not retreating, the attacker is a valid target (alive, present in the same level, allowed by vanilla's `canAttack` check, and not a creative or spectator player; in Minecraft 26.3 `canAttack` rejects spectators and a normal creative player through the player's invulnerable ability, and the mod also checks the player's game mode explicitly so the rule does not depend on that ability) and the mob can see the attacker. Re-acquiring uses the same validity, requires line of sight, skips a mob that is retreating, and runs only when the mob has no target and the attacker is within the radius; vanilla's hurt-by-target goal keeps working and a mob that already has a target is not re-targeted. Revenge checks line of sight before every re-target, so it does not track a player through walls, and it changes behaviour only: no attributes, sounds or abilities.
 
 To avoid a scan of loaded mobs, the damage event records the mob in a per-server set of grudge holders and the interval pass checks only that set every `general.tickIntervalTicks`. A mob leaves the set when the grudge expires at exactly its memory time, when a later hit does not qualify, when it leaves the level or when the server stops. Cost, worst case: the set is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default), and each interval checks those entries with at most one entity lookup and one line-of-sight check each. A damaging hit costs one memory lookup and one line-of-sight check. The revenge options are documented in [docs/CONFIG.md](docs/CONFIG.md#revenge).
 
@@ -42,6 +42,12 @@ An alerted monster with no target, a valid attacker (the same rule as revenge, i
 A leader is an ordinary monster of its type: it gets no stat, attribute or ability change. A share `leaderChance` of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above become leaders, with a custom name equal to their own vanilla display name (a zombie leader is named "Zombie") shown as a name tag. Fabric's `ServerEntityEvents.ALLOW_LOAD` event gives a `loadedFromDisk` flag in 26.3, so the chance is rolled only on a fresh spawn; a mob loaded from disk is recognised by its saved name and never rolled again, which keeps the decision stable across chunk unloads and loads. A monster whose custom name equals its own type's display name counts as a leader when it loads. The leader is given only a custom name and never `setPersistenceRequired()`: vanilla's name tag item sets persistence, but a custom name alone does not, so a leader despawns like other unnamed mobs of its kind without changing how other named mobs despawn. A player could name a monster the same way and make it a leader; it remains an ordinary mob and only gains the name tag. Animals never have leaders.
 
 Cost, worst case: one bounded entity query per damaging hit from a living attacker, a box of `reinforcementRadius` around the victim filtered to living mobs of the same type; the leader check is folded into the same query. At most the cap are alerted, each with one memory update and, for monsters, one line-of-sight and validity check. There is no per-tick work. The reinforcement options are documented in [docs/CONFIG.md](docs/CONFIG.md#reinforcements).
+
+### Retreat
+
+The `retreat` package runs the mechanic described in [MECHANICS.md 3.3](docs/MECHANICS.md#33-retreat). A monster (`Monster`) that takes damage from a living attacker (directly or by a projectile they shot) while strictly below `retreatHealthFraction` of its health, at pressure level 3 or higher (the first entry of `retreatLevels`) and past its retreat cooldown, retreats from that attacker. The attacker that landed the hit is used as the threat, not the monster's current target; the current target is cleared when the retreat starts and cleared again on each check. The monster moves through its own navigation to a point `retreatDistance` blocks from the threat on the ray from the threat through it, at the `retreatSpeed` multiplier; no attribute is changed and no sound is played. The retreat ends after `retreatDurationTicks`, when the threat is farther than `retreatGiveUpDistance`, when the monster or the threat dies, when the monster leaves the level, or when the mechanic is switched off. After it ends, the cooldown is `retreatCooldownTicks` at the base level and `retreatCooldownTicksHigh` at the second `retreatLevels` entry; the level is taken when the retreat starts and kept until it ends. Nothing happens at pressure levels 1 and 2. The Wither and the Warden are skipped by a constant in the retreat package for now, with a config list option planned as a follow-up. Its reason is the surroundings and the world's age: caves, the Nether and the End give a wounded monster somewhere to go, and on the daylight surface only hardened monsters of an old world break off. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#retreat).
+
+Retreat is event-driven and adds no goals to mobs. It starts from the damage event and keeps a per-server set of the monsters that are retreating, checked every `general.tickIntervalTicks`: each check clears the target again, resolves the stored threat by UUID and updates the navigation path. The package also exposes `RetreatManager.isRetreating(LivingEntity)`, a single map lookup that revenge uses before hit targeting and before re-acquiring an attacker, so revenge does not re-target a retreating monster. Cost, worst case: no entity query at all; one map lookup and one record write per damage event to a monster, at most one pressure-level read per damaging monster per `levelRefreshTicks`, and one check per retreating monster per `tickIntervalTicks` that only updates its path and looks up its threat by UUID. The cost grows with hits and retreating monsters, not with loaded monsters. The escape point has no hazard check, so it can lie over lava, a cliff or cactus; that is a separate backlog mechanic.
 
 ### Flee
 
@@ -130,7 +136,8 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config, the memory store, revenge, leaders and flee
+                                 registers the config, the memory store, revenge, reinforcements and
+                                 leaders, retreat and flee
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -166,6 +173,12 @@ src/main/java/io/github/zbvirus/smartmobs/
         Dimension.java            The dimension of a mob, reduced to the four cases of the rule
         MobDifficulty.java        Reads the facts for a mob on the server and keeps the mob's
                                   stored level up to date
+    retreat/
+        RetreatManager.java       The server-side event and tick hooks, active retreats, state and
+                                  isRetreating for revenge
+        RetreatRules.java         The pure start, end, escape-point and cooldown rules
+        RetreatTuning.java        The retreat options, without Minecraft classes
+        RetreatState.java         One monster's active retreat and the level it started with
     flee/
         FleeManager.java          The server-side pass: player queries, active flee states and
                                   navigation; yields to vanilla panic and avoid goals
@@ -181,13 +194,14 @@ src/main/java/io/github/zbvirus/smartmobs/
         AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
-                                  revenge rules in revenge/RevengeRulesTest, the reinforcement rules
+                                 revenge rules in revenge/RevengeRulesTest, the reinforcement rules
                                   in reinforcements/ReinforcementsRulesTest and
-                                  reinforcements/LeaderRulesTest, the flee rules in
-                                  flee/FleeRulesTest and the herd alarm rules in
-                                  flee/HerdAlarmRulesTest
+                                  reinforcements/LeaderRulesTest, the retreat rules in
+                                  retreat/RetreatRulesTest, the flee rules in flee/FleeRulesTest
+                                  and the herd alarm rules in flee/HerdAlarmRulesTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
-                                  RevengeGameTest, ReinforcementsGameTest, FleeGameTest and
+                                  RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
+                                  FleeGameTest and
                                   HerdAlarmGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day

@@ -28,6 +28,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
+import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
 /**
  * Runs the revenge mechanic on the server: records the attacker in each damaged mob's
@@ -111,7 +112,7 @@ public final class RevengeManager {
 			state.grudges.put(id, mob);
 			boolean attackerValid = attackerValid(mob, attacker);
 			boolean hasTarget = mob.getTarget() != null;
-			if (RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
+			if (!RetreatManager.isRetreating(mob) && RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
 				mob.setTarget(attacker);
 			}
 		}
@@ -199,8 +200,9 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target is left alone; revenge only re-acquires when there is none.
-			if (mob.getTarget() != null) {
+			// A mob that already has a target or is retreating is left alone; revenge only
+			// re-acquires when there is no target and the mob is not retreating.
+			if (mob.getTarget() != null || RetreatManager.isRetreating(mob)) {
 				continue;
 			}
 
