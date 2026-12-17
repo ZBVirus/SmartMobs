@@ -121,7 +121,9 @@ public class RetreatGameTest {
 				context.assertFalse(RetreatManager.isRetreating(zombie),
 						"The second hit is inside the cooldown, so it must not start another retreat");
 
-				context.runAfterDelay(205, () -> {
+				// The cooldown is 220 ticks from the interval check that ends the retreat, so leave
+				// more than that after the second hit.
+				context.runAfterDelay(240, () -> {
 					placePlayerNear(player, zombie, 2, 0);
 					hitByPlayer(context, zombie, player, 1.0F);
 					context.assertTrue(RetreatManager.isRetreating(zombie),
