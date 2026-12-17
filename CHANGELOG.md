@@ -63,6 +63,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The hiding visibility raycast now stops at the first unloaded chunk and treats that position as visible instead of reading through it, so a long `fleeDistance` or `retreatDistance` cannot force chunks to load or generate. An alarmed animal uses the same hiding rule as flee, and the herd alarm documentation now says so.
 - The herd alarm now chains: after the distance-only first ring, each alarmed animal passes the alarm on to same-type animals it can see within `herdAlarmHopDistance` on its next flee check pass, so it can spread any distance along a line-of-sight chain instead of stopping after one radius. Each alarmed animal costs one bounded query and up to `herdAlarmMax` line-of-sight checks on the next pass, and only the animal that saw the threat starts a distance-only ring.
 - Flee now runs from pressure level 1 (`fleeLevels` default `[1, 3]`), the herd alarm has its own `herdAlarm.herdAlarmLevels` option (default `[2]`), and the animal part of reinforcements alerts at the level at which flee starts.
 - The flee escape point is now `fleeDistance` blocks from the threat on the line from the threat through the animal, so the animal puts that much distance between itself and the threat. If it is already at least `fleeDistance` away, the escape point is one block further from the threat.
