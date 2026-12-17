@@ -350,6 +350,26 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_COVER_MONSTERS = new ConfigOption.Int("coverApproach",
 			"maxAffectedMonsters", 16, 1, 128);
 
+	public static final ConfigOption.Bool DODGE_ENABLED = new ConfigOption.Bool("dodge", "enabled", false);
+	public static final ConfigOption.Decimal DODGE_CHANCE = new ConfigOption.Decimal("dodge", "dodgeChance", 0.35, 0.0, 1.0);
+	public static final ConfigOption.Decimal DODGE_CHANCE_HIGH = new ConfigOption.Decimal("dodge", "dodgeChanceHigh", 0.5, 0.0,
+			1.0);
+	public static final ConfigOption.Int DODGE_RADIUS = new ConfigOption.Int("dodge", "dodgeRadius", 3, 1, 64);
+	public static final ConfigOption.Int DODGE_RADIUS_HIGH = new ConfigOption.Int("dodge", "dodgeRadiusHigh", 4, 1, 64);
+	public static final ConfigOption.Decimal DODGE_DISTANCE = new ConfigOption.Decimal("dodge", "dodgeDistance", 2.5, 0.5,
+			16.0);
+	public static final ConfigOption.Decimal DODGE_SPEED = new ConfigOption.Decimal("dodge", "dodgeSpeed", 1.3, 0.5, 3.0);
+	public static final ConfigOption.Int DODGE_LOOKAHEAD_TICKS = new ConfigOption.Int("dodge", "dodgeLookaheadTicks", 5, 1,
+			20);
+	public static final ConfigOption.Int DODGE_COOLDOWN_TICKS = new ConfigOption.Int("dodge", "dodgeCooldownTicks", 40, 0,
+			1200);
+	public static final ConfigOption.IntList DODGE_LEVELS = new ConfigOption.IntList("dodge", "dodgeLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int DODGE_CHECK_TICKS = new ConfigOption.Int("dodge", "dodgeCheckTicks", 5, 1, 20);
+	public static final ConfigOption.Int DODGE_QUERY_RADIUS = new ConfigOption.Int("dodge", "dodgeQueryRadius", 16, 1, 64);
+	public static final ConfigOption.Int MAX_PROJECTILES = new ConfigOption.Int("dodge", "maxProjectiles", 32, 1, 128);
+	public static final ConfigOption.Int MAX_DODGING_MOBS = new ConfigOption.Int("dodge", "maxDodgingMobs", 8, 1, 128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -425,6 +445,10 @@ public final class ConfigOptions {
 			.add(COVER_APPROACH_ENABLED, COVER_SEARCH_RADIUS, COVER_SEARCH_RADIUS_HIGH, COVER_MIN_DISTANCE,
 					COVER_MAX_DETOUR, COVER_SPEED, COVER_LEVELS, COVER_CHECK_TICKS, COVER_QUERY_RADIUS,
 					COVER_STALL_TICKS, COVER_COOLDOWN_TICKS, MAX_AFFECTED_COVER_MONSTERS)
+			.group("dodge")
+			.add(DODGE_ENABLED, DODGE_CHANCE, DODGE_CHANCE_HIGH, DODGE_RADIUS, DODGE_RADIUS_HIGH, DODGE_DISTANCE,
+					DODGE_SPEED, DODGE_LOOKAHEAD_TICKS, DODGE_COOLDOWN_TICKS, DODGE_LEVELS, DODGE_CHECK_TICKS,
+					DODGE_QUERY_RADIUS, MAX_PROJECTILES, MAX_DODGING_MOBS)
 			.build();
 
 	private ConfigOptions() {

@@ -29,7 +29,8 @@
       "io.github.zbvirus.smartmobs.gametest.PlaceMemoryGameTest",
       "io.github.zbvirus.smartmobs.gametest.ThreatGameTest",
       "io.github.zbvirus.smartmobs.gametest.KitingGameTest",
-      "io.github.zbvirus.smartmobs.gametest.CoverGameTest"
+      "io.github.zbvirus.smartmobs.gametest.CoverGameTest",
+      "io.github.zbvirus.smartmobs.gametest.DodgeGameTest"
     ]
   },
   "depends": {
