@@ -150,7 +150,7 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 | `passiveFleeRadius` | Radius in blocks for a remembered attacker and a monster to count as a threat. | 1 to 64 | `10` |
 | `waryPlayerRadius` | Radius in blocks for a threatening player at the base step. A player counts when sprinting or, when `waryOfArmedPlayers` is on, holding a sword or axe in the main hand. | 1 to 64 | `7` |
 | `waryPlayerRadiusHigh` | The wider player radius at the stronger step (`fleeLevels`' second entry). | 1 to 64 | `10` |
-| `fleeDistance` | How many blocks from the animal the escape point lies, directly away from the threat. | 1 to 64 | `10` |
+| `fleeDistance` | How many blocks of distance the animal tries to put between itself and the threat: the escape point lies this far from the threat on the line from the threat through the animal. When the animal is already at least this far away, the escape point is one block further from the threat than the animal. | 1 to 64 | `10` |
 | `fleeSpeed` | Navigation speed multiplier while fleeing. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.25` |
 | `minFleeTicks` | The minimum time a flee lasts, in server ticks. 20 ticks are one second. | 1 to 200 | `30` |
 | `fleeStopDistance` | Distance in blocks beyond which a threat no longer keeps a flee going. A threat within this distance and in line of sight extends the flee. | 1 to 64 | `15` |

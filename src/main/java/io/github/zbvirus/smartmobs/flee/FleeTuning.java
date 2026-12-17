@@ -14,7 +14,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * @param waryPlayerRadius     radius for a threatening player at the base step
  * @param waryPlayerRadiusHigh radius for a threatening player at the stronger step
  * @param waryOfArmedPlayers   whether holding a sword or axe makes a player threatening
- * @param fleeDistance         how far from the animal the escape point lies
+ * @param fleeDistance         how far from the threat the escape point lies
  * @param fleeSpeed            navigation speed multiplier while fleeing
  * @param minFleeTicks         minimum time a flee lasts, in ticks
  * @param fleeStopDistance     distance beyond which a threat no longer keeps the flee going
