@@ -682,6 +682,20 @@ class ConfigLoaderTest {
 				    "flankCheckTicks": 20,
 				    "flankQueryRadius": 24,
 				    "maxAffectedMonsters": 16
+				  },
+				  "packHunt": {
+				    "enabled": true,
+				    "packHuntRadius": 16,
+				    "packHuntRadiusHigh": 20,
+				    "packHuntMax": 4,
+				    "packHuntMaxHigh": 6,
+				    "packHuntPreyTypes": ["minecraft:sheep", "minecraft:rabbit", "minecraft:chicken"],
+				    "packHuntSpeed": 1.1,
+				    "packHuntInterceptDistance": 4,
+				    "packHuntLevels": [2, 3],
+				    "packHuntCheckTicks": 20,
+				    "packHuntQueryRadius": 24,
+				    "maxAffectedHunters": 16
 				  }
 				}
 				""", text);
@@ -697,7 +711,7 @@ class ConfigLoaderTest {
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
-				"sunShelter", "safePathing", "threat", "kiting", "coverApproach", "flank"),
+				"sunShelter", "safePathing", "threat", "kiting", "coverApproach", "flank", "packHunt"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
