@@ -654,6 +654,21 @@ class ConfigLoaderTest {
 				    "kitingLevels": [2, 3],
 				    "kitingCheckTicks": 20,
 				    "maxAffectedArchers": 16
+				  },
+				  "ambush": {
+				    "enabled": false,
+				    "ambushMinDistance": 6,
+				    "ambushMaxDistance": 16,
+				    "ambushChance": 0.25,
+				    "ambushChanceHigh": 0.5,
+				    "ambushWaitTicks": 100,
+				    "ambushCooldownTicks": 200,
+				    "ambushRepositionRadius": 6,
+				    "ambushRepositionRadiusHigh": 8,
+				    "ambushSpeed": 1.0,
+				    "ambushLevels": [3, 4],
+				    "ambushCheckTicks": 20,
+				    "maxAffectedCreepers": 8
 				  }
 				}
 				""", text);
@@ -669,7 +684,7 @@ class ConfigLoaderTest {
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
-				"sunShelter", "safePathing", "threat", "kiting"),
+				"sunShelter", "safePathing", "threat", "kiting", "ambush"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

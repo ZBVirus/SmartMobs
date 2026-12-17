@@ -326,6 +326,27 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
 128);
 
+	public static final ConfigOption.Bool AMBUSH_ENABLED = new ConfigOption.Bool("ambush", "enabled", false);
+	public static final ConfigOption.Int AMBUSH_MIN_DISTANCE = new ConfigOption.Int("ambush", "ambushMinDistance", 6, 1, 64);
+	public static final ConfigOption.Int AMBUSH_MAX_DISTANCE = new ConfigOption.Int("ambush", "ambushMaxDistance", 16, 1, 64);
+	public static final ConfigOption.Decimal AMBUSH_CHANCE = new ConfigOption.Decimal("ambush", "ambushChance", 0.25, 0.0,
+			1.0);
+	public static final ConfigOption.Decimal AMBUSH_CHANCE_HIGH = new ConfigOption.Decimal("ambush", "ambushChanceHigh",
+			0.5, 0.0, 1.0);
+	public static final ConfigOption.Int AMBUSH_WAIT_TICKS = new ConfigOption.Int("ambush", "ambushWaitTicks", 100, 1, 1200);
+	public static final ConfigOption.Int AMBUSH_COOLDOWN_TICKS = new ConfigOption.Int("ambush", "ambushCooldownTicks", 200, 0,
+			1200);
+	public static final ConfigOption.Int AMBUSH_REPOSITION_RADIUS = new ConfigOption.Int("ambush",
+			"ambushRepositionRadius", 6, 1, 64);
+	public static final ConfigOption.Int AMBUSH_REPOSITION_RADIUS_HIGH = new ConfigOption.Int("ambush",
+			"ambushRepositionRadiusHigh", 8, 1, 64);
+	public static final ConfigOption.Decimal AMBUSH_SPEED = new ConfigOption.Decimal("ambush", "ambushSpeed", 1.0, 0.5, 3.0);
+	public static final ConfigOption.IntList AMBUSH_LEVELS = new ConfigOption.IntList("ambush", "ambushLevels",
+			List.of(3, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int AMBUSH_CHECK_TICKS = new ConfigOption.Int("ambush", "ambushCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_CREEPERS = new ConfigOption.Int("ambush", "maxAffectedCreepers", 8, 1,
+			128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -397,6 +418,10 @@ public final class ConfigOptions {
 			.group("kiting")
 			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
 					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
+			.group("ambush")
+			.add(AMBUSH_ENABLED, AMBUSH_MIN_DISTANCE, AMBUSH_MAX_DISTANCE, AMBUSH_CHANCE, AMBUSH_CHANCE_HIGH,
+					AMBUSH_WAIT_TICKS, AMBUSH_COOLDOWN_TICKS, AMBUSH_REPOSITION_RADIUS, AMBUSH_REPOSITION_RADIUS_HIGH,
+					AMBUSH_SPEED, AMBUSH_LEVELS, AMBUSH_CHECK_TICKS, MAX_AFFECTED_CREEPERS)
 			.build();
 
 	private ConfigOptions() {
