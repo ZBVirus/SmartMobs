@@ -156,6 +156,25 @@ public final class ConfigOptions {
 			"searchRequiresLineOfSight", true);
 	public static final ConfigOption.Bool SEARCH_ATTACK_POSITION = new ConfigOption.Bool("search", "searchAttackPosition", true);
 
+	public static final ConfigOption.Bool NUMBERS_ENABLED = new ConfigOption.Bool("numbers", "enabled", true);
+	public static final ConfigOption.Int NUMBERS_RADIUS = new ConfigOption.Int("numbers", "numbersRadius", 12, 1, 64);
+	public static final ConfigOption.Int NUMBERS_ADVANTAGE = new ConfigOption.Int("numbers", "numbersAdvantage", 2, 0, 16);
+	public static final ConfigOption.Int NUMBERS_ADVANTAGE_HIGH = new ConfigOption.Int("numbers", "numbersAdvantageHigh", 1,
+			0, 16);
+	public static final ConfigOption.IntList NUMBERS_LEVELS = new ConfigOption.IntList("numbers", "numbersLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int NUMBERS_BACKOFF_TICKS = new ConfigOption.Int("numbers", "numbersBackoffTicks", 60, 1,
+			1200);
+	public static final ConfigOption.Int NUMBERS_BACKOFF_DISTANCE = new ConfigOption.Int("numbers", "numbersBackoffDistance",
+			10, 1, 64);
+	public static final ConfigOption.Decimal NUMBERS_BACKOFF_SPEED = new ConfigOption.Decimal("numbers",
+			"numbersBackoffSpeed", 1.1, 0.5, 3.0);
+	public static final ConfigOption.Int NUMBERS_COOLDOWN_TICKS = new ConfigOption.Int("numbers", "numbersCooldownTicks", 100,
+			0, 1200);
+	public static final ConfigOption.Int NUMBERS_CHECK_TICKS = new ConfigOption.Int("numbers", "numbersCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int MAX_AFFECTED_MOBS = new ConfigOption.Int("numbers", "maxAffectedMobs", 16, 1, 128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -189,6 +208,10 @@ public final class ConfigOptions {
 			.group("search")
 			.add(SEARCH_ENABLED, SEARCH_MEMORY_SECONDS, SEARCH_DURATION_TICKS, SEARCH_DURATION_TICKS_HIGH, SEARCH_RADIUS,
 					SEARCH_RADIUS_HIGH, SEARCH_SPEED, SEARCH_LEVELS, SEARCH_REQUIRES_LINE_OF_SIGHT, SEARCH_ATTACK_POSITION)
+			.group("numbers")
+			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
+					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
+					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS)
 			.build();
 
 	private ConfigOptions() {

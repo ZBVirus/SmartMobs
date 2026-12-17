@@ -540,6 +540,19 @@ class ConfigLoaderTest {
 				    "searchLevels": [2, 4],
 				    "searchRequiresLineOfSight": true,
 				    "searchAttackPosition": true
+				  },
+				  "numbers": {
+				    "enabled": true,
+				    "numbersRadius": 12,
+				    "numbersAdvantage": 2,
+				    "numbersAdvantageHigh": 1,
+				    "numbersLevels": [2, 3],
+				    "numbersBackoffTicks": 60,
+				    "numbersBackoffDistance": 10,
+				    "numbersBackoffSpeed": 1.1,
+				    "numbersCooldownTicks": 100,
+				    "numbersCheckTicks": 20,
+				    "maxAffectedMobs": 16
 				  }
 				}
 				""", text);
@@ -554,7 +567,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search"),
+				"search", "numbers"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
