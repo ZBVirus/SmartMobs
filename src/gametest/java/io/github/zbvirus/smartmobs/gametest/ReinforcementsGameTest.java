@@ -43,8 +43,8 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 
 /**
  * Reinforcements and leaders on a real server. Every test sets its own clock: noon of the
- * first day is level 1, midnight is level 2, and noon of day 24 is level 3 for the animal
- * alert. Every test also puts the reinforcement chance at 1 and the leader chance at 0 so
+ * first day is level 1, where animals alert at the level flee starts, and midnight is
+ * level 2. Every test also puts the reinforcement chance at 1 and the leader chance at 0 so
  * the alert is deterministic; leaders are named explicitly. The monsters are spawned
  * without AI so vanilla goals do not set a target behind the mechanic's back.
  */
@@ -57,7 +57,6 @@ public class ReinforcementsGameTest {
 	private static final String ANIMAL = "smartmobs-gametest:reinforcements_animal";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
-	private static final long DAY_24_NOON = 24L * MobDifficulty.TICKS_PER_DAY + NOON_OF_DAY;
 
 	private static final BlockPos VICTIM_POS = new BlockPos(3, 0, 3);
 	private static final BlockPos SECOND_POS = new BlockPos(5, 0, 3);
@@ -137,9 +136,9 @@ public class ReinforcementsGameTest {
 			Player player = spawnPlayer(context, victim, 0, -2);
 
 			context.assertTrue(hit(context, victim, player), "The hit should land");
-			context.assertTrue(second.getTarget() == null, "At level 1 nothing is alerted, even with a leader");
+			context.assertTrue(second.getTarget() == null, "At level 1 no monster is alerted, even with a leader");
 			context.assertTrue(MemoryStore.memory(second).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
-					"At level 1 nothing is remembered either");
+					"At level 1 no monster is remembered either");
 		} finally {
 			restoreConfig(context, original);
 		}
@@ -173,14 +172,14 @@ public class ReinforcementsGameTest {
 
 	@GameTest(environment = ANIMAL, skyAccess = true, maxTicks = 240)
 	public void animalHitByPlayerAlertsNearbyAnimalThatRemembersAndFlees(GameTestHelper context) throws IOException {
-		setClock(context, DAY_24_NOON);
+		setClock(context, NOON_OF_DAY);
 		String original = overrideConfig(context);
 		Mob second;
 		double startZ;
 		try {
 			Mob first = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 4));
 			second = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 6));
-			context.assertTrue(MobDifficulty.level(first) == 3, "Noon of day 24 should be level 3");
+			context.assertTrue(MobDifficulty.level(first) == 1, "Noon of the first day should be level 1");
 			Player player = spawnPlayer(context, first, 0, -2);
 
 			context.assertTrue(hit(context, first, player), "The hit should land");

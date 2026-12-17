@@ -200,7 +200,7 @@ public final class FleeManager {
 
 	private static void spreadAlarm(Animal animal, FleeAction action, ServerState state, FleeTuning tuning,
 			HerdAlarmTuning herdTuning, long now, Set<UUID> evaluated) {
-		if (!HerdAlarmRules.startsAlarm(action, tuning.baseLevel())) {
+		if (!HerdAlarmRules.startsAlarm(action, herdTuning.baseLevel())) {
 			return;
 		}
 

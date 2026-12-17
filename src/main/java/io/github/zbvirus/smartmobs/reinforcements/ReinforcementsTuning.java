@@ -20,7 +20,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * @param leaderChance            share of monsters spawned at an active level that are leaders
  * @param alertSoundCooldownTicks minimum ticks between two alert sounds of one leader
  * @param skippedTypes            entity ids that are never alerted and never alert others
- * @param fleeLevels              the flee steps; animals alert from its second entry
+ * @param fleeLevels              the flee steps; animals alert from its first entry
  */
 public record ReinforcementsTuning(boolean enabled, int radius, double chance, int max, double chanceHigh, int maxHigh,
 		List<Integer> levels, double leaderChance, int alertSoundCooldownTicks, List<String> skippedTypes,
@@ -73,9 +73,9 @@ public record ReinforcementsTuning(boolean enabled, int radius, double chance, i
 		return levels.get(1);
 	}
 
-	/** The lowest pressure level at which animals alert others: flee's stronger step. */
+	/** The lowest pressure level at which animals alert others: where flee's base behaviour starts. */
 	public int animalBaseLevel() {
-		return fleeLevels.get(1);
+		return fleeLevels.get(0);
 	}
 
 	/** Whether the mechanic runs at the given pressure level. */

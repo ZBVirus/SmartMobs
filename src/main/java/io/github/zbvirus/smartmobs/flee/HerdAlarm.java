@@ -43,7 +43,7 @@ final class HerdAlarm {
 	 */
 	static List<Alarmed> spread(Animal source, FleeState sourceState, ThreatCandidate threat, HerdAlarmTuning tuning,
 			FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
-		if (!tuning.enabled() || !fleeTuning.enabled() || threat == null || sourceState.level() < fleeTuning.baseLevel()) {
+		if (!tuning.enabled() || !fleeTuning.enabled() || threat == null || sourceState.level() < tuning.baseLevel()) {
 			return List.of();
 		}
 		if (!(source.level() instanceof ServerLevel level)) {

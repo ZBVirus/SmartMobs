@@ -65,14 +65,15 @@ The file as it is created:
     "fleeMemoryTicks": 200,
     "waryOfArmedPlayers": true,
     "fleeCheckTicks": 20,
-    "fleeLevels": [2, 3],
+    "fleeLevels": [1, 3],
     "maxAffectedAnimals": 16
   },
   "herdAlarm": {
     "enabled": true,
     "herdAlarmRadius": 12,
     "herdAlarmMax": 8,
-    "herdAlarmCooldownTicks": 100
+    "herdAlarmCooldownTicks": 100,
+    "herdAlarmLevels": [2]
   }
 }
 ```
@@ -161,7 +162,7 @@ The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 
 ### Reinforcements
 
-The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, mobs of the same entity type within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit. Monsters alert only at the first entry of `reinforcementsLevels` (2 by default) and above, and only when a living leader of the same type is within the radius; the victim itself may be the leader. Animals alert at the second entry of `fleeLevels` (3 by default) and above and need no leader. Each candidate is shuffled and gets its own roll against `reinforcementChance` (`reinforcementChanceHigh` at the second entry of `reinforcementsLevels` and above), up to `maxReinforcements` (`maxReinforcementsHigh` at the higher step). Nothing runs at level 1, and a type listed in `revenge.skippedTypes` is never alerted, never alerts others and is never made a leader.
+The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, mobs of the same entity type within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit. Monsters alert only at the first entry of `reinforcementsLevels` (2 by default) and above, and only when a living leader of the same type is within the radius; the victim itself may be the leader. Animals alert at the first entry of `fleeLevels` (1 by default) and above and need no leader. Each candidate is shuffled and gets its own roll against `reinforcementChance` (`reinforcementChanceHigh` at the second entry of `reinforcementsLevels` and above), up to `maxReinforcements` (`maxReinforcementsHigh` at the higher step). Monsters do nothing at level 1, and a type listed in `revenge.skippedTypes` is never alerted, never alerts others and is never made a leader.
 
 A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, a leader of the victim's type within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
 
@@ -202,7 +203,7 @@ A type listed in `skippedTypes` never starts a retreat. There is no hazard check
 
 ### Flee
 
-The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34-flee). It is implemented in this build: passive animals run from a visible threat, work is done around the players on an interval, and nothing runs at pressure level 1.
+The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34-flee). It is implemented in this build: passive animals run from a visible threat from pressure level 1 and up, and work is done around the players on an interval.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
@@ -217,12 +218,12 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 | `fleeMemoryTicks` | How long a remembered attacker counts as a threat for flee, in server ticks. The default of 200 ticks (10 seconds) is a plain starting value and is not playtested. | 20 to 1200 | `200` |
 | `waryOfArmedPlayers` | Whether holding a sword or axe in the main hand makes a player a threat. When false, a sprinting player still counts. | `true` or `false` | `true` |
 | `fleeCheckTicks` | How many server ticks pass between two runs of the flee check. | 2 to 200 | `20` |
-| `fleeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `waryPlayerRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `fleeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `waryPlayerRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[1, 3]` |
 | `maxAffectedAnimals` | Cap on the number of new animals evaluated around one player in one check. Animals already fleeing are re-evaluated separately. | 1 to 128 | `16` |
 
 ### Herd alarm
 
-The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHANICS.md#48-animals-spread-the-alarm). It is implemented in this build: when an animal starts to flee, other animals of the same entity type within `herdAlarmRadius` are alarmed too, even through a wall, because the alarm is a signal from a herd-mate rather than knowledge of the threat. Only a real flee start alarms: an animal that is itself only alarmed never alarms others, so there is no chain and a stampede cannot spread beyond one radius around the animal that saw the threat. A herd-mate is left alone if it is already fleeing, leashed, riding or ridden, in love, running a vanilla panic or avoid goal, or still inside its `herdAlarmCooldownTicks` cooldown. At most `herdAlarmMax` are alarmed per alarm, nearest first. An alarmed animal flees from the threat position of the animal that alarmed it, with the same escape point and normal flee stop rules, and keeps the pressure level of the animal that alarmed it. The alarm runs at the pressure levels at which flee runs (the second entry of `fleeLevels` and above), since it is part of flee; its in-world reason is the herd: an animal bolts when its herd-mates bolt. With `enabled` false, or with flee off, the alarm does nothing and flee works as it does without it.
+The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHANICS.md#48-animals-spread-the-alarm). It is implemented in this build: when an animal starts to flee, other animals of the same entity type within `herdAlarmRadius` are alarmed too, even through a wall, because the alarm is a signal from a herd-mate rather than knowledge of the threat. Only a real flee start alarms: an animal that is itself only alarmed never alarms others, so there is no chain and a stampede cannot spread beyond one radius around the animal that saw the threat. A herd-mate is left alone if it is already fleeing, leashed, riding or ridden, in love, running a vanilla panic or avoid goal, or still inside its `herdAlarmCooldownTicks` cooldown. At most `herdAlarmMax` are alarmed per alarm, nearest first. An alarmed animal flees from the threat position of the animal that alarmed it, with the same escape point and normal flee stop rules, and keeps the pressure level of the animal that alarmed it. The alarm runs at the pressure levels at which `herdAlarmLevels` applies (the first entry and up, 2 by default), so flee starts at level 1 but the herd alarm waits until level 2; its in-world reason is the herd: an animal bolts when its herd-mates bolt. With `enabled` false, or with flee off, the alarm does nothing and flee works as it does without it.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
@@ -230,6 +231,7 @@ The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHAN
 | `herdAlarmRadius` | Radius in blocks around the fleeing animal in which herd-mates of the same entity type are alarmed. Distance only; a wall does not block the alarm. | 1 to 64 | `12` |
 | `herdAlarmMax` | Cap on the number of herd-mates one flee start may alarm, nearest first. | 1 to 128 | `8` |
 | `herdAlarmCooldownTicks` | How long an animal must wait, in server ticks, before it can be alarmed again. 20 ticks are one second. | 1 to 1200 | `100` |
+| `herdAlarmLevels` | The lowest pressure level at which the herd alarm runs. A list with one whole number; the alarm runs at that level and up. | One whole number from 1 to 4 | `[2]` |
 
 ## Adding an option
 

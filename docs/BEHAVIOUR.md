@@ -4,7 +4,7 @@ This is the short reference for a player or server owner who wants to know what 
 
 ## When a behaviour runs
 
-Difficulty is one pressure level from 1 to 4: the place the mob is in (its place tier) plus the age of the world (its world stage), capped at 4. Level = world stage + (place tier - 1), capped at 4. A new world on the daylight surface is level 1, and none of the implemented mechanics runs there.
+Difficulty is one pressure level from 1 to 4: the place the mob is in (its place tier) plus the age of the world (its world stage), capped at 4. Level = world stage + (place tier - 1), capped at 4. A new world on the daylight surface is level 1, and only flee runs there.
 
 The world stage belongs to the whole world and rises whatever the place. The level is read from the mob's place and the world's day when a behaviour starts, and that behaviour keeps the level until it ends.
 
@@ -23,10 +23,10 @@ These mechanics are built in this version. Each row says what a player sees, the
 
 | Mechanic | What the mob does | When it runs | Mobs it applies to | Key defaults |
 |---|---|---|---|---|
-| Flee | Passive animals run from a visible remembered attacker, monster, or sprinting or armed player. | Level 2 and up; at level 3 and up the wary-player radius widens. | Passive animals (`Animal`); fish and squid are not included. | `passiveFleeRadius` 10, `waryPlayerRadius` 7, `waryPlayerRadiusHigh` 10, `fleeDistance` 10 |
-| Herd alarm | When an animal starts to flee, same-type animals nearby flee too, even through walls. | Whenever flee runs (level 2 and up by default); alarmed animals do not alarm others. | Same-type passive animals within the radius, nearest first. | `herdAlarmRadius` 12, `herdAlarmMax` 8, `herdAlarmCooldownTicks` 100 |
+| Flee | Passive animals run from a visible remembered attacker, monster, or sprinting or armed player. | Level 1 and up; at level 3 and up the wary-player radius widens. | Passive animals (`Animal`); fish and squid are not included. | `fleeLevels` [1, 3], `passiveFleeRadius` 10, `waryPlayerRadius` 7, `waryPlayerRadiusHigh` 10, `fleeDistance` 10 |
+| Herd alarm | When an animal starts to flee, same-type animals nearby flee too, even through walls. | Level 2 and up (`herdAlarmLevels`); alarmed animals do not alarm others. | Same-type passive animals within the radius, nearest first. | `herdAlarmLevels` [2], `herdAlarmRadius` 12, `herdAlarmMax` 8, `herdAlarmCooldownTicks` 100 |
 | Revenge | A monster remembers the living attacker that hurt it and re-acquires it when it has no target and can see it. | Level 2 and up; at level 3 and up the high values apply. | Monsters (`Monster`); skipped types never take a grudge. | `grudgeMemorySeconds` 45, `revengeRadius` 32, `grudgeMemorySecondsHigh` 90, `revengeRadiusHigh` 48 |
-| Reinforcements | When a mob is hit, nearby mobs of the same type are alerted; monsters turn on an attacker they can see, animals only remember it. | Monsters at level 2 and up with a same-type leader within the radius; animals at level 3 and up; level 3 and up raises chance and cap. | Living mobs of the same type; animals alert without a leader, monsters need one. | `reinforcementRadius` 16, `reinforcementChance` 0.75, `maxReinforcements` 6, `maxReinforcementsHigh` 8 |
+| Reinforcements | When a mob is hit, nearby mobs of the same type are alerted; monsters turn on an attacker they can see, animals only remember it. | Monsters at level 2 and up with a same-type leader within the radius; animals at the level at which flee starts (level 1 by default); level 3 and up raises chance and cap. | Living mobs of the same type; animals alert without a leader, monsters need one. | `reinforcementsLevels` [2, 3], `reinforcementRadius` 16, `reinforcementChance` 0.75, `maxReinforcements` 6, `maxReinforcementsHigh` 8 |
 | Leaders | A share of newly spawned monsters are named with their own vanilla name, enable same-type alerts and play their ambient sound when the group is alerted. | Level 2 and up, on fresh spawns; a living leader within the reinforcement radius enables monster alerts. | Monsters; animals never have leaders. | `leaderChance` 0.1, `reinforcementAlertSoundCooldownTicks` 40 |
 | Retreat | A monster hit while below 35% health turns away from the attacker for up to 50 ticks, clearing its target, and cannot retreat again until a cooldown ends. | Level 3 and up; at level 4 and up the cooldown is shorter. | Monsters (`Monster`); skipped types never retreat. | `retreatHealthFraction` 0.35, `retreatDurationTicks` 50, `retreatDistance` 14, `retreatCooldownTicks` 220 |
 
@@ -77,4 +77,4 @@ None of these mechanics or their option names exists in the config file yet; the
 
 ## Turning a mechanic off or tuning it
 
-Mechanics are configured in `config/smartmobs.json` in the server directory, next to `server.properties`; the file is created with defaults when the server first starts. Each mechanic has its own group with an `enabled` option and the numbers listed above, and every option is documented in [`docs/CONFIG.md`](CONFIG.md). After editing the file, run `smartmobs reload` in the server console to apply the changes without a restart; the command is console only, and invalid values fall back to safe values with a warning.
+Mechanics are configured in `config/smartmobs.json`, a `config` folder inside the server folder; the file is created with defaults when the server first starts. Each mechanic has its own group with an `enabled` option and the numbers listed above, and every option is documented in [`docs/CONFIG.md`](CONFIG.md). After editing the file, run `smartmobs reload` in the server console to apply the changes without a restart; the command is console only, and invalid values fall back to safe values with a warning.
