@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position and strength in numbers in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, and makes a lone monster fall back when it sees more players than it and its allies can match. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, strength in numbers is implemented from section 4.6, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position, strength in numbers, and villagers running to the nearest iron golem in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, makes a lone monster fall back when it sees more players than it and its allies can match, and sends a panicking villager to its nearest iron golem. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, strength in numbers is implemented from section 4.6, villagers run to the nearest iron golem is implemented from section 4.7, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -84,6 +84,14 @@ Cost, worst case: no entity queries and no per-tick work. The watch set is bound
 The `numbers` package implements the mechanic described in [MECHANICS.md 4.6](docs/MECHANICS.md#46-strength-in-numbers). A monster (`Monster`) compares the players it can see within `numbersRadius` (12) with the allies it can see within the same radius, using vanilla's eye-to-eye line of sight and excluding itself. Creative and spectator players do not count. An ally is a monster of the same entity type, and from pressure level 4 and up any `Monster`; types in `revenge.skippedTypes` never count and never back off. The monster is outnumbered when `visiblePlayers > visibleAllies + advantage`, with `numbersAdvantage` (2) below the second `numbersLevels` entry and `numbersAdvantageHigh` (1) at the second entry and above, so a lone monster backs off from three players at level 2, from two at level 3, and a pack of three stands against four. Level 1 does nothing. An outnumbered monster clears its target, stops its current navigation and walks through its own navigation at `numbersBackoffSpeed` (1.1, no attribute change) to a point `numbersBackoffDistance` (10) from the nearest counted player on the ray away from that player (or one block further away when already at least that far; +X when positions coincide) for `numbersBackoffTicks` (60), re-checking the point on the same interval. The backoff ends early when the monster is no longer outnumbered, gets a target, dies, leaves the level, another behaviour takes over (retreat, search, giving-up cooldown, or a vanilla panic or avoid goal) or `numbers.enabled` is false. After a backoff ends by its duration, `numbersCooldownTicks` (100) must pass before the next one. The level is taken when the backoff starts and kept until it ends. It never sets a target and never changes how reinforcements, revenge or retreat start; revenge's re-acquire pass skips a backing-off monster via `NumbersManager.isBackingOff`, while a new hit still targets at once as usual.
 
 The check adds no goals to mobs and runs on `numbersCheckTicks` (20) from the players: for each player one bounded box query of `numbersRadius` around the player finds monsters, sorted by distance and capped at `maxAffectedMobs` (16) per player, and active backoffs are re-checked from a small per-server active set on the same pass. Each evaluated monster does one bounded player query and one bounded monster query of radius `numbersRadius` around itself, with at most one line-of-sight check per player and per counted ally (stopping the ally count once it rules out being outnumbered). There is no per-tick work and no scan of loaded mobs beyond those bounded queries. Cost, worst case: one monster query per player plus up to `maxAffectedMobs` evaluated monsters per player (plus active backoffs), each with one player query and one monster query of radius `numbersRadius`; the options are documented in [docs/CONFIG.md](docs/CONFIG.md#strength-in-numbers).
+
+### Villagers run to the nearest iron golem
+
+The `villagers` package implements the mechanic described in [MECHANICS.md 4.7](docs/MECHANICS.md#47-villagers-run-to-the-nearest-iron-golem). A villager is panicking when the game's own villager panic trigger reports it as recently hurt or near a hostile mob (`VillagerPanicTrigger.isHurt` or `VillagerPanicTrigger.hasHostile`). At pressure level 1 nothing changes; from the first entry of `villageShelterLevels` ([2, 3]) and up, a panicking villager with a living iron golem within `golemSearchRadius` (24 blocks) runs to a standing point about two blocks from the nearest golem on the ray from the golem toward the villager (with a +X fallback when their positions coincide). At the second entry and up the search radius is `golemSearchRadiusHigh` (32 blocks). The level is taken when the run starts and kept until it ends.
+
+Villagers are brain-based mobs, so the mechanic adds no goal and makes no direct navigation call that the brain would replace: it sets the villager's brain `WALK_TARGET` memory to the standing point at the `villagerRunSpeed` multiplier (1.2, no attribute change), and the brain's own movement drives the villager's navigation. The destination is re-issued on every `villageShelterCheckTicks` pass; the vanilla panic activity sets a walk target only when none is present, so already-running vanilla panic movement is not fought between passes. The run lasts at most `villagerShelterDuration` (200 ticks) and ends early when the panic ends or the villager leaves the panic activity, when the golem is gone or dies, when the villager dies or leaves the level, or when `villageShelter.enabled` is false. After a run that timed out, `villagerShelterCooldownTicks` (100 ticks) must pass before the same villager runs to a golem again. The golem is not changed, no combat code is added, and the villager never fights and never gains an ability or a stat change. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#villagers-run-to-the-nearest-iron-golem).
+
+Cost, worst case: every `villageShelterCheckTicks` (20 by default), one bounded entity query per player of `golemSearchRadiusHigh` (32 by default) blocks for villagers, with at most `maxAffectedVillagers` (16) nearest evaluated per player; each evaluated villager that is panicking makes one bounded golem query of the radius for its level (at most 32 blocks). Active shelter runs are re-checked from a small per-server active set on the same pass with one entity lookup by UUID each and no entity query. The active set is bounded by the villagers that started in the last `villagerShelterDuration` ticks (at most 16 per player over 10 passes with the defaults, 160 per player). There is no per-tick work, no scan of loaded mobs and no goal added to mobs.
 
 ### Memory and difficulty
 
@@ -163,7 +171,8 @@ src/main/java/io/github/zbvirus/smartmobs/
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
                                  registers the config, the memory store, alarm sounds, revenge, reinforcements
-                                 and leaders, retreat, flee, giving up, the last-seen search and strength in numbers
+                                 and leaders, retreat, flee, giving up, the last-seen search, strength in numbers
+                                 and villagers running to the nearest iron golem
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -251,6 +260,14 @@ src/main/java/io/github/zbvirus/smartmobs/
                                   destination, start and end conditions, cooldown and skipped types
         NumbersTuning.java        The numbers options, without Minecraft classes
         NumbersEnd.java           Why a backoff ended
+    villagers/
+        VillageShelterManager.java The server-side pass from the players, active shelter runs, brain walk
+                                   target steering and the cooldown
+        VillageShelterRules.java   The pure village shelter rules: start conditions, nearest golem choice,
+                                   standing point, end conditions, cooldown and per-level values
+        VillageShelterTuning.java  The village shelter options, without Minecraft classes
+        VillageShelterState.java   One villager's active shelter run and the level it started with
+        VillageShelterEnd.java     Why a shelter run ended
 src/main/resources/fabric.mod.json
 src/main/resources/smartmobs.accesswidener  Widens Mob.getAmbientSound so the alarm sound can use the mob's own sound at a chosen volume
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
@@ -265,13 +282,15 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
                                   chase/ChaseRulesTest and its config options in
                                   chase/GivingUpConfigTest, the search rules in
                                   search/SearchRulesTest with its config options in
-                                  search/SearchConfigTest, and the strength-in-numbers rules in
+                                  search/SearchConfigTest, the strength-in-numbers rules in
                                   numbers/NumbersRulesTest with its config options in
-                                  numbers/NumbersConfigTest
+                                  numbers/NumbersConfigTest, and the village shelter rules in
+                                  villagers/VillageShelterRulesTest with its config options in
+                                  villagers/VillageShelterConfigTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
                                   RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
                                   FleeGameTest, HerdAlarmGameTest, ChaseGameTest,
-                                  SearchGameTest and NumbersGameTest
+                                  SearchGameTest, NumbersGameTest and VillageShelterGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
