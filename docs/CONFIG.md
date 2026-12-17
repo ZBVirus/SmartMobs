@@ -230,6 +230,21 @@ The file as it is created:
     "kitingLevels": [2, 3],
     "kitingCheckTicks": 20,
     "maxAffectedArchers": 16
+  },
+  "ambush": {
+    "enabled": false,
+    "ambushMinDistance": 6,
+    "ambushMaxDistance": 16,
+    "ambushChance": 0.25,
+    "ambushChanceHigh": 0.5,
+    "ambushWaitTicks": 100,
+    "ambushCooldownTicks": 200,
+    "ambushRepositionRadius": 6,
+    "ambushRepositionRadiusHigh": 8,
+    "ambushSpeed": 1.0,
+    "ambushLevels": [3, 4],
+    "ambushCheckTicks": 20,
+    "maxAffectedCreepers": 8
   }
 }
 ```
@@ -635,6 +650,8 @@ Every `threatCheckTicks`, each player has the monsters with a target within `thr
 
 The file is read twice at most per server session: once when the server has started, and once for each `smartmobs reload`. The mod does nothing with the file per tick. The values are held in memory after they are read.
 
+`ambushCheckTicks` bounds the cost of hide and ambush. Each pass, for each player, one bounded entity query looks for living creepers targeting that player in a box of `ambushMaxDistance` (16 by default) around the player, and at most `maxAffectedCreepers` (8) nearest are evaluated, plus the active stalkers from a per-server set on the same pass. Each evaluated creeper that is not skipped, is at level 3 or higher, is in the trigger distance and has not already rolled for this target does one pressure-level read, one navigation check and at most one random roll; starting an episode suspends the creeper's vanilla MOVE goals until the episode ends. Each active stalker makes at most one fixed-cone look check with its block-collider line-of-sight raycast per pass; a watched pass chooses hiding candidates once per watch episode with at most seven candidate columns and at most seven block-collider raycasts (only when `safePathing.enabled` is on are the columns checked, at most `2 + safePathMaxDrop + 1` reads each); an unwatched pass behind a dangerous behind point checks at most seven candidate columns and returns at most seven hiding raycasts, and when the behind point is safe no raycast is made. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player.
+
 `levelRefreshTicks` bounds the cost of the pressure level. The level of one mob is computed when a mechanic asks for it and at most once per `levelRefreshTicks`: four small reads at the mob's position and one lookup of the structure references of the mob's chunk. No mob has its level computed unless a mechanic asks for it.
 
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. A flee start adds at most seven block-collider raycasts when `flee.tryToHide` is on, and none when it is off or on later checks while the flee runs. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
@@ -677,6 +694,30 @@ The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANIC
 | `kitingLevels` | The lowest pressure level of each active step, in order: the base behaviour, then `rangedMaxDistanceHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
 | `kitingCheckTicks` | How often the kiting pass runs and the destination is re-issued, in server ticks. 20 ticks are one second. | 2 to 200 | `20` |
 | `maxAffectedArchers` | Cap on ranged monsters considered around one player in one pass. | 1 to 128 | `16` |
+
+### Hide and ambush
+
+The group is `ambush`. The mechanic is described in [MECHANICS.md 4.13](MECHANICS.md#413-hide-and-ambush). It is implemented in this build and switched off by default (`ambush.enabled` false) because it is deliberately unfair. A creeper (`Creeper`) that targets a player, is at pressure level 3 or higher and is at a distance from that player between `ambushMinDistance` and `ambushMaxDistance` rolls once per creeper and target UUID against `ambushChance` (`ambushChanceHigh` from the second `ambushLevels` entry and up). A failed roll leaves the creeper as vanilla for that target. A creeper whose roll passes becomes a stalker and keeps the pressure level taken when the episode starts until it ends.
+
+The player is watching the creeper when the angle between the player's view direction and the direction from the player's eyes to the creeper's eyes is within the game's fixed look cone (tolerance 0.25, a dot product above 0.75) and a block-collider raycast from the player's eyes hits no block before the creeper. While watched, the stalker stops advancing, and once per watch episode tries to move to the first safe hidden candidate among seven points around itself within `ambushRepositionRadius` (`ambushRepositionRadiusHigh` at the second step), using the shared hiding raycast and danger-aware check; when it cannot hide it holds still. Watched time is limited by `ambushWaitTicks`; when it runs out the episode ends and vanilla creeper behaviour takes over for `ambushCooldownTicks`. While the player looks away, the stalker moves through its own navigation at `ambushSpeed` (no attribute change) toward the point about two blocks behind the player (far side from the player's facing direction), or to a safe hidden candidate near the player when that point is dangerous, and holds still when none is usable. It re-issues the destination each `ambushCheckTicks` pass. Within three blocks of the target (the vanilla creeper swell range) the episode breaks off and vanilla creeper behaviour takes over completely; the mod never sets or clears a target, never triggers or extends a fuse and adds no attribute, sound or ability. An episode also ends when the target is lost, the creeper is hit, dies or leaves the level, the mechanic is off, or the creeper is retreating, recovering, searching, patrolling, backing off, hesitating, under cover or sheltering from the sun; types in `revenge.skippedTypes` are skipped. A creeper with a failed roll for its target behaves as in vanilla. The level is taken when an episode starts and kept until it ends. Its in-world reason is that stalking is the mark of a creature that knows its prey: it belongs to caves and the Nether from the start and to the surface only in an old world, never to a fresh daylight one.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether hide and ambush runs. Off by default because an unseen creeper behind a player is close to an unavoidable death. When false active stalkers end and no creeper rolls. | `true` or `false` | `false` |
+| `ambushMinDistance` | Minimum distance in blocks from its target at which a creeper may start stalking. Distances within the vanilla swell range (3 blocks) never start. | 1 to 64 | `6` |
+| `ambushMaxDistance` | Maximum distance in blocks from its target within which a creeper queries, starts and keeps stalking; beyond it the episode ends. | 1 to 64 | `16` |
+| `ambushChance` | Chance of the once-per-creeper-and-target roll at the base step (the first `ambushLevels` entry up to the step before the second). | 0.0 to 1.0 | `0.25` |
+| `ambushChanceHigh` | Chance of the roll from the second `ambushLevels` entry and up. | 0.0 to 1.0 | `0.5` |
+| `ambushWaitTicks` | How long a stalker may spend watched in total in one episode before the episode ends, in server ticks. 20 ticks are one second. | 1 to 1200 | `100` |
+| `ambushCooldownTicks` | How long vanilla creeper behaviour runs after a wait timeout before the same creeper may start a new episode, in server ticks. 0 means no cooldown. | 0 to 1200 | `200` |
+| `ambushRepositionRadius` | Radius around the stalker in blocks for the seven hiding candidates it tries once per watch episode at the base step. | 1 to 64 | `6` |
+| `ambushRepositionRadiusHigh` | Radius around the stalker for the hiding candidates from the second `ambushLevels` entry and up. | 1 to 64 | `8` |
+| `ambushSpeed` | Navigation speed multiplier while stalking. No attribute is changed. | 0.5 to 3.0 | `1.0` |
+| `ambushLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the high chance and hiding radius. Levels 1 and 2 never run even if lowered. | Two whole numbers from 1 to 4, each greater than the one before | `[3, 4]` |
+| `ambushCheckTicks` | How often the ambush pass runs and the destination is re-issued, in server ticks. 20 ticks are one second. | 2 to 200 | `20` |
+| `maxAffectedCreepers` | Cap on creepers targeting the player considered around one player in one pass. Active stalkers are re-checked separately on the same pass. | 1 to 128 | `8` |
+
+Hide and ambush also uses `revenge.skippedTypes` (a listed type never stalks) and the shared `safePathing` options for its danger checks and reposition radius column reads. A list of its own is not added.
 
 ## Code
 
