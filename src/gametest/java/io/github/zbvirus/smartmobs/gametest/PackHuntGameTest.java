@@ -41,7 +41,7 @@ public class PackHuntGameTest {
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos SHEEP_POS = new BlockPos(3, 0, 4);
-	private static final BlockPos NEAR_WOLF_POS = new BlockPos(1, 0, 2);
+	private static final BlockPos NEAR_WOLF_POS = new BlockPos(2, 0, 1);
 	private static final BlockPos FAR_WOLF_POS = new BlockPos(0, 0, 6);
 
 	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
