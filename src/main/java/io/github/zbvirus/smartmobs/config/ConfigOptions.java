@@ -232,6 +232,21 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_MONSTERS = new ConfigOption.Int("battleLines",
 			"maxAffectedMonsters", 16, 1, 128);
 
+	public static final ConfigOption.Bool SUN_SHELTER_ENABLED = new ConfigOption.Bool("sunShelter", "enabled", true);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS = new ConfigOption.Int("sunShelter", "sunShelterRadius", 8, 1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS_HIGH = new ConfigOption.Int("sunShelter", "sunShelterRadiusHigh", 12,
+			1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_SEARCH_TICKS = new ConfigOption.Int("sunShelter", "sunShelterSearchTicks",
+			40, 4, 400);
+	public static final ConfigOption.Decimal SUN_SHELTER_SPEED = new ConfigOption.Decimal("sunShelter", "sunShelterSpeed",
+			1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList SUN_SHELTER_LEVELS = new ConfigOption.IntList("sunShelter", "sunShelterLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int SUN_SHELTER_COOLDOWN_TICKS = new ConfigOption.Int("sunShelter",
+			"sunShelterCooldownTicks", 60, 0, 1200);
+	public static final ConfigOption.Int MAX_AFFECTED_SUN_MOBS = new ConfigOption.Int("sunShelter", "maxAffectedSunMobs", 16, 1,
+			128);
+
 	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
@@ -285,6 +300,9 @@ public final class ConfigOptions {
 					RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED, COHESION_RADIUS,
 					BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS, BATTLE_LINES_CHECK_TICKS,
 					MAX_AFFECTED_MONSTERS)
+			.group("sunShelter")
+			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
+					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.build();
