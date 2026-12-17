@@ -50,6 +50,7 @@ public class PackHuntGameTest {
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
 		Mob nearWolf = spawnControlledWolf(context, NEAR_WOLF_POS);
 		Mob farWolf = spawnChasingWolf(context, FAR_WOLF_POS);
+		farWolf.setNoAi(true);
 		context.assertTrue(MobDifficulty.level(nearWolf) == 2, "Midnight of the first day should be level 2, not "
 				+ MobDifficulty.level(nearWolf));
 		Player player = spawnSurvivalPlayer(context, sheep, 2, -2);
@@ -85,6 +86,7 @@ public class PackHuntGameTest {
 							"The other wolf must keep its normal chase and not be steered");
 					context.assertTrue(nearWolf.getTarget() == sheep && farWolf.getTarget() == sheep,
 							"Pack hunting must not set or clear a target");
+					farWolf.setNoAi(false);
 					waitFor(context, done, "the cut-off wolf to move laterally and the other wolf to chase", () -> {
 						double lateral = lateral(nearWolf, startNearX, startNearZ, sheepX, sheepZ);
 						double pointNow = Math.hypot(nearWolf.getX() - point.x(), nearWolf.getZ() - point.z());
