@@ -17,6 +17,7 @@
     "minecraft": "26.3",
     "java": ">=25",
     "fabric-lifecycle-events-v1": "*",
-    "fabric-command-api-v2": "*"
+    "fabric-command-api-v2": "*",
+    "fabric-entity-events-v1": "*"
   }
 }

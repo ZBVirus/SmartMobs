@@ -10,6 +10,7 @@ import net.fabricmc.api.DedicatedServerModInitializer;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
+import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
 /**
  * Server entrypoint. Runs once when a dedicated server starts, before any world is
@@ -26,6 +27,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		ConfigManager.init();
 		MemoryStore.init();
 		FleeManager.init();
+		RetreatManager.init();
 	}
 
 	/**

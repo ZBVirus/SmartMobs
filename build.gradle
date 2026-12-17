@@ -36,6 +36,7 @@ dependencies {
 	// under "depends" in src/main/resources/fabric.mod.json. Only modules the mod uses.
 	implementation(fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version))
 	implementation(fabricApi.module("fabric-command-api-v2", project.fabric_version))
+	implementation(fabricApi.module("fabric-entity-events-v1", project.fabric_version))
 
 	// Unit tests run under Fabric Loader so that Minecraft classes can be loaded.
 	// The BOM pins every JUnit artifact to the same version.
