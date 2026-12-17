@@ -164,6 +164,7 @@ public final class ConfigLoader {
 			case ConfigOption.Int o -> readInt(o, element, corrections);
 			case ConfigOption.Decimal o -> readDecimal(o, element, corrections);
 			case ConfigOption.IntList o -> readIntList(o, element, corrections);
+			case ConfigOption.StringList o -> readStringList(o, element, corrections);
 		};
 	}
 
@@ -223,6 +224,31 @@ public final class ConfigLoader {
 				valid = value != null && (!option.strictlyIncreasing() || i == 0 || value > list.getLast());
 				if (valid) {
 					list.add(value);
+				}
+			}
+		}
+
+		if (!valid) {
+			corrections.add(new Correction(option.path(), element.toString(), option.defaultValue().toString(), Reason.INVALID,
+					option.expects()));
+			return option.defaultValue();
+		}
+
+		return List.copyOf(list);
+	}
+
+	private static List<String> readStringList(ConfigOption.StringList option, JsonElement element,
+			List<Correction> corrections) {
+		List<String> list = new ArrayList<>();
+		boolean valid = element.isJsonArray();
+		if (valid) {
+			JsonArray array = element.getAsJsonArray();
+			for (int i = 0; i < array.size() && valid; i++) {
+				JsonElement entry = array.get(i);
+				valid = entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()
+						&& ConfigOption.StringList.isIdentifier(entry.getAsString());
+				if (valid) {
+					list.add(entry.getAsString());
 				}
 			}
 		}

@@ -54,6 +54,11 @@ public final class SmartMobsConfig {
 		return value(option);
 	}
 
+	/** The list is immutable. */
+	public List<String> get(ConfigOption.StringList option) {
+		return value(option);
+	}
+
 	/** How many values in the file were corrected, ignored or replaced by validation. */
 	public int correctionCount() {
 		return corrections.size();
@@ -94,6 +99,14 @@ public final class SmartMobsConfig {
 			case ConfigOption.IntList o -> {
 				JsonArray array = new JsonArray();
 				for (int value : get(o)) {
+					array.add(new JsonPrimitive(value));
+				}
+
+				yield array;
+			}
+			case ConfigOption.StringList o -> {
+				JsonArray array = new JsonArray();
+				for (String value : get(o)) {
 					array.add(new JsonPrimitive(value));
 				}
 
