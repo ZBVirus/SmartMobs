@@ -104,6 +104,18 @@ The file as it is created:
     "enabled": true,
     "alarmSoundVolume": 1.0,
     "alarmSoundCooldownTicks": 40
+  },
+  "search": {
+    "enabled": true,
+    "searchMemorySeconds": 30,
+    "searchDurationTicks": 100,
+    "searchDurationTicksHigh": 200,
+    "searchRadius": 8,
+    "searchRadiusHigh": 12,
+    "searchSpeed": 1.0,
+    "searchLevels": [2, 4],
+    "searchRequiresLineOfSight": true,
+    "searchAttackPosition": true
   }
 }
 ```
@@ -307,6 +319,25 @@ The time limit ends a chase that has lasted for at least `giveUpSeconds` at pres
 
 Giving up also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never tracked for giving up, so its chases are left alone. A list of its own is not added.
 
+### Searching the last-seen position
+
+The group is `search`. The mechanic is described in [MECHANICS.md 4.3](MECHANICS.md#43-searching-the-last-seen-position). It is implemented in this build: `MobMemory` holds the last-seen position, the time it was seen and the target's UUID. A hit records a visible attacker (or through walls when `searchRequiresLineOfSight` is false), and the giving-up chase tracker updates the last-seen position whenever a monster with a target near a player can see its target, on the same bounded per-player query. A monster at the first entry of `searchLevels` (2) or above that loses its target (its target becomes null) while the last-seen position is younger than `searchMemorySeconds` starts searching at the pressure level taken at that moment, unless its type is in `revenge.skippedTypes`, it is retreating, or it is in a giving-up cooldown. Level 1 does nothing. The mob walks through its own navigation at the `searchSpeed` multiplier (no attribute is changed) to the last-seen block or, with `searchAttackPosition` on, to the first standing point with a clear block path and line of sight to it: the four cardinal and four diagonal offsets one block away, then the same directions on a ring at `searchRadius` (`searchRadiusHigh` at the second entry of `searchLevels`), nearest first, at most sixteen candidates checked once at the start, falling back to the last-seen block. When it arrives it holds position and turns its look control toward the next of four repeating directions around the last-seen position each interval. The search ends after `searchDurationTicks` (`searchDurationTicksHigh` at the second entry and up) from the start, or early when the monster sees its lost target again (one entity lookup and line-of-sight check per interval), gets a new target by any means, starts a retreat, dies, leaves the level, or when `enabled` is false. It never sets a target itself and never makes a mob chase through a wall. With `searchRequiresLineOfSight` false the mob records the target's position through walls and treats a valid lost target as visible through walls (kept for parity with the option list; the default true is the normal behaviour). With `searchAttackPosition` false it always walks to the exact last-seen block. The search records its clean not-found end state for a later patrol.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the last-seen search runs. When false no search starts and any running search ends and stops navigating. | `true` or `false` | `true` |
+| `searchMemorySeconds` | How long a last-seen position stays fresh enough to start a search, in seconds. 20 ticks are one second. | 1 to 300 | `30` |
+| `searchDurationTicks` | How long a search lasts at the base step (the first entry of `searchLevels` up to the step before the second entry), in server ticks. 20 ticks are one second. | 1 to 1200 | `100` |
+| `searchDurationTicksHigh` | How long a search lasts at the stronger step (the second entry of `searchLevels` and up), in server ticks. | 1 to 1200 | `200` |
+| `searchRadius` | Radius in blocks of the outer ring of candidate attack standing points around the last-seen position at the base step. | 1 to 64 | `8` |
+| `searchRadiusHigh` | Radius in blocks of the outer ring of candidate attack standing points at the stronger step. | 1 to 64 | `12` |
+| `searchSpeed` | Navigation speed multiplier while searching. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.0` |
+| `searchLevels` | The lowest pressure level of each active step, in order: the base search, then the longer `searchDurationTicksHigh` and wider `searchRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 4]` |
+| `searchRequiresLineOfSight` | Whether recording the last-seen position and checking whether the lost target is seen again require line of sight. When false the target's position is recorded through walls and a valid lost target counts as seen through walls. | `true` or `false` | `true` |
+| `searchAttackPosition` | Whether the monster prefers a nearby standing point with a clear block path and line of sight to the last-seen position. When false it walks to the last-seen block itself. | `true` or `false` | `true` |
+
+The search also uses `general.tickIntervalTicks` for its interval work and `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there never searches. A list of its own is not added.
+
 ## Adding an option
 
 1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal, a list of integers or a list of entity identifier strings, each with its default and, for numbers, its range. A string list is used only if every entry is an identifier in `namespace:path` form with lowercase letters, digits and `_-.` in the namespace and `/_.-` in the path; otherwise the default is used with a warning.
@@ -326,6 +357,8 @@ The file is read twice at most per server session: once when the server has star
 `tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` growing toward `grudgeMemorySecondsMax`, or `grudgeMemorySeconds`, as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates by distance only. It also adds one bounded entity query per animal that was alarmed in the previous pass: a box of `herdAlarmHopDistance` around that animal, with at most `herdAlarmMax` line-of-sight raycasts from its eyes to the nearest eligible candidates, alarming at most `herdAlarmMax` visible same-type animals. Animals alarmed in the same pass do not pass the alarm on until the next pass, so the chain advances one hop per `fleeCheckTicks`. In one pass at most `maxAffectedAnimals` per player can start a flee; the worst case is at most `maxAffectedAnimals` first-ring queries per player plus one query and `herdAlarmMax` raycasts for each animal that was alarmed in the previous pass (in a large herd, at most `maxAffectedAnimals` new alarms per player per pass, plus the chain from the previous pass), each query affecting at most `herdAlarmMax` animals. Each animal alarmed by the first ring or the chain gets its escape point with at most seven block-collider raycasts when `flee.tryToHide` is on, for the same per-start bound as a normal flee. There is no per-tick work.
+
+`tickIntervalTicks` bounds the cost of the search. The last-seen position is updated without any extra query: a hit costs one memory update and one line-of-sight check (none when `searchRequiresLineOfSight` is false), and the giving-up chase tracker's existing bounded per-player query calls the search recording for each monster near a player with a target, capped by `maxTrackedMobs` per player. A per-server watch set holds those monsters; each interval does one map lookup per watched monster to notice a lost target and at most one pressure-level read per start (at most once per `levelRefreshTicks` per monster). A search start evaluates at most sixteen candidate standing points, each with a few block-state reads and two bounded block-collider rays (no entity query, no pathfinding change), once. Each interval then checks the active searching monsters (only mobs that are actually searching): one entity lookup and one line-of-sight check for the lost target, one look-control call when arrived, and at most one navigation re-issue when the path has stopped before arrival. There is no per-tick work and no scan of loaded mobs beyond the chase tracker's capped box queries.
 
 `giveUpCheckTicks` bounds the cost of giving up. Every pass, each player has one entity query in a box of `giveUpTrackingRadius` blocks around it, and at most `maxTrackedMobs` nearest monsters with a target are evaluated per player. Tracked records are re-evaluated from a per-server map on the same pass, one per mob seen near players or kept only for its cooldown, bounded by the number of players times `maxTrackedMobs` plus the monsters that gave up within `giveUpCooldownTicks`. Starting a chase reads the mob's pressure level (at most once per `levelRefreshTicks` per monster); a hit costs one map lookup and updates the map; revenge's re-acquire and hit checks cost one map lookup each. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player.
 

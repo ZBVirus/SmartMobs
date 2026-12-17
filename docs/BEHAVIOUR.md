@@ -33,6 +33,7 @@ These mechanics are built in this version. Each row says what a player sees, the
 | Retreat | A monster hit while below 35% health turns away from the attacker for up to 50 ticks, clearing its target, preferring a point the attacker cannot see, and cannot retreat again until a cooldown ends. | Level 3 and up; at level 4 and up the cooldown is shorter. | Monsters (`Monster`); skipped types never retreat. | `tryToHide` true, `retreatHealthFraction` 0.35, `retreatDurationTicks` 50, `retreatDistance` 14, `retreatCooldownTicks` 220 |
 | Giving up | A monster chasing a target gives up after the chase has lasted its time limit or the target got farther than its distance limit from where the chase started; it clears its target, stops moving, and revenge waits out a cooldown before re-acquiring that attacker. | Level 1 and up; level 3 and up uses the high limits; level 4 and up uses the maximum limits. | Monsters (`Monster`), including vanilla chases; types in `revenge.skippedTypes` are never tracked. | `giveUpSeconds` 30, `giveUpDistance` 48, `giveUpSecondsHigh` 60, `giveUpDistanceHigh` 96, `giveUpSecondsMax` 120, `giveUpDistanceMax` 192, `giveUpCooldownTicks` 100, `giveUpCheckTicks` 20, `giveUpTrackingRadius` 64, `maxTrackedMobs` 32 |
 | Alarm calls you can hear | When an animal starts a herd alarm it plays its own vanilla ambient sound; each chain pass plays at most one, from the newly alarmed animal nearest the threat; a leader plays its own ambient sound when it alerts monsters. | Follows the herd alarm and reinforcements; it has no pressure level of its own. | Animals that start or pass on a herd alarm and the leader zombie that alerts a group. | `alarmSounds.enabled` true, `alarmSoundVolume` 1.0, `alarmSoundCooldownTicks` 40 |
+| Searching the last-seen position | A monster that loses its target walks to the last position where it saw the target, or a nearby standing point with line of sight to it, then looks around until its search time runs out. It never sets a target itself. | Level 2 and up; level 4 and up uses the longer duration and wider attack-position radius. | Monsters (`Monster`); types in `revenge.skippedTypes` never search, and retreating monsters never search. | `searchLevels` [2, 4], `searchMemorySeconds` 30, `searchDurationTicks` 100, `searchDurationTicksHigh` 200, `searchRadius` 8, `searchRadiusHigh` 12, `searchSpeed` 1.0, `searchRequiresLineOfSight` true, `searchAttackPosition` true |
 
 Exceptions a player will notice:
 
@@ -53,6 +54,8 @@ Exceptions a player will notice:
 - A leader counts for any monster within the reinforcement radius, not only its own type. Mixed groups (a hit reaching monsters of every type) need a living leader and world stage `mixedGroupsFromStage` (3 by default).
 - Killing a leader stops new alerts it enabled, while mobs already alerted keep their target.
 - Alarm sounds share one per-server cooldown of `alarmSoundCooldownTicks` (40 ticks by default) across the leader alert and the herd alarm, so a sound within the cooldown is skipped; `alarmSounds.enabled` false turns off every alarm sound, including the leader's, without changing any behaviour, and a volume of 0 effectively does the same.
+- A searching monster walks to the last-seen place and then looks around, but it never sets a target and never walks through a wall; the search ends early when the monster sees the lost target again, gets a new target from any source, dies, leaves the level, starts a retreat, or `search.enabled` is false. A retreating monster never starts a search, and a monster at level 1 never searches.
+- The last-seen position is updated while the monster can see its current target on the same bounded tracking pass that keeps the chase times, and on a hit it sees the attacker. With `searchRequiresLineOfSight` false the mob records the target position and treats it as visible through walls; with `searchAttackPosition` false it walks to the exact last-seen block instead of a nearby standing point with line of sight to it.
 
 ## Not implemented
 
@@ -60,7 +63,6 @@ These mechanics are designed in `docs/MECHANICS.md` section 4 but not built yet.
 
 | Mechanic | What it would do | Recommended default when built |
 |---|---|---|
-| Searching the last-seen position | A mob goes to the last place it saw its target and looks around for a few seconds before giving up. | On |
 | Strength in numbers | A mob backs away or holds its ground based on how many nearby allies and players there are. | On |
 | Villagers run to the nearest iron golem | A threatened villager runs toward the nearest iron golem instead of panicking in place. | On |
 | Patrolling the last-seen area | After searching, a mob patrols a small area around the last-seen position for a while before leaving. | On |
