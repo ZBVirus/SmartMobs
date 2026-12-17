@@ -244,6 +244,20 @@ The file as it is created:
     "coverStallTicks": 40,
     "coverCooldownTicks": 100,
     "maxAffectedMonsters": 16
+  },
+  "flank": {
+    "enabled": true,
+    "flankLeaderRadius": 16,
+    "flankLeaderRadiusHigh": 24,
+    "flankRadius": 12,
+    "flankAngleSpread": 180.0,
+    "maxFlankers": 6,
+    "maxFlankersHigh": 8,
+    "flankSpeed": 1.1,
+    "flankLevels": [2, 3],
+    "flankCheckTicks": 20,
+    "flankQueryRadius": 24,
+    "maxAffectedMonsters": 16
   }
 }
 ```
@@ -704,6 +718,8 @@ The patrol is event-driven from the clean search end, with no entity query and n
 
 Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, over living mobs of every type, so that a zombie leader of any type is found and mixed groups can be considered. The leader check and the candidates are folded into that same query, so there is no second query. At most the applicable cap responders are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by all living mobs loaded inside that box, affecting at most the cap (at most `maxReinforcementsMax` at the strongest and oldest step); in a dense farm every hit can pay one such query. A leader sound adds no query. The extra leader roll runs only when a fresh zombie is added to the world, with no entity query: it reads the zombie's pressure level, world stage and age step and rolls one random number.
 
+`flankCheckTicks` bounds the cost of flanking. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `flankQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest per player are evaluated. Each candidate or active monster makes one bounded query around its target of radius `max(flankRadius, leaderRadiusHigh)` (24 at most with the defaults) for the monsters sharing the target within `flankRadius` and the nearest living leader; at most `maxFlankersHigh` (8) of those group members are selected and steered, and when `safePathing.enabled` is on the approach point check reads at most `maxFlankersHigh` candidate columns with the shared `2 + safePathMaxDrop + 1` block reads each (48 reads at the defaults). The active set holds only selected flankers that joined from earlier capped queries and still have a target, a leader and a place in their group. There is no per-tick work and no scan of loaded mobs beyond the bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` evaluated monsters per player plus the active set, each with one target-centred monster query of radius `max(flankRadius, leaderRadiusHigh)` and at most `maxFlankersHigh` destination-column checks. The options are documented above and in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling).
+
 ### Keeping distance
 
 The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANICS.md#411-keeping-distance). It is implemented in this build but switched off by default: ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) that have a target back away through their own navigation when the target gets horizontally closer than `rangedMinDistance`, and keep moving away only until the target is at least the maximum distance away, within the navigation's waypoint tolerance. The destination is the point on the ray from the target through the monster at `rangedMaxDistance` from the target (`rangedMaxDistanceHigh` from the second `kitingLevels` entry), re-issued on every `kitingCheckTicks` pass while the move lasts. If the monster is already at or beyond that distance there is no move. When the straight-away point is unsafe by the danger-aware pathing rules (lava, fire, cactus, sweet berry bush, powder snow, or a drop deeper than `safePathMaxDrop`), the next safe candidate in the seven-angle order used by fleeing is chosen, and when every candidate is unsafe the monster is cornered and does not move. It never sets or clears a target, changes no attribute and makes no sound. While a vanilla ranged attack goal is drawing or charging a shot, navigation is not called and the destination is re-issued on the next pass. It does not run at pressure level 1, while another behaviour owns the monster (retreat, numbers backoff, search, patrol, sun shelter or a giving-up cooldown), or when `safePathing.enabled` is off it uses the straight-away destination without block reads. The level is taken when a kiting move starts and kept until it ends. Work happens on the interval from the players: each player has one bounded query of radius `rangedMaxDistanceHigh` for ranged monsters with a target, capped at `maxAffectedArchers` nearest per player per pass, plus the active kiting set re-checked on the same pass; each considered monster reads candidate columns through the shared safe-path helper at most once per pass. There is no per-tick work and no scan of loaded mobs.
@@ -718,6 +734,27 @@ The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANIC
 | `kitingLevels` | The lowest pressure level of each active step, in order: the base behaviour, then `rangedMaxDistanceHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
 | `kitingCheckTicks` | How often the kiting pass runs and the destination is re-issued, in server ticks. 20 ticks are one second. | 2 to 200 | `20` |
 | `maxAffectedArchers` | Cap on ranged monsters considered around one player in one pass. | 1 to 128 | `16` |
+
+### Flanking and encircling
+
+The group is `flank`. The mechanic is described in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling). It is implemented in this build: when several living `Monster` entities share a target and a living leader zombie is within `flankLeaderRadius` of the target, up to `maxFlankers` of them (nearest the target first) flank. Nothing happens at pressure level 1; the level is taken when a monster's flank steering starts and kept until it ends. From the second `flankLevels` entry and up, `flankLeaderRadiusHigh` replaces `flankLeaderRadius` and `maxFlankersHigh` replaces `maxFlankers`. The group is the non-skipped monsters sharing the target within `flankRadius` of the target; any type can take part, not only the same type, and types in `revenge.skippedTypes` are left out. The nearest flanker takes slot 0 (the straight line to the target), the next slots are +90 and -90 degrees, then +45 and -45, then +135 and -135, and so on, with the angles drawn from `flankAngleSpread`: slot angles are the fractions 1/2, 1/4, 3/4, 1/8, ... of the spread, positive and negative alternately. Each flanker aims for a point `FlankRules.MELEE_DISTANCE` (2.5) blocks from the target on that ray from the target through the monster, and moves there through its own navigation at the `flankSpeed` multiplier (no attribute change), re-issued every `flankCheckTicks` pass while the target is farther than 2.5 blocks. Inside melee range steering stops and vanilla attack takes over. If the approach point is dangerous by the shared danger-aware rules (lava, fire, cactus, sweet berry bush, powder snow, or a drop deeper than `safePathMaxDrop`), the next flank angle is tried, and if none is safe the monster is not steered that pass. It never sets or clears a target. It does not start or continue while the monster is retreating, recovering, searching, patrolling, moving under cover, detouring around a remembered danger spot, backing off (numbers or threat), hesitating, kiting, sheltering from the sun or in a giving-up cooldown, or while a vanilla attack or panic goal is busy moving it. If the leader dies or moves out of range, all flanking of that group stops. Every `flankCheckTicks`, each player has the monsters with a target within `flankQueryRadius` queried in one bounded box and at most the `maxAffectedMonsters` nearest per player are evaluated, with active flankers re-checked from a per-server active set on the same pass; each candidate or active monster makes one bounded query around its target for the group and the nearest leader. On the leader's death or unload the active flankers of its group stop at once.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the flanking mechanic runs. When false any running flanking ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `flankLeaderRadius` | Radius in blocks around the target in which a living leader zombie enables flanking at the base step (below the second `flankLevels` entry). | 1 to 64 | `16` |
+| `flankLeaderRadiusHigh` | The leader radius around the target from the second `flankLevels` entry and up. | 1 to 64 | `24` |
+| `flankRadius` | Radius in blocks around the target within which monsters sharing the target form the flanking group. The target-centred group query uses `max(flankRadius, leaderRadius)`. | 1 to 64 | `12` |
+| `flankAngleSpread` | Angular spread in degrees from which the slot angles are drawn: 0 puts every flanker on the straight line; the default 180 gives the slot angles 0, +90, -90, +45, -45, +135, -135 degrees, both sides used with positive and negative sides alternating; 360 is a full turn and wraps into (-180, 180]. | 0 to 360 | `180` |
+| `maxFlankers` | Cap on flankers nearest the target at the base step; monsters outside the cap behave normally. | 1 to 16 | `6` |
+| `maxFlankersHigh` | Cap on flankers nearest the target from the second `flankLevels` entry and up. Also the number of candidate flank angles checked by the danger-aware check per pass. | 1 to 16 | `8` |
+| `flankSpeed` | Navigation speed multiplier while flanking. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `flankLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider leader radius and flanker cap. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `flankCheckTicks` | How many server ticks pass between two runs of the flanking pass. 20 ticks are one second. | 2 to 200 | `20` |
+| `flankQueryRadius` | Radius in blocks around a player in which monsters with a target are considered on each pass. | 1 to 64 | `24` |
+| `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active flankers are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never flanks and never counts as a group member or a leader for it. A list of its own is not added.
 
 ## Code
 
