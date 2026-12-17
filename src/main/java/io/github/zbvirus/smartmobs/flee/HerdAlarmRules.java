@@ -1,0 +1,71 @@
+package io.github.zbvirus.smartmobs.flee;
+
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * The pure herd alarm rules: which animals a fleeing animal alarms, whether an alarm may
+ * start, and what flee state an alarmed animal gets. No Minecraft class is involved.
+ */
+public final class HerdAlarmRules {
+	private HerdAlarmRules() {
+	}
+
+	/**
+	 * Whether an animal near a fleeing animal is alarmed by it. It must be of the same type,
+	 * inside the alarm radius, not already fleeing, not skipped by flee, not running a vanilla
+	 * escape goal, and past its alarm cooldown.
+	 */
+	public static boolean eligible(AlarmCandidate candidate, HerdAlarmTuning tuning, long now) {
+		if (!tuning.enabled()) {
+			return false;
+		}
+		if (!candidate.sameType() || candidate.alreadyFleeing() || candidate.skipped() || candidate.vanillaEscape()) {
+			return false;
+		}
+		if (now < candidate.nextAlarmTime()) {
+			return false;
+		}
+		double radius = tuning.radius();
+		return candidate.distanceSq() <= radius * radius;
+	}
+
+	/**
+	 * The animals one alarm affects: the eligible ones, nearest first, at most
+	 * {@code tuning.max()}.
+	 */
+	public static List<AlarmCandidate> choose(List<AlarmCandidate> candidates, HerdAlarmTuning tuning, long now) {
+		return candidates.stream()
+				.filter(candidate -> eligible(candidate, tuning, now))
+				.sorted(Comparator.comparingDouble(AlarmCandidate::distanceSq)
+						.thenComparing(candidate -> candidate.id().toString()))
+				.limit(tuning.max())
+				.toList();
+	}
+
+	/**
+	 * Whether an animal's flee start also alarms the herd. Only a real flee start can alarm,
+	 * and only at a pressure level at which flee runs. An animal that is itself only alarmed
+	 * never starts an alarm, so a stampede cannot chain.
+	 */
+	public static boolean startsAlarm(FleeAction action, int baseLevel) {
+		return action.kind() == FleeAction.Kind.START && action.state() != null && !action.state().alarmed()
+				&& action.state().level() >= baseLevel;
+	}
+
+	/**
+	 * The flee state of an alarmed animal. It flees from the threat position of the animal
+	 * that alarmed it: the escape point is {@code fleeDistance} from that position on the ray
+	 * through the alarmed animal, and the state keeps the alarming animal's pressure level.
+	 */
+	public static FleeState alarmedState(int level, long now, int minFleeTicks, double animalX, double animalZ,
+			double threatX, double threatZ, double fleeDistance) {
+		FleeRules.Destination destination = FleeRules.destination(animalX, animalZ, threatX, threatZ, fleeDistance);
+		return new FleeState(level, now, now + minFleeTicks, destination.x(), destination.z(), true);
+	}
+
+	/** The earliest game time at which an animal alarmed at {@code now} may be alarmed again. */
+	public static long nextAlarmTime(long now, int cooldownTicks) {
+		return now + cooldownTicks;
+	}
+}

@@ -79,7 +79,8 @@ public final class FleeManager {
 			return;
 		}
 
-		runPass(server, state, tuning, now);
+		HerdAlarmTuning herdTuning = HerdAlarmTuning.from(ConfigManager.config());
+		runPass(server, state, tuning, herdTuning, now);
 	}
 
 	private static void stopAll(ServerState state) {
@@ -92,7 +93,8 @@ public final class FleeManager {
 		state.active.clear();
 	}
 
-	private static void runPass(MinecraftServer server, ServerState state, FleeTuning tuning, long now) {
+	private static void runPass(MinecraftServer server, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning,
+			long now) {
 		Set<UUID> evaluated = new HashSet<>();
 
 		// Animals that are already fleeing are re-evaluated even if no player is close.
@@ -103,7 +105,7 @@ public final class FleeManager {
 				state.active.remove(animal.getUUID());
 				continue;
 			}
-			evaluate(animal, state, tuning, now, evaluated);
+			evaluate(animal, state, tuning, herdTuning, now, evaluated);
 		}
 
 		int radius = tuning.queryRadius();
@@ -129,12 +131,13 @@ public final class FleeManager {
 					continue;
 				}
 				considered++;
-				evaluate(animal, state, tuning, now, evaluated);
+				evaluate(animal, state, tuning, herdTuning, now, evaluated);
 			}
 		}
 	}
 
-	private static void evaluate(Animal animal, ServerState state, FleeTuning tuning, long now, Set<UUID> evaluated) {
+	private static void evaluate(Animal animal, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning, long now,
+			Set<UUID> evaluated) {
 		UUID id = animal.getUUID();
 		evaluated.add(id);
 		Active active = state.active.get(id);
@@ -177,7 +180,13 @@ public final class FleeManager {
 		switch (action.kind()) {
 			case NONE -> {
 			}
-			case START, CONTINUE -> {
+			case START -> {
+				state.active.put(id, new Active(animal, action.state()));
+				animal.getNavigation().moveTo(action.state().targetX(), animal.getY(), action.state().targetZ(),
+						tuning.fleeSpeed());
+				spreadAlarm(animal, action, state, tuning, herdTuning, now, evaluated);
+			}
+			case CONTINUE -> {
 				state.active.put(id, new Active(animal, action.state()));
 				animal.getNavigation().moveTo(action.state().targetX(), animal.getY(), action.state().targetZ(),
 						tuning.fleeSpeed());
@@ -186,6 +195,23 @@ public final class FleeManager {
 				state.active.remove(id);
 				animal.getNavigation().stop();
 			}
+		}
+	}
+
+	private static void spreadAlarm(Animal animal, FleeAction action, ServerState state, FleeTuning tuning,
+			HerdAlarmTuning herdTuning, long now, Set<UUID> evaluated) {
+		if (!HerdAlarmRules.startsAlarm(action, tuning.baseLevel())) {
+			return;
+		}
+
+		List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spread(animal, action.state(), action.threat(), herdTuning, tuning,
+				now, state.active.keySet());
+		for (HerdAlarm.Alarmed next : alarmed) {
+			Animal mate = next.animal();
+			UUID mateId = mate.getUUID();
+			state.active.put(mateId, new Active(mate, next.state()));
+			mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
+			evaluated.add(mateId);
 		}
 	}
 
@@ -254,7 +280,7 @@ public final class FleeManager {
 		return candidates;
 	}
 
-	private static boolean hasVanillaEscapeGoal(Animal animal) {
+	static boolean hasVanillaEscapeGoal(Animal animal) {
 		for (WrappedGoal wrapped : animal.getGoalSelector().getAvailableGoals()) {
 			if (!wrapped.isRunning()) {
 				continue;

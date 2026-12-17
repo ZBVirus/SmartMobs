@@ -9,6 +9,11 @@ package io.github.zbvirus.smartmobs.flee;
  * @param minEndTime the game time the minimum flee time ends
  * @param targetX    the x coordinate of the escape point
  * @param targetZ    the z coordinate of the escape point
+ * @param alarmed    whether the flee started because a herd-mate alarmed the animal
  */
-public record FleeState(int level, long startedAt, long minEndTime, double targetX, double targetZ) {
+public record FleeState(int level, long startedAt, long minEndTime, double targetX, double targetZ, boolean alarmed) {
+	/** A flee that started from a threat the animal found itself. */
+	public FleeState(int level, long startedAt, long minEndTime, double targetX, double targetZ) {
+		this(level, startedAt, minEndTime, targetX, targetZ, false);
+	}
 }

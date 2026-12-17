@@ -1,0 +1,131 @@
+package io.github.zbvirus.smartmobs.flee;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * The pure herd alarm rules: which animals are chosen, skipped animals, the cap and
+ * nearest-first order, the cooldown, and that an alarmed animal neither chains nor raises
+ * the pressure level.
+ */
+class HerdAlarmRulesTest {
+	private static final UUID A = UUID.fromString("00000000-0000-0000-0000-000000000001");
+	private static final UUID B = UUID.fromString("00000000-0000-0000-0000-000000000002");
+	private static final UUID C = UUID.fromString("00000000-0000-0000-0000-000000000003");
+	private static final UUID D = UUID.fromString("00000000-0000-0000-0000-000000000004");
+	private static final UUID MONSTER = UUID.fromString("00000000-0000-0000-0000-000000000005");
+
+	private static final HerdAlarmTuning TUNING = new HerdAlarmTuning(true, 12, 8, 100);
+	private static final FleeTuning FLEE_TUNING = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
+			List.of(2, 3));
+
+	private static AlarmCandidate candidate(UUID id, boolean sameType, double distance) {
+		return new AlarmCandidate(id, sameType, distance * distance, false, false, false, 0);
+	}
+
+	@Test
+	void onlySameTypeAnimalsInsideTheRadiusAreChosen() {
+		AlarmCandidate nearCow = candidate(A, true, 3);
+		AlarmCandidate farCow = candidate(B, true, 13);
+		AlarmCandidate nearPig = candidate(C, false, 1);
+
+		List<AlarmCandidate> chosen = HerdAlarmRules.choose(List.of(nearCow, farCow, nearPig), TUNING, 0);
+
+		assertEquals(List.of(A), chosen.stream().map(AlarmCandidate::id).toList());
+	}
+
+	@Test
+	void theNearestAreChosenFirstAndTheCapIsRespected() {
+		HerdAlarmTuning capped = new HerdAlarmTuning(true, 12, 2, 100);
+		List<AlarmCandidate> candidates = List.of(candidate(D, true, 8), candidate(B, true, 2), candidate(C, true, 5),
+				candidate(A, true, 1));
+
+		List<AlarmCandidate> chosen = HerdAlarmRules.choose(candidates, capped, 0);
+
+		assertEquals(2, chosen.size());
+		assertEquals(List.of(A, B), chosen.stream().map(AlarmCandidate::id).toList());
+	}
+
+	@Test
+	void anAnimalAtExactlyTheRadiusIsChosen() {
+		assertTrue(HerdAlarmRules.eligible(candidate(A, true, 12), TUNING, 0));
+		assertFalse(HerdAlarmRules.eligible(candidate(A, true, 12.1), TUNING, 0));
+	}
+
+	@Test
+	void skippedAnimalsAlreadyFleeingAndVanillaEscapeAreLeftAlone() {
+		AlarmCandidate alreadyFleeing = new AlarmCandidate(A, true, 1, true, false, false, 0);
+		AlarmCandidate skipped = new AlarmCandidate(B, true, 1, false, true, false, 0);
+		AlarmCandidate vanilla = new AlarmCandidate(C, true, 1, false, false, true, 0);
+		AlarmCandidate ok = new AlarmCandidate(D, true, 1, false, false, false, 0);
+
+		List<AlarmCandidate> chosen = HerdAlarmRules.choose(List.of(alreadyFleeing, skipped, vanilla, ok), TUNING, 0);
+
+		assertEquals(List.of(D), chosen.stream().map(AlarmCandidate::id).toList());
+		assertFalse(HerdAlarmRules.eligible(candidate(A, true, 1), new HerdAlarmTuning(false, 12, 8, 100), 0),
+				"a disabled herd alarm affects nobody");
+	}
+
+	@Test
+	void anAnimalIsNotAlarmedAgainDuringItsCooldown() {
+		AlarmCandidate cooling = new AlarmCandidate(A, true, 1, false, false, false, 200);
+
+		assertFalse(HerdAlarmRules.eligible(cooling, TUNING, 199), "one tick before the cooldown ends");
+		assertTrue(HerdAlarmRules.eligible(cooling, TUNING, 200), "the cooldown ends at the stored time");
+		assertEquals(300, HerdAlarmRules.nextAlarmTime(200, 100));
+	}
+
+	@Test
+	void anAlarmedAnimalDoesNotStartAnotherAlarm() {
+		FleeState alarmed = HerdAlarmRules.alarmedState(2, 100, 30, 5, 0, 0, 0, 10);
+		FleeAction continued = FleeRules.decide(alarmed, 110, 2, List.of(), 5, 0, FLEE_TUNING);
+
+		assertEquals(FleeAction.Kind.CONTINUE, continued.kind(), "an alarmed animal keeps fleeing, it never starts afresh");
+		assertTrue(continued.state().alarmed(), "continuing keeps the alarmed flag");
+		assertFalse(HerdAlarmRules.startsAlarm(continued, 2));
+		assertFalse(HerdAlarmRules.startsAlarm(FleeAction.start(alarmed, ThreatCandidate.ofEntity(MONSTER,
+				ThreatKind.MONSTER, 1, 0, 0, 0, true, false)), 2), "an alarmed state cannot start an alarm");
+	}
+
+	@Test
+	void aRealFleeStartAlarmsAtFleeLevelsOnly() {
+		ThreatCandidate threat = ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, 1, 0, 0, 0, true, false);
+		FleeAction levelTwo = FleeRules.decide(null, 100, 2, List.of(threat), 5, 0, FLEE_TUNING);
+		FleeAction levelOne = FleeAction.start(new FleeState(1, 100, 130, 0, 0), threat);
+
+		assertTrue(HerdAlarmRules.startsAlarm(levelTwo, 2));
+		assertFalse(HerdAlarmRules.startsAlarm(levelOne, 2), "the alarm runs only at the levels where flee runs");
+	}
+
+	@Test
+	void anAlarmedAnimalFleesFromTheThreatPositionOfTheAnimalThatAlarmedIt() {
+		// The threat is at (7, 9) and the alarmed animal at (10, 5): the ray away from the
+		// threat has unit direction (3, -4) / 5, so the ring 10 blocks out is (13, 1).
+		FleeState state = HerdAlarmRules.alarmedState(3, 100, 30, 10, 5, 7, 9, 10);
+
+		assertEquals(3, state.level(), "the alarmed animal keeps the alarming animal's level");
+		assertEquals(100, state.startedAt());
+		assertEquals(130, state.minEndTime());
+		assertTrue(state.alarmed());
+		assertEquals(13.0, state.targetX(), 1.0e-9);
+		assertEquals(1.0, state.targetZ(), 1.0e-9);
+		assertEquals(10.0, Math.hypot(state.targetX() - 7, state.targetZ() - 9), 1.0e-9,
+				"the escape point is fleeDistance from the alarming animal's threat position");
+	}
+
+	@Test
+	void anAlarmedAnimalStopsByTheNormalFleeRules() {
+		FleeState alarmed = HerdAlarmRules.alarmedState(2, 100, 30, 5, 0, 0, 0, 10);
+		List<ThreatCandidate> none = new ArrayList<>();
+
+		assertEquals(FleeAction.Kind.CONTINUE, FleeRules.decide(alarmed, 129, 2, none, 5, 0, FLEE_TUNING).kind());
+		assertEquals(FleeAction.Kind.STOP, FleeRules.decide(alarmed, 130, 2, none, 5, 0, FLEE_TUNING).kind());
+	}
+}
