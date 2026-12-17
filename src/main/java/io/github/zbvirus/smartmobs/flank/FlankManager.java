@@ -33,6 +33,7 @@ import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
@@ -347,6 +348,7 @@ public final class FlankManager {
 	 */
 	private static boolean isYielding(Mob mob, long now) {
 		return RetreatManager.isRetreating(mob)
+				|| CoverManager.isCoverSteering(mob)
 				|| PlaceMemoryManager.isDetouring(mob)
 				|| SearchManager.isSearching(mob)
 				|| PatrolManager.isPatrolling(mob)
