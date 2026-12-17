@@ -18,7 +18,8 @@
       "io.github.zbvirus.smartmobs.gametest.ReinforcementsGameTest",
       "io.github.zbvirus.smartmobs.gametest.RetreatGameTest",
       "io.github.zbvirus.smartmobs.gametest.ChaseGameTest",
-      "io.github.zbvirus.smartmobs.gametest.SearchGameTest"
+      "io.github.zbvirus.smartmobs.gametest.SearchGameTest",
+      "io.github.zbvirus.smartmobs.gametest.NumbersGameTest"
     ]
   },
   "depends": {

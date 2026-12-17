@@ -12,6 +12,7 @@ import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
+import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
@@ -38,6 +39,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		FleeManager.init();
 		RetreatManager.init();
 		SearchManager.init();
+		NumbersManager.init();
 	}
 
 	/**

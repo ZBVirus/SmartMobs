@@ -28,6 +28,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
@@ -215,9 +216,10 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target, is retreating or is still in the cooldown of a
-			// chase it gave up is left alone; revenge only re-acquires when there is no target.
-			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || ChaseManager.isGivingUp(mob, now)) {
+			// A mob that already has a target, is retreating, is backing off or is still in the
+			// cooldown of a chase it gave up is left alone; revenge only re-acquires when there is no target.
+			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || ChaseManager.isGivingUp(mob, now)
+					|| NumbersManager.isBackingOff(mob)) {
 				continue;
 			}
 
