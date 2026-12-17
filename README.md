@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position, strength in numbers, and villagers running to the nearest iron golem in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, makes a lone monster fall back when it sees more players than it and its allies can match, and sends a panicking villager to its nearest iron golem. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, strength in numbers is implemented from section 4.6, villagers run to the nearest iron golem is implemented from section 4.7, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm, giving up, searching the last-seen position, strength in numbers, villagers running to the nearest iron golem, and undead sheltering from sunlight in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain, plays vanilla ambient alarm sounds for herd alarms and leader alerts, ends chases after their time or distance limit, searches the last-seen position of a lost target, makes a lone monster fall back when it sees more players than it and its allies can match, sends a panicking villager to its nearest iron golem, and lets undead that would burn in daylight seek shade or water. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, alarm sounds are implemented from section 4.18, the last-seen search is implemented from section 4.3, strength in numbers is implemented from section 4.6, villagers run to the nearest iron golem is implemented from section 4.7, shelter from sunlight is implemented from section 4.10, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -92,6 +92,12 @@ The `villagers` package implements the mechanic described in [MECHANICS.md 4.7](
 Villagers are brain-based mobs, so the mechanic adds no goal and makes no direct navigation call that the brain would replace: it sets the villager's brain `WALK_TARGET` memory to the standing point at the `villagerRunSpeed` multiplier (1.2, no attribute change), and the brain's own movement drives the villager's navigation. The destination is re-issued on every `villageShelterCheckTicks` pass; the vanilla panic activity sets a walk target only when none is present, so already-running vanilla panic movement is not fought between passes. The run lasts at most `villagerShelterDuration` (200 ticks) and ends early when the panic ends or the villager leaves the panic activity, when the golem is gone or dies, when the villager dies or leaves the level, or when `villageShelter.enabled` is false. After a run that timed out, `villagerShelterCooldownTicks` (100 ticks) must pass before the same villager runs to a golem again. The golem is not changed, no combat code is added, and the villager never fights and never gains an ability or a stat change. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#villagers-run-to-the-nearest-iron-golem).
 
 Cost, worst case: every `villageShelterCheckTicks` (20 by default), one bounded entity query per player of `golemSearchRadiusHigh` (32 by default) blocks for villagers, with at most `maxAffectedVillagers` (16) nearest evaluated per player; each evaluated villager that is panicking makes one bounded golem query of the radius for its level (at most 32 blocks). Active shelter runs are re-checked from a small per-server active set on the same pass with one entity lookup by UUID each and no entity query. The active set is bounded by the villagers that started in the last `villagerShelterDuration` ticks (at most 16 per player over 10 passes with the defaults, 160 per player). There is no per-tick work, no scan of loaded mobs and no goal added to mobs.
+
+### Shelter from sunlight
+
+The `sun` package implements the mechanic described in [MECHANICS.md 4.10](docs/MECHANICS.md#410-shelter-from-sunlight). Undead mobs that the game burns in daylight (`BURN_IN_DAYLIGHT`: zombies, skeletons and their variants, among others) seek shade or water before they catch fire. At pressure level 1 nothing changes, so a new world's daylight surface lets undead burn as in vanilla. From the first entry of `sunShelterLevels` ([2, 3]) and up, an undead in daylight with sky light reaching its eyes and not in water or rain looks for the nearest usable shelter within `sunShelterRadius` (8 blocks; `sunShelterRadiusHigh` 12 from the second entry and up): a standing position where sky light does not reach its head (a roof, tree, overhang or cave mouth) or a water block it can stand in. The search samples sixteen angles on three rings at half, three quarters and the full radius around the mob at its own height, nearest first, at most 48 candidate checks in a constant; each candidate reads a few block states once and asks the level's own `canSeeSky` query, so no column scan and no scan of loaded mobs is made. If none is usable, nothing happens; no block is placed or broken. The mob moves through its own navigation at `sunShelterSpeed` (1.1, no attribute change) to the point, re-issued on each pass. The run ends when it no longer burns (night, rain, water or shade), when it is attacked by a living attacker directly or by projectile and reacts as usual (burning or other environmental damage does not count), when it dies, leaves the level, or when `sunShelter.enabled` is false; after a run ends, `sunShelterCooldownTicks` (60 ticks) must pass before it searches again. A mob already in water does nothing, and a mob whose vanilla goal is already moving it (an attack, panic, vanilla sun flee or other moving goal; idle wandering is ignored) is skipped for that pass. The level is taken when the run starts and kept until it ends. Types in `revenge.skippedTypes` are skipped. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#shelter-from-sunlight).
+
+Cost, worst case: every `sunShelterSearchTicks` (40 by default), one bounded entity query per player of `sunShelterRadiusHigh` (12 by default) blocks for undead that burn in daylight, with at most `maxAffectedSunMobs` (16) nearest evaluated per player; each evaluated mob that passes the cheap daylight, sky-light and wet checks does one pressure-level read (at most once per `levelRefreshTicks`), the cooldown map lookup and at most 48 candidate checks (three block-state reads and one sky-light query each). Active shelter runs are re-checked from a small per-server active set on the same pass with no entity query; the set is bounded by the mobs that started in the last `sunShelterCooldownTicks` (60) ticks plus the per-player cap. There is no per-tick work, no scan of loaded mobs and no goal added to mobs.
 
 ### Memory and difficulty
 
@@ -171,8 +177,8 @@ src/main/java/io/github/zbvirus/smartmobs/
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
                                  registers the config, the memory store, alarm sounds, revenge, reinforcements
-                                 and leaders, retreat, flee, giving up, the last-seen search, strength in numbers
-                                 and villagers running to the nearest iron golem
+                                 and leaders, retreat, flee, giving up, the last-seen search, strength in numbers,
+                                 villagers running to the nearest iron golem and shelter from sunlight
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -268,6 +274,14 @@ src/main/java/io/github/zbvirus/smartmobs/
         VillageShelterTuning.java  The village shelter options, without Minecraft classes
         VillageShelterState.java   One villager's active shelter run and the level it started with
         VillageShelterEnd.java     Why a shelter run ended
+    sun/
+        SunShelterManager.java     The server-side pass from the players, active shelter runs, bounded
+                                   candidate checks and navigation
+        SunShelterRules.java       The pure sun shelter rules: start and end conditions, candidate points,
+                                   shade and water choice, per-level values and cooldown
+        SunShelterTuning.java      The sun shelter options, without Minecraft classes
+        SunShelterState.java       One undead mob's active shelter run and the level it started with
+        SunShelterEnd.java         Why a shelter run ended
 src/main/resources/fabric.mod.json
 src/main/resources/smartmobs.accesswidener  Widens Mob.getAmbientSound so the alarm sound can use the mob's own sound at a chosen volume
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
@@ -284,13 +298,16 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
                                   search/SearchRulesTest with its config options in
                                   search/SearchConfigTest, the strength-in-numbers rules in
                                   numbers/NumbersRulesTest with its config options in
-                                  numbers/NumbersConfigTest, and the village shelter rules in
+                                  numbers/NumbersConfigTest, the village shelter rules in
                                   villagers/VillageShelterRulesTest with its config options in
-                                  villagers/VillageShelterConfigTest
+                                  villagers/VillageShelterConfigTest, and the sun shelter rules in
+                                  sun/SunShelterRulesTest with its config options in
+                                  sun/SunShelterConfigTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
                                   RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
                                   FleeGameTest, HerdAlarmGameTest, ChaseGameTest,
-                                  SearchGameTest, NumbersGameTest and VillageShelterGameTest
+                                  SearchGameTest, NumbersGameTest, VillageShelterGameTest and
+                                  SunShelterGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
