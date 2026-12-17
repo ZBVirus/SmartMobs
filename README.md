@@ -23,7 +23,13 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration and the foundation shared by the mechanics in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, and computes the pressure level of a mob from its place and the world's game day. It does not change any mob yet. No mechanic is implemented, so the options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics and the first mechanic, flee, in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, and runs flee. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+
+### Flee
+
+The `flee` package runs the first mechanic, described in [MECHANICS.md 3.4](docs/MECHANICS.md#34-flee). Passive animals (`Animal`) flee from a threat they can see: a remembered attacker within `passiveFleeRadius`, the nearest monster within `passiveFleeRadius`, or a player within `waryPlayerRadius` who is sprinting or holding a sword or axe in the main hand. Leashed animals, animals riding or being ridden, and animals in love are skipped, a tamed animal does not treat its owner as a threat (tamed horses as well as `TamableAnimal`), and an animal whose vanilla panic or avoid goal is already running is left alone. The escape point is `fleeDistance` blocks from the animal along the direction away from the threat, and the animal is moved through its own navigation at the `fleeSpeed` multiplier; no attribute is changed and no sound is played. A flee lasts at least `minFleeTicks`, keeps going while a visible threat stays within `fleeStopDistance`, and stops when the threat is farther away. Nothing happens at pressure level 1; level 2 and up is the base behaviour and level 3 and up uses `waryPlayerRadiusHigh`.
+
+To keep the cost bounded and survive chunk unloads, the mechanic adds no goals to mobs. On every `fleeCheckTicks` it works from the players: for each player it queries the animals in a bounded box around the player and evaluates the nearest up to `maxAffectedAnimals`, and animals that are already fleeing are re-evaluated from a small active set on the same interval. Each evaluated animal queries monsters and players in its trigger radius (or the stop distance while fleeing) and checks line of sight with vanilla's `hasLineOfSight`. The level is taken when a flee starts and kept until it ends. The worst case is one bounded animal query per player per interval, with at most `maxAffectedAnimals` evaluations and one bounded monster and player query per evaluation; the cost grows with the number of players and the animals near them, not with the number of loaded animals. The flee options are documented in [docs/CONFIG.md](docs/CONFIG.md#flee).
 
 ### Memory and difficulty
 
@@ -100,7 +106,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config and the memory store
+                                 registers the config, the memory store and flee
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -120,9 +126,20 @@ src/main/java/io/github/zbvirus/smartmobs/
         Dimension.java            The dimension of a mob, reduced to the four cases of the rule
         MobDifficulty.java        Reads the facts for a mob on the server and keeps the mob's
                                   stored level up to date
+    flee/
+        FleeManager.java          The server-side pass: player queries, active flee states and
+                                  navigation; yields to vanilla panic and avoid goals
+        FleeRules.java            The pure threat, skip, destination and start/continue/stop rules
+        FleeTuning.java           The flee options of one pass, without Minecraft classes
+        FleeState.java            One animal's active flee and the level it started with
+        FleeAction.java           What one pass decided for an animal
+        ThreatCandidate.java      One possible threat with its facts, such as line of sight
+        ThreatKind.java           Remembered attacker, monster or player
 src/main/resources/fabric.mod.json
-src/test/java/                   Unit tests (JUnit 5, no server needed)
-src/gametest/                    Game tests and their own fabric.mod.json
+src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
+                                  flee rules in flee/FleeRulesTest
+src/gametest/                    Game tests and their own fabric.mod.json, including
+                                  FleeGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
