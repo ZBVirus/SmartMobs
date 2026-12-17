@@ -261,6 +261,32 @@ public final class ConfigOptions {
 	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
+	public static final ConfigOption.Bool THREAT_ENABLED = new ConfigOption.Bool("threat", "enabled", false);
+	public static final ConfigOption.Decimal THREAT_ARMOUR_WEIGHT = new ConfigOption.Decimal("threat",
+			"threatArmourWeight", 0.5, 0.0, 2.0);
+	public static final ConfigOption.Decimal THREAT_ALLY_WEIGHT = new ConfigOption.Decimal("threat", "threatAllyWeight", 0.5,
+			0.0, 2.0);
+	public static final ConfigOption.Decimal THREAT_BACK_OFF_MARGIN = new ConfigOption.Decimal("threat",
+			"threatBackOffMargin", 1.0, 0.0, 10.0);
+	public static final ConfigOption.Int THREAT_HESITATION_TICKS = new ConfigOption.Int("threat", "threatHesitationTicks", 40, 1,
+			1200);
+	public static final ConfigOption.Int THREAT_BACK_OFF_TICKS = new ConfigOption.Int("threat", "threatBackOffTicks", 60, 1,
+			1200);
+	public static final ConfigOption.Int THREAT_BACK_OFF_DISTANCE = new ConfigOption.Int("threat", "threatBackOffDistance", 10,
+			1, 64);
+	public static final ConfigOption.Int THREAT_COOLDOWN_TICKS = new ConfigOption.Int("threat", "threatCooldownTicks", 100, 0,
+			1200);
+	public static final ConfigOption.Int THREAT_ALLY_RADIUS = new ConfigOption.Int("threat", "threatAllyRadius", 12, 1, 64);
+	public static final ConfigOption.Int THREAT_ASSESS_RADIUS = new ConfigOption.Int("threat", "threatAssessRadius", 12, 1,
+			64);
+	public static final ConfigOption.Int THREAT_ASSESS_RADIUS_HIGH = new ConfigOption.Int("threat",
+			"threatAssessRadiusHigh", 16, 1, 64);
+	public static final ConfigOption.IntList THREAT_LEVELS = new ConfigOption.IntList("threat", "threatLevels",
+			List.of(3, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int THREAT_CHECK_TICKS = new ConfigOption.Int("threat", "threatCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_ASSESSED_MONSTERS = new ConfigOption.Int("threat", "maxAssessedMonsters", 16, 1,
+128);
+
 	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
 	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
@@ -272,7 +298,7 @@ public final class ConfigOptions {
 			List.of(2, 3), 1, 4, 2, true);
 	public static final ConfigOption.Int KITING_CHECK_TICKS = new ConfigOption.Int("kiting", "kitingCheckTicks", 20, 2, 200);
 	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
-			128);
+128);
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
@@ -332,6 +358,11 @@ public final class ConfigOptions {
 					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
+			.group("threat")
+			.add(THREAT_ENABLED, THREAT_ARMOUR_WEIGHT, THREAT_ALLY_WEIGHT, THREAT_BACK_OFF_MARGIN,
+					THREAT_HESITATION_TICKS, THREAT_BACK_OFF_TICKS, THREAT_BACK_OFF_DISTANCE, THREAT_COOLDOWN_TICKS,
+					THREAT_ALLY_RADIUS, THREAT_ASSESS_RADIUS, THREAT_ASSESS_RADIUS_HIGH, THREAT_LEVELS,
+					THREAT_CHECK_TICKS, MAX_ASSESSED_MONSTERS)
 			.group("kiting")
 			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
 					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
