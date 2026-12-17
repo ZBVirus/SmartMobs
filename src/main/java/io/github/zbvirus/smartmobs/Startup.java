@@ -11,6 +11,7 @@ import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
+import io.github.zbvirus.smartmobs.formation.BattleLinesManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
@@ -44,6 +45,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		PatrolManager.init();
 		NumbersManager.init();
 		VillageShelterManager.init();
+		BattleLinesManager.init();
 	}
 
 	/**

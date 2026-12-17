@@ -576,6 +576,21 @@ class ConfigLoaderTest {
 				    "villageShelterLevels": [2, 3],
 				    "villageShelterCheckTicks": 20,
 				    "maxAffectedVillagers": 16
+				  },
+				  "battleLines": {
+				    "enabled": true,
+				    "leaderRadius": 16,
+				    "leaderRadiusHigh": 24,
+				    "rangedStandoffDistance": 8,
+				    "rangedStandoffDistanceHigh": 12,
+				    "maxLineAllies": 4,
+				    "meleeCohesionEnabled": true,
+				    "cohesionRadius": 6,
+				    "battleLinesRadius": 24,
+				    "battleLinesSpeed": 1.1,
+				    "battleLinesLevels": [2, 3],
+				    "battleLinesCheckTicks": 20,
+				    "maxAffectedMonsters": 16
 				  }
 				}
 				""", text);
@@ -590,7 +605,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "patrol", "numbers", "villageShelter"),
+				"search", "patrol", "numbers", "villageShelter", "battleLines"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
