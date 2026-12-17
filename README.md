@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs flee and lets a fleeing animal alarm its herd. Reinforcements and retreat are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs flee and lets a fleeing animal alarm its herd. Retreat is not implemented yet, so its `enabled` option switches nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -32,6 +32,16 @@ The `revenge` package implements the mechanic described in [MECHANICS.md 3.1](do
 On the hit the mob sets the attacker as its target at once if it has no target, the attacker is a valid target (alive, present in the same level, allowed by vanilla's `canAttack` check, and not a creative or spectator player; in Minecraft 26.3 `canAttack` rejects spectators and a normal creative player through the player's invulnerable ability, and the mod also checks the player's game mode explicitly so the rule does not depend on that ability) and the mob can see the attacker. Re-acquiring uses the same validity, requires line of sight, and runs only when the mob has no target and the attacker is within the radius; vanilla's hurt-by-target goal keeps working and a mob that already has a target is not re-targeted. Revenge checks line of sight before every re-target, so it does not track a player through walls, and it changes behaviour only: no attributes, sounds or abilities.
 
 To avoid a scan of loaded mobs, the damage event records the mob in a per-server set of grudge holders and the interval pass checks only that set every `general.tickIntervalTicks`. A mob leaves the set when the grudge expires at exactly its memory time, when a later hit does not qualify, when it leaves the level or when the server stops. Cost, worst case: the set is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default), and each interval checks those entries with at most one entity lookup and one line-of-sight check each. A damaging hit costs one memory lookup and one line-of-sight check. The revenge options are documented in [docs/CONFIG.md](docs/CONFIG.md#revenge).
+
+### Reinforcements and leaders
+
+The `reinforcements` package implements the mechanic described in [MECHANICS.md 3.2](docs/MECHANICS.md#32-reinforcements). On the same whole-damage hit that revenge handles, a living mob hit by a living attacker (the direct attacker or a projectile shooter) alerts living mobs of the same entity type within `reinforcementRadius` of it. The pressure level is taken at the hit from the victim. Monsters alert at the first entry of `reinforcementsLevels` (2 by default) and above, and only if a living leader of the same type is within the radius, with the victim itself allowed to be the leader. Animals alert at the second entry of `fleeLevels` (3 by default) and above and need no leader, because a herd takes its alarm from the animal that was hit. Each candidate is shuffled and gets its own roll against `reinforcementChance` (`reinforcementChanceHigh` at the higher step), up to `maxReinforcements` (`maxReinforcementsHigh` at the higher step). Level 1 does nothing, and a type listed in `revenge.skippedTypes` is never alerted, never alerts others and is never made a leader.
+
+An alerted monster with no target, a valid attacker (the same rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only records the attacker and the attacker's position in its memory. An alerted monster is also registered with revenge's grudge set, so revenge can re-acquire the attacker when it sees it later. Animals only record the attacker and flee does the rest. An alert never starts another alert, so there is no chain reaction. When at least one monster is alerted, a leader within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; no new sound is added. Killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
+
+A leader is an ordinary monster of its type: it gets no stat, attribute or ability change. A share `leaderChance` of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above become leaders, with a custom name equal to their own vanilla display name (a zombie leader is named "Zombie") shown as a name tag. Fabric's `ServerEntityEvents.ALLOW_LOAD` event gives a `loadedFromDisk` flag in 26.3, so the chance is rolled only on a fresh spawn; a mob loaded from disk is recognised by its saved name and never rolled again, which keeps the decision stable across chunk unloads and loads. A monster whose custom name equals its own type's display name counts as a leader when it loads. The leader is given only a custom name and never `setPersistenceRequired()`: vanilla's name tag item sets persistence, but a custom name alone does not, so a leader despawns like other unnamed mobs of its kind without changing how other named mobs despawn. A player could name a monster the same way and make it a leader; it remains an ordinary mob and only gains the name tag. Animals never have leaders.
+
+Cost, worst case: one bounded entity query per damaging hit from a living attacker, a box of `reinforcementRadius` around the victim filtered to living mobs of the same type; the leader check is folded into the same query. At most the cap are alerted, each with one memory update and, for monsters, one line-of-sight and validity check. There is no per-tick work. The reinforcement options are documented in [docs/CONFIG.md](docs/CONFIG.md#reinforcements).
 
 ### Flee
 
@@ -120,7 +130,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config, the memory store, revenge and flee
+                                 registers the config, the memory store, revenge, leaders and flee
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -136,6 +146,16 @@ src/main/java/io/github/zbvirus/smartmobs/
         RevengeRules.java         The pure revenge rules: grudge level, target validity, hit
                                   targeting, expiry and re-acquire
         RevengeTuning.java        The revenge options of one hit or pass, without Minecraft classes
+    reinforcements/
+        ReinforcementsManager.java The server side: one bounded same-type query on the hit, memory
+                                  updates, immediate targeting and the leader alert sound
+        ReinforcementsRules.java  The pure reinforcement rules: alert level, leader requirement,
+                                  candidate selection, targeting and sound cooldown
+        ReinforcementsTuning.java The reinforcement options of one hit, without Minecraft classes
+        LeaderManager.java        Makes and recognises leaders from Fabric's entity load event
+        LeaderRules.java          The pure leader rules: display-name recognition and the once-only roll
+        AlertCandidate.java       One possible responder with the facts the rules need
+        LeaderCandidate.java      One possible leader with the facts the rules need
     memory/
         MobMemory.java            What one mob remembers, with the game time of each entry
         MemoryStore.java          The records of the running server, by mob UUID; creates and
@@ -161,11 +181,14 @@ src/main/java/io/github/zbvirus/smartmobs/
         AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
-                                  revenge rules in revenge/RevengeRulesTest, the flee rules in
+                                  revenge rules in revenge/RevengeRulesTest, the reinforcement rules
+                                  in reinforcements/ReinforcementsRulesTest and
+                                  reinforcements/LeaderRulesTest, the flee rules in
                                   flee/FleeRulesTest and the herd alarm rules in
                                   flee/HerdAlarmRulesTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
-                                  RevengeGameTest, FleeGameTest and HerdAlarmGameTest
+                                  RevengeGameTest, ReinforcementsGameTest, FleeGameTest and
+                                  HerdAlarmGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
