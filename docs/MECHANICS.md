@@ -436,15 +436,15 @@ It builds on retreat, which has a balance grade of 2 and has to share its target
 
 ### 4.8 Animals spread the alarm
 
-**Description.** When one animal starts to flee, other animals of the same type nearby also start to flee, even if they have not seen the threat. The herd reacts as a group. The effect fades after a short time and does not chain forever.
+**Description.** When one animal starts to flee, other animals of the same type nearby also start to flee, even if they have not seen the threat. Each newly alarmed animal then passes the alarm on to same-type animals it can see within a shorter hop distance, so the alarm can travel along a chain of animals that can see each other, any distance, until there is a gap with no visible herd-mate in range. The herd reacts as a group. The effect fades after a short time and a cooldown stops an animal being alarmed again.
 
 **How the player notices it.** You approach one cow and the whole field bolts. It is one of the most visible changes in the list.
 
-**Implementation sketch.** On flee start, query `Animal` entities of the same type in a radius and give them a short alarm memory or a direct flee trigger. Reuse the reinforcement query pattern. It needs a cap and a cooldown to avoid a permanent stampede.
+**Implementation sketch.** On a real flee start, query `Animal` entities of the same type in `herdAlarmRadius` and give them a short alarm memory or a direct flee trigger by distance only, up to `herdAlarmMax` nearest first. On each flee check pass after an animal was alarmed, that animal queries same-type animals within `herdAlarmHopDistance`, checks eye-to-eye line of sight with a vanilla raycast and alarms up to `herdAlarmMax` nearest visible ones; they pass it on in the following pass. The chain uses the same skipped-animal rules, pressure level and per-animal cooldown, so it cannot loop or re-trigger inside the cooldown. Alarmed animals never start another distance-only ring.
 
-**Main risks.** Hunting becomes harder. Large farms may constantly stampede. The alarm can spread through walls.
+**Main risks.** Hunting becomes harder. Large farms may constantly stampede. The first ring spreads through walls, and the alarm no longer stops after one radius: it travels as far as a line-of-sight chain of herd-mates reaches and stops where animals cannot see each other or no herd-mate is within the hop distance. Each alarmed animal costs one bounded query and up to `herdAlarmMax` line-of-sight checks on the next pass.
 
-**Suggested config.** `herdAlarmEnabled` (true), `herdAlarmRadius` (12), `herdAlarmMax` (8), `herdAlarmCooldownTicks` (100).
+**Suggested config.** `herdAlarmEnabled` (true), `herdAlarmRadius` (12), `herdAlarmHopDistance` (12), `herdAlarmMax` (8), `herdAlarmCooldownTicks` (100).
 
 **Grades.**
 
