@@ -209,6 +209,9 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_VILLAGERS = new ConfigOption.Int("villageShelter",
 			"maxAffectedVillagers", 16, 1, 128);
 
+	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
+	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -254,6 +257,8 @@ public final class ConfigOptions {
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
 					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
+			.group("safePathing")
+			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.build();
 
 	private ConfigOptions() {

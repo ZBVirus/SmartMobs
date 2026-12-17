@@ -31,6 +31,8 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.flee.SafePathCheck;
+import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
 
@@ -140,16 +142,17 @@ public final class NumbersManager {
 			stopAll(state);
 			return;
 		}
+		SafePathingTuning safeTuning = SafePathingTuning.from(ConfigManager.config());
 
 		state.cooldownUntil.entrySet().removeIf(entry -> !state.active.containsKey(entry.getKey()) && entry.getValue() <= now);
 		Set<UUID> evaluated = new HashSet<>();
-		updateActive(server, state, tuning, now, evaluated);
-		queryPlayers(server, state, tuning, now, evaluated);
+		updateActive(server, state, tuning, safeTuning, now, evaluated);
+		queryPlayers(server, state, tuning, safeTuning, now, evaluated);
 	}
 
 	/** Re-checks every monster that is backing off: end conditions and the destination on the same interval. */
-	private static void updateActive(MinecraftServer server, ServerState state, NumbersTuning tuning, long now,
-			Set<UUID> evaluated) {
+	private static void updateActive(MinecraftServer server, ServerState state, NumbersTuning tuning,
+			SafePathingTuning safeTuning, long now, Set<UUID> evaluated) {
 		for (Map.Entry<UUID, Active> entry : new ArrayList<>(state.active.entrySet())) {
 			UUID id = entry.getKey();
 			Active active = entry.getValue();
@@ -184,8 +187,11 @@ public final class NumbersManager {
 			evaluated.add(id);
 			mob.setTarget(null);
 			if (counts.hasPlayer()) {
+				ServerLevel level = (ServerLevel) mob.level();
+				boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, counts.nearestX, counts.nearestZ,
+						tuning.backoffDistance(), safeTuning);
 				NumbersRules.Destination destination = NumbersRules.destination(mob.getX(), mob.getZ(), counts.nearestX,
-						counts.nearestZ, tuning.backoffDistance());
+						counts.nearestZ, tuning.backoffDistance(), safeTuning.enabled(), dangerous);
 				active.targetX = destination.x();
 				active.targetZ = destination.z();
 				mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), tuning.backoffSpeed());
@@ -194,8 +200,8 @@ public final class NumbersManager {
 	}
 
 	/** Finds monsters near each player, one bounded query per player, capped per player. */
-	private static void queryPlayers(MinecraftServer server, ServerState state, NumbersTuning tuning, long now,
-			Set<UUID> evaluated) {
+	private static void queryPlayers(MinecraftServer server, ServerState state, NumbersTuning tuning,
+			SafePathingTuning safeTuning, long now, Set<UUID> evaluated) {
 		int radius = tuning.radius();
 		int cap = tuning.maxAffectedMobs();
 		double radiusSquared = (double) radius * radius;
@@ -221,13 +227,14 @@ public final class NumbersManager {
 				}
 				considered++;
 				evaluated.add(id);
-				evaluate(monster, state, tuning, now);
+				evaluate(monster, state, tuning, safeTuning, now);
 			}
 		}
 	}
 
 	/** Decides whether one monster starts a backoff now and moves it away from the nearest counted player. */
-	private static void evaluate(Mob monster, ServerState state, NumbersTuning tuning, long now) {
+	private static void evaluate(Mob monster, ServerState state, NumbersTuning tuning, SafePathingTuning safeTuning,
+			long now) {
 		if (!(monster.level() instanceof ServerLevel level)) {
 			return;
 		}
@@ -263,8 +270,10 @@ public final class NumbersManager {
 			return;
 		}
 
+		boolean[] dangerous = SafePathCheck.dangerousAngles(level, monster, counts.nearestX, counts.nearestZ,
+				tuning.backoffDistance(), safeTuning);
 		NumbersRules.Destination destination = NumbersRules.destination(monster.getX(), monster.getZ(), counts.nearestX,
-				counts.nearestZ, tuning.backoffDistance());
+				counts.nearestZ, tuning.backoffDistance(), safeTuning.enabled(), dangerous);
 		long endTime = now + tuning.backoffTicks();
 		state.active.put(id, new Active(monster, levelValue, endTime, destination.x(), destination.z()));
 		state.cooldownUntil.remove(id);

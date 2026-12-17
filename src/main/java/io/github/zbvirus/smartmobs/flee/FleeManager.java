@@ -68,6 +68,22 @@ public final class FleeManager {
 		}
 	}
 
+	/**
+	 * The target point of the animal's current flee, or null when it is not fleeing. Reads
+	 * the escape point chosen at the start of the flee, for game tests and diagnostics.
+	 */
+	public static HidePoint.Point fleeTarget(LivingEntity animal) {
+		if (animal == null) {
+			return null;
+		}
+		MinecraftServer server = animal.level().getServer();
+		if (server == null) {
+			return null;
+		}
+		Active active = BINDING.state(server).active.get(animal.getUUID());
+		return active == null ? null : new HidePoint.Point(active.state().targetX(), active.state().targetZ());
+	}
+
 	private static void onServerTick(MinecraftServer server) {
 		ServerState state = BINDING.state(server);
 		long now = server.overworld().getGameTime();
@@ -83,7 +99,8 @@ public final class FleeManager {
 		}
 
 		HerdAlarmTuning herdTuning = HerdAlarmTuning.from(ConfigManager.config());
-		runPass(server, state, tuning, herdTuning, now);
+		SafePathingTuning safeTuning = SafePathingTuning.from(ConfigManager.config());
+		runPass(server, state, tuning, herdTuning, safeTuning, now);
 	}
 
 	private static void stopAll(ServerState state) {
@@ -98,9 +115,9 @@ public final class FleeManager {
 	}
 
 	private static void runPass(MinecraftServer server, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning,
-			long now) {
+			SafePathingTuning safeTuning, long now) {
 		Set<UUID> evaluated = new HashSet<>();
-		processPending(state, tuning, herdTuning, now, evaluated);
+		processPending(state, tuning, herdTuning, safeTuning, now, evaluated);
 
 		// Animals that are already fleeing are re-evaluated even if no player is close.
 		List<Active> snapshot = new ArrayList<>(state.active.values());
@@ -110,7 +127,7 @@ public final class FleeManager {
 				state.active.remove(animal.getUUID());
 				continue;
 			}
-			evaluate(animal, state, tuning, herdTuning, now, evaluated);
+			evaluate(animal, state, tuning, herdTuning, safeTuning, now, evaluated);
 		}
 
 		int radius = tuning.queryRadius();
@@ -136,7 +153,7 @@ public final class FleeManager {
 					continue;
 				}
 				considered++;
-				evaluate(animal, state, tuning, herdTuning, now, evaluated);
+				evaluate(animal, state, tuning, herdTuning, safeTuning, now, evaluated);
 			}
 		}
 	}
@@ -146,8 +163,8 @@ public final class FleeManager {
 	 * line of sight within the hop distance. Animals alarmed here are queued for the next
 	 * pass, never for this one, so the alarm advances one step per flee check pass.
 	 */
-	private static void processPending(ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning, long now,
-			Set<UUID> evaluated) {
+	private static void processPending(ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning,
+			SafePathingTuning safeTuning, long now, Set<UUID> evaluated) {
 		Map<UUID, Pending> pending = state.pending;
 		state.pending = new HashMap<>();
 		if (pending.isEmpty()) {
@@ -170,7 +187,7 @@ public final class FleeManager {
 			}
 			Pending alarm = entry.getValue();
 			List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spreadChain(animal, active.state(), alarm.threatEye(),
-					herdTuning, tuning, now, state.active.keySet());
+					herdTuning, tuning, safeTuning, now, state.active.keySet());
 			for (HerdAlarm.Alarmed next : alarmed) {
 				Animal mate = next.animal();
 				UUID mateId = mate.getUUID();
@@ -191,8 +208,8 @@ public final class FleeManager {
 		}
 	}
 
-	private static void evaluate(Animal animal, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning, long now,
-			Set<UUID> evaluated) {
+	private static void evaluate(Animal animal, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning,
+			SafePathingTuning safeTuning, long now, Set<UUID> evaluated) {
 		UUID id = animal.getUUID();
 		evaluated.add(id);
 		Active active = state.active.get(id);
@@ -236,6 +253,12 @@ public final class FleeManager {
 					}
 					return HideSight.hiddenAngles(serverLevel, threatEye(serverLevel, threat), animal, threat.x(),
 							threat.z(), tuning.fleeDistance());
+				}, safeTuning.enabled(), threat -> {
+					if (!(animal.level() instanceof ServerLevel serverLevel)) {
+						return new boolean[HidePoint.CANDIDATE_COUNT];
+					}
+					return SafePathCheck.dangerousAngles(serverLevel, animal, threat.x(), threat.z(),
+							tuning.fleeDistance(), safeTuning);
 				});
 
 		switch (action.kind()) {
@@ -245,7 +268,7 @@ public final class FleeManager {
 				state.active.put(id, new Active(animal, action.state()));
 				animal.getNavigation().moveTo(action.state().targetX(), animal.getY(), action.state().targetZ(),
 						tuning.fleeSpeed());
-				spreadAlarm(animal, action, state, tuning, herdTuning, now, evaluated);
+				spreadAlarm(animal, action, state, tuning, herdTuning, safeTuning, now, evaluated);
 			}
 			case CONTINUE -> {
 				state.active.put(id, new Active(animal, action.state()));
@@ -260,7 +283,7 @@ public final class FleeManager {
 	}
 
 	private static void spreadAlarm(Animal animal, FleeAction action, ServerState state, FleeTuning tuning,
-			HerdAlarmTuning herdTuning, long now, Set<UUID> evaluated) {
+			HerdAlarmTuning herdTuning, SafePathingTuning safeTuning, long now, Set<UUID> evaluated) {
 		boolean startsAlarm = HerdAlarmRules.startsAlarm(action, herdTuning.baseLevel());
 		if (!AlarmSoundRules.sourceSpeaks(herdTuning.enabled(), startsAlarm)) {
 			return;
@@ -273,7 +296,7 @@ public final class FleeManager {
 		// The animal that saw the threat plays its own vanilla ambient sound as the herd alarm starts.
 		AlarmSounds.play(animal, now);
 		List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spread(animal, action.state(), action.threat(), threatEye,
-				herdTuning, tuning, now, state.active.keySet());
+				herdTuning, tuning, safeTuning, now, state.active.keySet());
 		for (HerdAlarm.Alarmed next : alarmed) {
 			Animal mate = next.animal();
 			UUID mateId = mate.getUUID();

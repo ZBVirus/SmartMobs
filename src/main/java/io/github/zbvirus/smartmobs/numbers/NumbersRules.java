@@ -1,5 +1,7 @@
 package io.github.zbvirus.smartmobs.numbers;
 
+import io.github.zbvirus.smartmobs.flee.HidePoint;
+
 /**
  * The pure "strength in numbers" rules: who is outnumbered given the two counts, the ally
  * rule at each pressure level, the backoff destination, the start and end conditions, the
@@ -71,24 +73,22 @@ public final class NumbersRules {
 	 * share a horizontal position the direction falls back to +X.
 	 */
 	public static Destination destination(double mobX, double mobZ, double playerX, double playerZ, double distance) {
+		return destination(mobX, mobZ, playerX, playerZ, distance, false, null);
+	}
+
+	/**
+	 * The backoff point chosen from the seven candidate points around the nearest counted
+	 * player, skipping dangerous destinations when {@code safePathing} is on. With safe
+	 * pathing off this is exactly the straight-away point.
+	 */
+	public static Destination destination(double mobX, double mobZ, double playerX, double playerZ, double distance,
+			boolean safePathing, boolean[] dangerous) {
 		if (distance <= 0.0) {
 			throw new IllegalArgumentException("The backoff distance must be positive: " + distance);
 		}
-		double dx = mobX - playerX;
-		double dz = mobZ - playerZ;
-		double length = Math.sqrt(dx * dx + dz * dz);
-		if (length < 1.0e-6) {
-			dx = 1.0;
-			dz = 0.0;
-			length = 1.0;
-		}
-
-		double unitX = dx / length;
-		double unitZ = dz / length;
-		if (length >= distance) {
-			return new Destination(mobX + unitX, mobZ + unitZ);
-		}
-		return new Destination(playerX + unitX * distance, playerZ + unitZ * distance);
+		HidePoint.Point point = HidePoint.choose(mobX, mobZ, playerX, playerZ, distance, false, null, safePathing,
+				dangerous);
+		return new Destination(point.x(), point.z());
 	}
 
 	/** The game time at which the cooldown of a backoff that timed out ends. */

@@ -73,17 +73,20 @@ public final class HidePoint {
 	 */
 	public static Point choose(double mobX, double mobZ, double threatX, double threatZ, double distance,
 			boolean tryToHide, boolean[] hidden) {
+		return choose(mobX, mobZ, threatX, threatZ, distance, tryToHide, hidden, false, null);
+	}
+
+	/**
+	 * The escape point selected from the seven candidates, skipping dangerous ones when
+	 * {@code safePathing} is on. Among the safe candidates the hiding preference is kept:
+	 * the first hidden safe candidate wins, otherwise the first safe candidate in order.
+	 * When every candidate is dangerous, or with {@code safePathing} off, the old
+	 * straight-away fallback applies.
+	 */
+	public static Point choose(double mobX, double mobZ, double threatX, double threatZ, double distance,
+			boolean tryToHide, boolean[] hidden, boolean safePathing, boolean[] dangerous) {
 		List<Point> candidates = candidates(mobX, mobZ, threatX, threatZ, distance);
-		if (!tryToHide) {
-			return candidates.get(0);
-		}
-
-		for (int i = 0; i < candidates.size(); i++) {
-			if (hidden != null && i < hidden.length && hidden[i]) {
-				return candidates.get(i);
-			}
-		}
-
-		return candidates.get(0);
+		int index = SafePath.chooseIndex(candidates.size(), tryToHide, hidden, safePathing, dangerous);
+		return candidates.get(index);
 	}
 }
