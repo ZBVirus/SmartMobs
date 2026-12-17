@@ -25,7 +25,8 @@
       "io.github.zbvirus.smartmobs.gametest.VillageShelterGameTest",
       "io.github.zbvirus.smartmobs.gametest.BattleLinesGameTest",
       "io.github.zbvirus.smartmobs.gametest.SunShelterGameTest",
-      "io.github.zbvirus.smartmobs.gametest.DangerAwarePathingGameTest"
+      "io.github.zbvirus.smartmobs.gametest.DangerAwarePathingGameTest",
+      "io.github.zbvirus.smartmobs.gametest.PlaceMemoryGameTest"
     ]
   },
   "depends": {
