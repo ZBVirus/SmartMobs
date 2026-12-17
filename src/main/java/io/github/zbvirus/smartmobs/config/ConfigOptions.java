@@ -202,6 +202,32 @@ public final class ConfigOptions {
 			200);
 	public static final ConfigOption.Int MAX_AFFECTED_MOBS = new ConfigOption.Int("numbers", "maxAffectedMobs", 16, 1, 128);
 
+	public static final ConfigOption.Bool PLACE_MEMORY_ENABLED = new ConfigOption.Bool("placeMemory", "enabled", true);
+	public static final ConfigOption.Int PLACE_MEMORY_RADIUS = new ConfigOption.Int("placeMemory", "placeMemoryRadius", 8, 1,
+			64);
+	public static final ConfigOption.Int PLACE_MEMORY_RADIUS_HIGH = new ConfigOption.Int("placeMemory",
+			"placeMemoryRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Int PLACE_MEMORY_DECAY_SECONDS = new ConfigOption.Int("placeMemory",
+			"placeMemoryDecaySeconds", 300, 1, 3600);
+	public static final ConfigOption.Int PLACE_MEMORY_DECAY_SECONDS_HIGH = new ConfigOption.Int("placeMemory",
+			"placeMemoryDecaySecondsHigh", 600, 1, 3600);
+	public static final ConfigOption.Int PLACE_MEMORY_THRESHOLD = new ConfigOption.Int("placeMemory",
+			"placeMemoryThreshold", 3, 1, 16);
+	public static final ConfigOption.Int PLACE_MEMORY_CHECK_TICKS = new ConfigOption.Int("placeMemory",
+			"placeMemoryCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int PLACE_MEMORY_CHECK_RADIUS = new ConfigOption.Int("placeMemory",
+			"placeMemoryCheckRadius", 16, 1, 64);
+	public static final ConfigOption.Decimal PLACE_MEMORY_SPEED = new ConfigOption.Decimal("placeMemory",
+			"placeMemorySpeed", 1.0, 0.5, 3.0);
+	public static final ConfigOption.Int PLACE_MEMORY_DETOUR_TICKS = new ConfigOption.Int("placeMemory",
+			"placeMemoryDetourTicks", 100, 1, 1200);
+	public static final ConfigOption.IntList PLACE_MEMORY_LEVELS = new ConfigOption.IntList("placeMemory",
+			"placeMemoryLevels", List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int MAX_REMEMBERED_SPOTS = new ConfigOption.Int("placeMemory", "maxRememberedSpots",
+			256, 1, 4096);
+	public static final ConfigOption.Int PLACE_MEMORY_MAX_AFFECTED_MONSTERS = new ConfigOption.Int("placeMemory",
+			"maxAffectedMonsters", 16, 1, 128);
+
 	public static final ConfigOption.Bool VILLAGE_SHELTER_ENABLED = new ConfigOption.Bool("villageShelter", "enabled", true);
 	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS = new ConfigOption.Int("villageShelter", "golemSearchRadius", 24, 1,
 			64);
@@ -261,6 +287,32 @@ public final class ConfigOptions {
 	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
+	public static final ConfigOption.Bool THREAT_ENABLED = new ConfigOption.Bool("threat", "enabled", false);
+	public static final ConfigOption.Decimal THREAT_ARMOUR_WEIGHT = new ConfigOption.Decimal("threat",
+			"threatArmourWeight", 0.5, 0.0, 2.0);
+	public static final ConfigOption.Decimal THREAT_ALLY_WEIGHT = new ConfigOption.Decimal("threat", "threatAllyWeight", 0.5,
+			0.0, 2.0);
+	public static final ConfigOption.Decimal THREAT_BACK_OFF_MARGIN = new ConfigOption.Decimal("threat",
+			"threatBackOffMargin", 1.0, 0.0, 10.0);
+	public static final ConfigOption.Int THREAT_HESITATION_TICKS = new ConfigOption.Int("threat", "threatHesitationTicks", 40, 1,
+			1200);
+	public static final ConfigOption.Int THREAT_BACK_OFF_TICKS = new ConfigOption.Int("threat", "threatBackOffTicks", 60, 1,
+			1200);
+	public static final ConfigOption.Int THREAT_BACK_OFF_DISTANCE = new ConfigOption.Int("threat", "threatBackOffDistance", 10,
+			1, 64);
+	public static final ConfigOption.Int THREAT_COOLDOWN_TICKS = new ConfigOption.Int("threat", "threatCooldownTicks", 100, 0,
+			1200);
+	public static final ConfigOption.Int THREAT_ALLY_RADIUS = new ConfigOption.Int("threat", "threatAllyRadius", 12, 1, 64);
+	public static final ConfigOption.Int THREAT_ASSESS_RADIUS = new ConfigOption.Int("threat", "threatAssessRadius", 12, 1,
+			64);
+	public static final ConfigOption.Int THREAT_ASSESS_RADIUS_HIGH = new ConfigOption.Int("threat",
+			"threatAssessRadiusHigh", 16, 1, 64);
+	public static final ConfigOption.IntList THREAT_LEVELS = new ConfigOption.IntList("threat", "threatLevels",
+			List.of(3, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int THREAT_CHECK_TICKS = new ConfigOption.Int("threat", "threatCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_ASSESSED_MONSTERS = new ConfigOption.Int("threat", "maxAssessedMonsters", 16, 1,
+128);
+
 	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
 	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
@@ -272,7 +324,7 @@ public final class ConfigOptions {
 			List.of(2, 3), 1, 4, 2, true);
 	public static final ConfigOption.Int KITING_CHECK_TICKS = new ConfigOption.Int("kiting", "kitingCheckTicks", 20, 2, 200);
 	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
-			128);
+128);
 
 	public static final ConfigOption.Bool COVER_APPROACH_ENABLED = new ConfigOption.Bool("coverApproach", "enabled", false);
 	public static final ConfigOption.Int COVER_SEARCH_RADIUS = new ConfigOption.Int("coverApproach", "coverSearchRadius", 8, 1,
@@ -342,6 +394,11 @@ public final class ConfigOptions {
 			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
 					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
 					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS)
+			.group("placeMemory")
+			.add(PLACE_MEMORY_ENABLED, PLACE_MEMORY_RADIUS, PLACE_MEMORY_RADIUS_HIGH, PLACE_MEMORY_DECAY_SECONDS,
+					PLACE_MEMORY_DECAY_SECONDS_HIGH, PLACE_MEMORY_THRESHOLD, PLACE_MEMORY_CHECK_TICKS,
+					PLACE_MEMORY_CHECK_RADIUS, PLACE_MEMORY_SPEED, PLACE_MEMORY_DETOUR_TICKS, PLACE_MEMORY_LEVELS,
+					MAX_REMEMBERED_SPOTS, PLACE_MEMORY_MAX_AFFECTED_MONSTERS)
 			.group("villageShelter")
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
@@ -356,6 +413,11 @@ public final class ConfigOptions {
 					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
+			.group("threat")
+			.add(THREAT_ENABLED, THREAT_ARMOUR_WEIGHT, THREAT_ALLY_WEIGHT, THREAT_BACK_OFF_MARGIN,
+					THREAT_HESITATION_TICKS, THREAT_BACK_OFF_TICKS, THREAT_BACK_OFF_DISTANCE, THREAT_COOLDOWN_TICKS,
+					THREAT_ALLY_RADIUS, THREAT_ASSESS_RADIUS, THREAT_ASSESS_RADIUS_HIGH, THREAT_LEVELS,
+					THREAT_CHECK_TICKS, MAX_ASSESSED_MONSTERS)
 			.group("kiting")
 			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
 					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)

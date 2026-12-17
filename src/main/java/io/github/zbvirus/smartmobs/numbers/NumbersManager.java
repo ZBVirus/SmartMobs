@@ -33,6 +33,7 @@ import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
 
@@ -190,8 +191,11 @@ public final class NumbersManager {
 				ServerLevel level = (ServerLevel) mob.level();
 				boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, counts.nearestX, counts.nearestZ,
 						tuning.backoffDistance(), safeTuning);
+				PlaceMemoryManager.markBlockedAngles(mob, active.level, counts.nearestX, counts.nearestZ,
+						tuning.backoffDistance(), now, dangerous);
 				NumbersRules.Destination destination = NumbersRules.destination(mob.getX(), mob.getZ(), counts.nearestX,
-						counts.nearestZ, tuning.backoffDistance(), safeTuning.enabled(), dangerous);
+						counts.nearestZ, tuning.backoffDistance(),
+						safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 				active.targetX = destination.x();
 				active.targetZ = destination.z();
 				mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), tuning.backoffSpeed());
@@ -272,8 +276,11 @@ public final class NumbersManager {
 
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, monster, counts.nearestX, counts.nearestZ,
 				tuning.backoffDistance(), safeTuning);
+		PlaceMemoryManager.markBlockedAngles(monster, levelValue, counts.nearestX, counts.nearestZ,
+				tuning.backoffDistance(), now, dangerous);
 		NumbersRules.Destination destination = NumbersRules.destination(monster.getX(), monster.getZ(), counts.nearestX,
-				counts.nearestZ, tuning.backoffDistance(), safeTuning.enabled(), dangerous);
+				counts.nearestZ, tuning.backoffDistance(),
+				safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 		long endTime = now + tuning.backoffTicks();
 		state.active.put(id, new Active(monster, levelValue, endTime, destination.x(), destination.z()));
 		state.cooldownUntil.remove(id);
