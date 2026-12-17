@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 
+import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
@@ -87,6 +88,9 @@ public final class RevengeManager {
 		MobMemory memory = MemoryStore.memory(victim);
 		boolean visible = victim.hasLineOfSight(attacker);
 
+		// A new hit from a living attacker clears a giving-up cooldown and restarts the chase.
+		ChaseManager.clearGiveUpOnHit(mob);
+
 		// Every living mob remembers its attacker, animals included, for flee, reinforcements and revenge.
 		memory.rememberAttacker(attacker.getUUID(), now);
 		if (visible) {
@@ -117,13 +121,15 @@ public final class RevengeManager {
 			state.grudges.put(id, mob);
 			boolean attackerValid = attackerValid(mob, attacker);
 			boolean hasTarget = mob.getTarget() != null;
-			if (!RetreatManager.isRetreating(mob) && RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
+			if (!RetreatManager.isRetreating(mob) && !ChaseManager.isGivingUp(mob, now)
+					&& RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
 				mob.setTarget(attacker);
 			}
 		}
 
 		// The same hit drives reinforcements; the event is registered only once.
 		ReinforcementsManager.onHit(mob, attacker, now);
+		ChaseManager.onHit(mob, now);
 	}
 
 	/**
@@ -208,9 +214,9 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target or is retreating is left alone; revenge only
-			// re-acquires when there is no target and the mob is not retreating.
-			if (mob.getTarget() != null || RetreatManager.isRetreating(mob)) {
+			// A mob that already has a target, is retreating or is still in the cooldown of a
+			// chase it gave up is left alone; revenge only re-acquires when there is no target.
+			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || ChaseManager.isGivingUp(mob, now)) {
 				continue;
 			}
 
