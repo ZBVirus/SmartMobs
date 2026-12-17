@@ -15,6 +15,7 @@ import io.github.zbvirus.smartmobs.formation.BattleLinesManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
@@ -48,6 +49,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		VillageShelterManager.init();
 		BattleLinesManager.init();
 		SunShelterManager.init();
+		PlaceMemoryManager.init();
 	}
 
 	/**

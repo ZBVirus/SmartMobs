@@ -30,6 +30,7 @@ import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
@@ -220,11 +221,12 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target, is retreating or recovering, is patrolling, is backing off or is
-			// still in the cooldown of a chase it gave up is left alone; revenge only re-acquires when there is
-			// no target. isRetreating covers the recovery state too.
+			// A mob that already has a target, is retreating or recovering, is patrolling, is backing off, is
+			// detouring around a remembered danger spot or is still in the cooldown of a chase it gave up is left
+			// alone; revenge only re-acquires when there is no target. isRetreating covers the recovery state too.
 			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || PatrolManager.isPatrolling(mob)
-					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)) {
+					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)
+					|| PlaceMemoryManager.isDetouring(mob)) {
 				continue;
 			}
 
