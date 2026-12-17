@@ -605,6 +605,22 @@ class ConfigLoaderTest {
 				  "safePathing": {
 				    "enabled": true,
 				    "safePathMaxDrop": 3
+				  },
+				  "threat": {
+				    "enabled": false,
+				    "threatArmourWeight": 0.5,
+				    "threatAllyWeight": 0.5,
+				    "threatBackOffMargin": 1.0,
+				    "threatHesitationTicks": 40,
+				    "threatBackOffTicks": 60,
+				    "threatBackOffDistance": 10,
+				    "threatCooldownTicks": 100,
+				    "threatAllyRadius": 12,
+				    "threatAssessRadius": 12,
+				    "threatAssessRadiusHigh": 16,
+				    "threatLevels": [3, 4],
+				    "threatCheckTicks": 20,
+				    "maxAssessedMonsters": 16
 				  }
 				}
 				""", text);
@@ -619,7 +635,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "patrol", "numbers", "villageShelter", "battleLines", "sunShelter", "safePathing"),
+				"search", "patrol", "numbers", "villageShelter", "battleLines", "sunShelter", "safePathing", "threat"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

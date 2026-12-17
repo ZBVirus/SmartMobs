@@ -32,6 +32,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
+import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
 /**
  * Runs the revenge mechanic on the server: records the attacker in each damaged mob's
@@ -220,7 +221,8 @@ public final class RevengeManager {
 			// A mob that already has a target, is retreating, is patrolling, is backing off or is still in the
 			// cooldown of a chase it gave up is left alone; revenge only re-acquires when there is no target.
 			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || PatrolManager.isPatrolling(mob)
-					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)) {
+					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)
+					|| ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob)) {
 				continue;
 			}
 
