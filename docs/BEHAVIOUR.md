@@ -112,15 +112,12 @@ Exceptions a player will notice:
 
 ## Not implemented
 
-These mechanics are designed in `docs/MECHANICS.md` section 4 but not built yet. The order is the comparison table of section 5, and the default is what section 6 recommends when each is built.
+Two mechanics from `docs/MECHANICS.md` section 4 are not planned for this mod because they break the behaviour-only rule (rule 1 of [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md)): one would give passive mobs a new attack, and the other would make a creeper explode on purpose and destroy blocks.
 
-| Mechanic | What it would do | Recommended default when built |
+| Mechanic | What it would do | Why it is not planned |
 |---|---|---|
-| Parents defend young | Hitting a baby animal makes nearby adults of the same species attack the attacker. | Off |
-| Advancing under cover | A mob with a target approaches behind cover, then breaks cover to attack. | Off, until the cover search is shown not to stall mobs |
-| Mobbing: breaching obstacles | A creeper in a group with the same target blows open a wall or block in the group's way. | Off, unless a server asks for it |
-
-None of these mechanics or their option names exists in the config file yet; the numbers in `docs/MECHANICS.md` are suggestions.
+| Parents defend young | Hitting a baby animal makes nearby adults of the same species attack the attacker. | It gives passive mobs a new attack, which breaks the behaviour-only rule (rule 1). |
+| Mobbing: breaching obstacles | A creeper in a group with the same target blows open a wall or block in the group's way. | It makes a creeper explode on purpose and destroy blocks, which breaks the behaviour-only rule (rule 1). |
 
 ## Turning a mechanic off or tuning it
 

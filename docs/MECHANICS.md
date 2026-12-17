@@ -892,14 +892,16 @@ Sorted by final score, highest first. Final score = weighted score + adjustment.
 
 ## 6. Recommendations
 
+Status note: Parents defend young and Mobbing: breaching obstacles are not planned for this mod because they break rule 1 of `docs/DESIGN-PRINCIPLES.md` (a new attack for passive mobs; a deliberate explosion that destroys blocks). The other mechanics below are built, and hide and ambush and dodging projectiles stay off by default.
+
 1. Add "Animals spread the alarm" first. It has the highest final score (4.00), is visible and believable, and needs only a cap and a cooldown.
 2. Then add "Alarm calls you can hear" (3.95). It is cheap and safe, but it only supports other behaviours, so it should follow the behaviours it makes readable.
 3. Then add "Giving up" (3.80, tied with reinforcements) and "Searching the last-seen position" (3.65). Both are low risk and testable. The search also needs the line-of-sight check listed under revenge in 3.1.
 4. Add "Patrolling the last-seen area" (3.45) after the search. It builds directly on the same memory and should share its timeout.
 5. Keep revenge, reinforcements and flee on by default. Build them with a clear role for revenge against vanilla `HurtByTargetGoal` and with the line-of-sight check built in. Keep retreat on by default only if the boss filter and the rule for the revenge conflict are built in from the start. Without them, retreat should be off by default.
-6. Make these optional and off by default: parents defend young, hide and ambush, dodging projectiles, keeping distance, threat assessment, and mobbing breaching. They are unfair, easy to misread, damage terrain, or all three.
+6. Make these optional and off by default where built: hide and ambush, dodging projectiles, keeping distance and threat assessment. They are unfair, easy to misread, or both. Parents defend young and mobbing breaching are not planned because they break rule 1 (see the note above).
 7. Make these optional but on by default: flanking, front and back line, strength in numbers, villagers run to golems, shelter from sunlight, place memory and danger-aware pathing. Each changes a core behaviour and needs a toggle. Advancing under cover should start off until the cover search is shown not to stall mobs.
-8. Leave pack hunting until flanking exists. Its final score is 3.05 after the adjustment, and it is a narrower version of flanking. Leave retreating to recover until retreat is built and plays well. Leave hide and ambush and dodging projectiles out for now. Hide and ambush has a balance grade of 1. Dodging is 2.75 and fragile. Mobbing breaching is 3.05 and destroys terrain, so keep it off unless a server asks for it.
+8. Pack hunting (3.05 after the adjustment) followed flanking, as its narrower version, and retreating to recover followed retreat once it was solid. Hide and ambush and dodging projectiles are built and stay off by default: hide and ambush has a balance grade of 1, and dodging is 2.75 and fragile. Mobbing breaching is not planned because it destroys terrain and breaks rule 1.
 
 ## 7. Open questions
 
