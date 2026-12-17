@@ -40,6 +40,7 @@ import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -346,6 +347,7 @@ public final class FlankManager {
 	 */
 	private static boolean isYielding(Mob mob, long now) {
 		return RetreatManager.isRetreating(mob)
+				|| PlaceMemoryManager.isDetouring(mob)
 				|| SearchManager.isSearching(mob)
 				|| PatrolManager.isPatrolling(mob)
 				|| NumbersManager.isBackingOff(mob)

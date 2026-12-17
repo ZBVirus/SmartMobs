@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 
 /**
  * The server side of the herd alarm. The first ring is one bounded distance-only query
@@ -95,8 +96,11 @@ final class HerdAlarm {
 				: new boolean[HidePoint.CANDIDATE_COUNT];
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mate, threatX, threatZ, fleeTuning.fleeDistance(),
 				safeTuning);
+		PlaceMemoryManager.markBlockedAngles(mate, levelValue, threatX, threatZ, fleeTuning.fleeDistance(), now,
+				dangerous);
 		return HerdAlarmRules.alarmedState(levelValue, now, fleeTuning.minFleeTicks(), mate.getX(), mate.getZ(),
-				threatX, threatZ, fleeTuning.fleeDistance(), tryToHide, hidden, safeTuning.enabled(), dangerous);
+				threatX, threatZ, fleeTuning.fleeDistance(), tryToHide, hidden,
+				safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 	}
 
 	/**

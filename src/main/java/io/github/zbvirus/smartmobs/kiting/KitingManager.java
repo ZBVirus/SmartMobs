@@ -33,6 +33,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -181,8 +182,10 @@ public final class KitingManager {
 			int maxDistance = tuning.maxDistanceFor(active.level);
 			boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, target.getX(), target.getZ(), maxDistance,
 					safeTuning);
+			PlaceMemoryManager.markBlockedAngles(mob, active.level, target.getX(), target.getZ(), maxDistance, now,
+					dangerous);
 			KitingRules.Destination destination = KitingRules.destination(mob.getX(), mob.getZ(), target.getX(),
-					target.getZ(), maxDistance, safeTuning.enabled(), dangerous);
+					target.getZ(), maxDistance, safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 			if (destination == null) {
 				state.active.remove(id);
 				if (alive && inLevel) {
@@ -262,8 +265,10 @@ public final class KitingManager {
 		int maxDistance = tuning.maxDistanceFor(levelValue);
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, monster, target.getX(), target.getZ(), maxDistance,
 				safeTuning);
+		PlaceMemoryManager.markBlockedAngles(monster, levelValue, target.getX(), target.getZ(), maxDistance, now,
+				dangerous);
 		KitingRules.Destination destination = KitingRules.destination(monster.getX(), monster.getZ(), target.getX(),
-				target.getZ(), maxDistance, safeTuning.enabled(), dangerous);
+				target.getZ(), maxDistance, safeTuning.enabled() || PlaceMemoryManager.isEnabled(), dangerous);
 		if (destination == null) {
 			return;
 		}

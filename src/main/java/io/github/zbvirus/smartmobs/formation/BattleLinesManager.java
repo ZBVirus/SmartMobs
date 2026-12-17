@@ -31,6 +31,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Member;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Point;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Selection;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 
 /**
@@ -123,12 +124,12 @@ public final class BattleLinesManager {
 		}
 
 		Set<UUID> handled = new HashSet<>();
-		updateActive(server, state, tuning, handled);
-		queryPlayers(server, state, tuning, handled);
+		updateActive(server, state, tuning, now, handled);
+		queryPlayers(server, state, tuning, now, handled);
 	}
 
 	/** Re-checks every monster being steered: end conditions and the destination on the same interval. */
-	private static void updateActive(MinecraftServer server, ServerState state, BattleLinesTuning tuning,
+	private static void updateActive(MinecraftServer server, ServerState state, BattleLinesTuning tuning, long now,
 			Set<UUID> handled) {
 		for (Map.Entry<UUID, Active> entry : new ArrayList<>(state.active.entrySet())) {
 			UUID id = entry.getKey();
@@ -204,6 +205,14 @@ public final class BattleLinesManager {
 			}
 
 			handled.add(id);
+			if (point != null && PlaceMemoryManager.isBlockedFor(mob, active.level, point.x(), point.z(), now)) {
+				// Skip a destination inside an active danger spot of the monster's type.
+				state.active.remove(id);
+				if (alive && inLevel) {
+					mob.getNavigation().stop();
+				}
+				continue;
+			}
 			if (point != null) {
 				mob.getNavigation().moveTo(point.x(), mob.getY(), point.z(), tuning.battleLinesSpeed());
 			}
@@ -211,7 +220,7 @@ public final class BattleLinesManager {
 	}
 
 	/** Finds monsters near each player, one bounded query per player, capped per player. */
-	private static void queryPlayers(MinecraftServer server, ServerState state, BattleLinesTuning tuning,
+	private static void queryPlayers(MinecraftServer server, ServerState state, BattleLinesTuning tuning, long now,
 			Set<UUID> handled) {
 		int radius = tuning.battleLinesRadius();
 		double radiusSquared = (double) radius * radius;
@@ -238,13 +247,14 @@ public final class BattleLinesManager {
 				}
 				considered++;
 				handled.add(id);
-				evaluate(level, monster, state, tuning);
+				evaluate(level, monster, state, tuning, now);
 			}
 		}
 	}
 
 	/** Decides whether one monster joins a formation now and moves it to its point. */
-	private static void evaluate(ServerLevel level, Monster monster, ServerState state, BattleLinesTuning tuning) {
+	private static void evaluate(ServerLevel level, Monster monster, ServerState state, BattleLinesTuning tuning,
+			long now) {
 		UUID id = monster.getUUID();
 		int entityId = monster.getId();
 		if (state.active.containsKey(id)) {
@@ -312,6 +322,9 @@ public final class BattleLinesManager {
 			point = BattleLinesRules.meleeCentrePoint(target.getX(), target.getZ(), selection.melee(), entityId);
 		}
 
+		if (PlaceMemoryManager.isBlockedFor(monster, levelValue, point.x(), point.z(), now)) {
+			return;
+		}
 		state.active.put(id, new Active(monster, levelValue, ranged));
 		monster.getNavigation().moveTo(point.x(), monster.getY(), point.z(), tuning.battleLinesSpeed());
 	}

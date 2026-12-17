@@ -40,6 +40,7 @@ import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 
 /**
  * Runs the flee mechanic on the server without adding goals to mobs. On an interval it
@@ -246,6 +247,7 @@ public final class FleeManager {
 
 		boolean continuation = active != null;
 		List<ThreatCandidate> candidates = candidates(animal, tuning, level, continuation, now);
+		boolean skipDangerous = safeTuning.enabled() || PlaceMemoryManager.isEnabled();
 		FleeAction action = FleeRules.decide(active == null ? null : active.state(), now, level, candidates, animal.getX(),
 				animal.getZ(), tuning, threat -> {
 					if (!(animal.level() instanceof ServerLevel serverLevel)) {
@@ -253,12 +255,15 @@ public final class FleeManager {
 					}
 					return HideSight.hiddenAngles(serverLevel, threatEye(serverLevel, threat), animal, threat.x(),
 							threat.z(), tuning.fleeDistance());
-				}, safeTuning.enabled(), threat -> {
+				}, skipDangerous, threat -> {
 					if (!(animal.level() instanceof ServerLevel serverLevel)) {
 						return new boolean[HidePoint.CANDIDATE_COUNT];
 					}
-					return SafePathCheck.dangerousAngles(serverLevel, animal, threat.x(), threat.z(),
+					boolean[] dangerous = SafePathCheck.dangerousAngles(serverLevel, animal, threat.x(), threat.z(),
 							tuning.fleeDistance(), safeTuning);
+					PlaceMemoryManager.markBlockedAngles(animal, level, threat.x(), threat.z(), tuning.fleeDistance(), now,
+							dangerous);
+					return dangerous;
 				});
 
 		switch (action.kind()) {
