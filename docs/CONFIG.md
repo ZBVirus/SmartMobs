@@ -19,6 +19,7 @@ The file as it is created:
     "schemaVersion": 1,
     "tickIntervalTicks": 10,
     "worldStageDays": [8, 24, 48],
+    "worldAgeStepDays": 24,
     "levelRefreshTicks": 200
   },
   "revenge": {
@@ -27,8 +28,10 @@ The file as it is created:
     "revengeRadius": 32,
     "grudgeMemorySecondsHigh": 90,
     "revengeRadiusHigh": 48,
+    "grudgeMemorySecondsMax": 180,
+    "revengeRadiusMax": 64,
     "revengeLevels": [2, 3],
-    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
+    "skippedTypes": ["minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"]
   },
   "reinforcements": {
     "enabled": true,
@@ -38,7 +41,13 @@ The file as it is created:
     "reinforcementsLevels": [2, 3],
     "reinforcementChanceHigh": 0.9,
     "maxReinforcementsHigh": 8,
-    "leaderChance": 0.1,
+    "reinforcementChanceMax": 1.0,
+    "maxReinforcementsMax": 12,
+    "reinforcementChanceNoLeader": 0.5,
+    "maxReinforcementsNoLeader": 2,
+    "leaderChance": 0.05,
+    "leaderChanceMax": 0.3,
+    "mixedGroupsFromStage": 3,
     "reinforcementAlertSoundCooldownTicks": 40
   },
   "retreat": {
@@ -124,6 +133,7 @@ Shared by every mechanic. The group is `general`.
 | `schemaVersion` | The version of the file's layout. Raise it only as the documentation of a newer version says. A file with a newer version than this build reads is replaced. | `1` | `1` |
 | `tickIntervalTicks` | How many server ticks pass between two runs of the shared periodic pass of the mechanics. 20 ticks are one second. | 1 to 200 | 10 |
 | `worldStageDays` | The first game day of world stages 2, 3 and 4, in that order. Stage 1 is everything before the first entry. | Three whole numbers, each from 0 to 100000, each greater than the one before | `[8, 24, 48]` |
+| `worldAgeStepDays` | How many game days past the last entry of `worldStageDays` add one age step. The age step starts at `worldStage - 1` (0 in stage 1, 1 in stage 2, 2 in stage 3, 3 in stage 4) and rises without limit with this many days per step. It raises only numbers that are already options, up to their maxima, and never changes the pressure level (see [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md) rule 5). | 1 to 1000 | `24` |
 | `levelRefreshTicks` | How old a mob's stored pressure level may be, in server ticks, before it is computed again the next time a mechanic asks for it. 20 ticks are one second. The level is never computed on its own; it is only computed when a mechanic asks for it and the stored level is at least this old. A behaviour keeps the level it started with until it ends. | 20 to 1200 | `200` |
 
 The world stages and the pressure levels they lead to are described in [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md). The default days are starting points and have not been playtested.
@@ -157,30 +167,38 @@ The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 | `revengeRadius` | Radius in blocks within which the attacker is re-acquired at the base step. | 1 to 64 | `32` |
 | `grudgeMemorySecondsHigh` | How long a grudge lasts at the stronger step (the second entry of `revengeLevels` and up), in seconds. | 1 to 300 | `90` |
 | `revengeRadiusHigh` | Radius in blocks within which the attacker is re-acquired at the stronger step. | 1 to 64 | `48` |
+| `grudgeMemorySecondsMax` | The memory time the stronger step grows to as the world's age step rises from 3 to 11 (rule 5). | 1 to 300 | `180` |
+| `revengeRadiusMax` | The radius the stronger step grows to as the world's age step rises from 3 to 11 (rule 5). | 1 to 64 | `64` |
 | `revengeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the stronger memory time and radius. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
-| `skippedTypes` | Entity ids that never take a grudge, in namespace:path form. Defaults to the Wither and the Warden, the boss and brain-based mobs of rule 8. | A list of entity ids, each in namespace:path form such as `minecraft:zombie`; an empty list is allowed | `["minecraft:wither", "minecraft:warden"]` |
+| `skippedTypes` | Entity ids that never take a grudge, never alert, never alert others and are never made a leader, in namespace:path form. Defaults to the Wither and the Warden, the boss and brain-based mobs of rule 8, and the Zombified Piglin, which is neutral and whose anger works differently. | A list of entity ids, each in namespace:path form such as `minecraft:zombie`; an empty list is allowed | `["minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"]` |
 
 ### Reinforcements
 
-The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, mobs of the same entity type within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit. Monsters alert only at the first entry of `reinforcementsLevels` (2 by default) and above, and only when a living leader of the same type is within the radius; the victim itself may be the leader. Animals alert at the first entry of `fleeLevels` (1 by default) and above and need no leader. Each candidate is shuffled and gets its own roll against `reinforcementChance` (`reinforcementChanceHigh` at the second entry of `reinforcementsLevels` and above), up to `maxReinforcements` (`maxReinforcementsHigh` at the higher step). Monsters do nothing at level 1, and a type listed in `revenge.skippedTypes` is never alerted, never alerts others and is never made a leader.
+The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, nearby mobs within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit, and the world's age step is taken at the same moment. Monsters of the same type are alerted even without a leader, with `reinforcementChanceNoLeader` and up to `maxReinforcementsNoLeader`. With a living leader within the radius (of any type; only a zombie can be a leader) the chance is `reinforcementChance` and the cap `maxReinforcements`, and at the second entry of `reinforcementsLevels` and above the high chance and cap apply, growing with the age step toward `reinforcementChanceMax` and `maxReinforcementsMax`. From world stage `mixedGroupsFromStage` and with a leader within the radius, the alert reaches monsters of every type within the radius, not only the same type. Animals alert at the first entry of `fleeLevels` (1 by default) and above, need no leader and stay same-type. Each candidate is shuffled and gets its own roll against the chance. Monsters do nothing at level 1, and a type listed in `revenge.skippedTypes` is never alerted and never alerts others.
 
-A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, a leader of the victim's type within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
+A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works, keeping the age step taken at the hit. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, the nearest living leader within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
 
-A leader is an ordinary monster with no stat or ability change. A share `leaderChance` of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above are made leaders: their custom name is set to their own vanilla display name (a zombie leader is named "Zombie") and the name tag is shown. The decision is made once, from the entity load event's fresh-spawn flag, and is never rolled again when a chunk loads; a loaded monster whose custom name equals its own type's display name counts as a leader. A leader is given only a custom name and no persistence flag, so it despawns like the other mobs of its kind; vanilla's name tag item is what normally sets persistence on a named mob. Animals never have leaders. A player can name a monster the same way and make it a leader; that only makes it a named mob and does not change its stats.
+A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPiglin` and whose `SPAWN_REINFORCEMENTS_CHANCE` attribute has the `minecraft:leader_zombie_bonus` modifier. The game adds the modifier, with a max health modifier of the same id, when its own roll makes a leader; the modifiers are saved with the mob. The mod never names mobs, and a custom name never makes a leader; a mob named by an earlier build is an ordinary named mob. As the exception to rule 1 in the design principles, when a zombie (including a husk, drowned or zombie villager) spawns fresh at the first entry of `reinforcementsLevels` or above, on Normal or Hard difficulty (never on Easy), and the game did not already make it a leader, the mod rolls the extra chance `min(leaderChanceMax, leaderChance * ageStep)` at the world's age step. On success it applies the same two attribute modifiers with the same id and the same random ranges, sets the mob to break doors and sets its health to the maximum. A new world has age step 0 and so gets only the game's own leaders; a mob loaded from disk is never rolled again. Animals never have leaders.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the reinforcements mechanic runs. When false, nothing is alerted and no new leaders are made. | `true` or `false` | `true` |
-| `reinforcementRadius` | Radius in blocks around the mob that was hit in which same-type mobs are candidates and a same-type leader enables a monster alert. | 1 to 64 | `16` |
-| `reinforcementChance` | Chance for each candidate at the base step (the first entry of `reinforcementsLevels` up to the step before the second entry). | 0.0 to 1.0 | `0.75` |
-| `maxReinforcements` | Cap on responders at the base step. | 1 to 128 | `6` |
+| `reinforcementRadius` | Radius in blocks around the mob that was hit in which candidate mobs are alerted and a living leader of any type enables a monster alert or mixed groups. | 1 to 64 | `16` |
+| `reinforcementChance` | Chance for each candidate at the base step (the first entry of `reinforcementsLevels` up to the step before the second entry) when a leader is within the radius. | 0.0 to 1.0 | `0.75` |
+| `maxReinforcements` | Cap on responders at the base step when a leader is within the radius. | 1 to 128 | `6` |
 | `reinforcementsLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the higher chance and cap. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
-| `reinforcementChanceHigh` | Chance for each candidate at the stronger step (the second entry of `reinforcementsLevels` and up). | 0.0 to 1.0 | `0.9` |
-| `maxReinforcementsHigh` | Cap on responders at the stronger step. | 1 to 128 | `8` |
-| `leaderChance` | Share of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above that become leaders. | 0.0 to 1.0 | `0.1` |
+| `reinforcementChanceHigh` | Chance for each candidate at the stronger step (the second entry of `reinforcementsLevels` and up) when a leader is within the radius. The high value grows with the age step toward `reinforcementChanceMax`. | 0.0 to 1.0 | `0.9` |
+| `maxReinforcementsHigh` | Cap on responders at the stronger step when a leader is within the radius. The high value grows with the age step toward `maxReinforcementsMax`. | 1 to 128 | `8` |
+| `reinforcementChanceMax` | The chance the stronger step grows to as the world's age step rises from 3 to 11 (rule 5). | 0.0 to 1.0 | `1.0` |
+| `maxReinforcementsMax` | The cap the stronger step grows to as the world's age step rises from 3 to 11 (rule 5). | 1 to 128 | `12` |
+| `reinforcementChanceNoLeader` | Chance for each same-type candidate when no leader is within the radius. | 0.0 to 1.0 | `0.5` |
+| `maxReinforcementsNoLeader` | Cap on same-type responders when no leader is within the radius. | 1 to 128 | `2` |
+| `leaderChance` | Base extra chance that a fresh zombie spawn at the first entry of `reinforcementsLevels` or above becomes a leader, multiplied by the world's age step. | 0.0 to 1.0 | `0.05` |
+| `leaderChanceMax` | Cap on the extra leader chance as the world ages. | 0.0 to 1.0 | `0.30` |
+| `mixedGroupsFromStage` | World stage from which a leader within the radius lets a monster alert reach monsters of every type, not only the same type. | 1 to 4 | `3` |
 | `reinforcementAlertSoundCooldownTicks` | Minimum time between two alert sounds played by one leader, in server ticks. 20 ticks are one second. | 0 to 1200 | `40` |
 
-Reinforcements also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never alerted and never alerts others, and is never made a leader. A list of its own is not added.
+Reinforcements also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never alerted and never alerts others, and is never made a leader. A list of its own is not added. The default includes `minecraft:zombified_piglin`, because it is neutral and its anger works differently.
 
 ### Retreat
 
@@ -249,11 +267,11 @@ The file is read twice at most per server session: once when the server has star
 
 `tickIntervalTicks` bounds the cost of retreat. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. The cost grows with the number of monsters that take damage and the number that are retreating, not with the number of loaded monsters, and there are no goals added to mobs.
 
-`tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` or `grudgeMemorySeconds` as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
+`tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` growing toward `grudgeMemorySecondsMax`, or `grudgeMemorySeconds`, as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates. It never runs from an alarm start (an alarmed animal does not chain), and alarmed animals are not evaluated again in the same pass. In one pass at most `maxAffectedAnimals` per player can start a flee, so the worst case is one such query per new flee start, at most `maxAffectedAnimals` queries per player per `fleeCheckTicks`, each affecting at most `herdAlarmMax` animals. There is no per-tick work.
 
-Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, filtered to living mobs of the same entity type. The leader check is folded into that same query, so there is no second query. At most `maxReinforcements` responders (or `maxReinforcementsHigh` at the stronger step) are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by the same-type mobs loaded inside that box, affecting at most the cap; in a dense farm every hit can pay one such query. A leader sound adds no query.
+Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, over living mobs of every type, so that a zombie leader of any type is found and mixed groups can be considered. The leader check and the candidates are folded into that same query, so there is no second query. At most the applicable cap responders are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by all living mobs loaded inside that box, affecting at most the cap (at most `maxReinforcementsMax` at the strongest and oldest step); in a dense farm every hit can pay one such query. A leader sound adds no query. The extra leader roll runs only when a fresh zombie is added to the world, with no entity query: it reads the zombie's pressure level, world stage and age step and rolls one random number.
 
 ## Code
 
