@@ -29,11 +29,12 @@ import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 
 /**
- * The herd alarm on a real server. Every test puts a wall between the animal that sees the
- * zombie and the herd, so the herd only moves because the alarm reached it, through the
- * wall. Most tests set the clock to midnight (level 2); the test of a flee start at level 1
- * sets noon. The two radius tests use their own test environments because they reload the
- * config with a smaller alarm radius.
+ * The herd alarm on a real server. The tests put a wall between the animal that sees the
+ * zombie and the herd, so the herd only moves because the alarm reached it: the first ring
+ * reaches through the wall by distance, and the chain then travels between herd-mates that
+ * can see each other. Most tests set the clock to midnight (level 2); the test of a flee
+ * start at level 1 sets noon. The radius and chain tests use their own test environments
+ * because they reload the config with a smaller alarm radius.
  */
 public class HerdAlarmGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
@@ -52,7 +53,7 @@ public class HerdAlarmGameTest {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
 		Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
-		buildWall(context);
+		buildWallAt(context, 3);
 		Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
 		spawnUnarmedPlayer(context, firstCow, 3, 3);
 		context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
@@ -71,7 +72,7 @@ public class HerdAlarmGameTest {
 		setClock(context, NOON_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
 		Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
-		buildWall(context);
+		buildWallAt(context, 3);
 		Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
 		spawnUnarmedPlayer(context, firstCow, 3, 3);
 		context.assertTrue(MobDifficulty.level(firstCow) == 1, "Noon of the first day should be level 1");
@@ -95,7 +96,7 @@ public class HerdAlarmGameTest {
 		setClock(context, MIDNIGHT_OF_DAY);
 		context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
 		Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
-		buildWall(context);
+		buildWallAt(context, 3);
 		Mob pig = context.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(4, 0, 3));
 		spawnUnarmedPlayer(context, firstCow, 3, 3);
 		context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
@@ -113,18 +114,15 @@ public class HerdAlarmGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_RADIUS, skyAccess = true, maxTicks = 240)
-	public void animalOutsideTheAlarmRadiusDoesNotMove(GameTestHelper context) throws IOException {
+	@GameTest(environment = HERD_RADIUS, skyAccess = true, maxTicks = 900)
+	public void animalOutsideTheAlarmRadiusDoesNotMove(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
-		Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
-		String original = Files.readString(file, StandardCharsets.UTF_8);
-		try {
-			setHerdAlarmRadius(context, file, 3);
-
+		withHerdAlarmRadius(context, 3, (file, original) -> {
 			Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
 			Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
-			buildWall(context);
+			buildWallAt(context, 3);
 			Mob nearCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
+			buildWallAt(context, 5);
 			Mob farCow = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 0, 6));
 			spawnUnarmedPlayer(context, firstCow, 3, 3);
 			context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
@@ -134,69 +132,171 @@ public class HerdAlarmGameTest {
 			double nearStart = nearCow.distanceTo(zombie);
 			double farStartX = farCow.getX();
 			double farStartZ = farCow.getZ();
-			context.runAfterDelay(100, () -> {
+			finishLater(context, 100, file, original, () -> {
 				double nearMove = nearCow.distanceTo(zombie) - nearStart;
 				double farMove = Math.hypot(farCow.getX() - farStartX, farCow.getZ() - farStartZ);
 				double farX = farCow.getX();
 				double farZ = farCow.getZ();
-				restoreConfig(context, file, original);
 				context.assertTrue(nearMove > 0.5, "The cow inside the radius should be alarmed and move away");
-				context.assertTrue(farMove < 0.5, "A cow outside the alarm radius must not move. Moved from (" + farStartX
-						+ ", " + farStartZ + ") to (" + farX + ", " + farZ + ")");
-				context.succeed();
+				context.assertTrue(farMove < 0.5, "A cow outside the alarm radius with no line of sight to a herd-mate "
+						+ "must not move. Moved from (" + farStartX + ", " + farStartZ + ") to (" + farX + ", " + farZ + ")");
 			});
-		} catch (IOException | RuntimeException | Error e) {
-			restoreConfig(context, file, original);
-			throw e;
-		}
+		});
 	}
 
-	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 240)
-	public void alarmedAnimalDoesNotAlarmBeyondOneRadius(GameTestHelper context) throws IOException {
+	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	public void alarmChainsToAVisibleCowBeyondTheFirstRadius(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
-		Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
-		String original = Files.readString(file, StandardCharsets.UTF_8);
-		try {
-			setHerdAlarmRadius(context, file, 3);
-
+		withHerdAlarmRadius(context, 3, (file, original) -> {
 			Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
 			Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
-			buildWall(context);
-			Mob alarmedCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
+			buildWallAt(context, 3);
+			Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
 			Mob thirdCow = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 0, 2));
 			spawnUnarmedPlayer(context, firstCow, 3, 3);
 			context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
-			context.assertTrue(firstCow.distanceToSqr(alarmedCow) <= 9.0, "The alarmed cow should be inside the radius");
-			context.assertTrue(alarmedCow.distanceToSqr(thirdCow) <= 9.0,
-					"The third cow should be inside the alarmed cow's radius");
-			context.assertTrue(firstCow.distanceToSqr(thirdCow) > 9.0, "The third cow should be outside the first cow's radius");
+			context.assertTrue(firstCow.distanceToSqr(secondCow) <= 9.0, "The second cow should be inside the radius");
+			context.assertTrue(secondCow.distanceToSqr(thirdCow) <= 144.0,
+					"The third cow should be inside the second cow's hop distance");
+			context.assertTrue(firstCow.distanceToSqr(thirdCow) > 9.0,
+					"The third cow should be outside the first cow's radius");
 
-			double alarmedStart = alarmedCow.distanceTo(zombie);
+			double firstStart = firstCow.distanceTo(zombie);
+			double secondStart = secondCow.distanceTo(zombie);
+			double thirdStart = thirdCow.distanceTo(zombie);
+			finishLater(context, 120, file, original, () -> {
+				double firstMove = firstCow.distanceTo(zombie) - firstStart;
+				double secondMove = secondCow.distanceTo(zombie) - secondStart;
+				double thirdMove = thirdCow.distanceTo(zombie) - thirdStart;
+				context.assertTrue(firstMove > 0.5, "The cow that sees the zombie should move away from it");
+				context.assertTrue(secondMove > 0.5, "The alarmed cow should move away from the threat");
+				context.assertTrue(thirdMove > 0.5,
+						"The third cow should be alarmed along the line-of-sight chain and move away. Move: " + thirdMove);
+			});
+		});
+	}
+
+	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	public void alarmDoesNotCrossAWallBetweenHerdMates(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		withHerdAlarmRadius(context, 3, (file, original) -> {
+			Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+			Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
+			buildWallAt(context, 3);
+			Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
+			buildWallAt(context, 5);
+			Mob thirdCow = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(6, 0, 2));
+			spawnUnarmedPlayer(context, firstCow, 3, 3);
+			context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
+			context.assertTrue(firstCow.distanceToSqr(thirdCow) > 9.0,
+					"The third cow should be outside the first cow's radius");
+
+			double secondStart = secondCow.distanceTo(zombie);
 			double thirdStartX = thirdCow.getX();
 			double thirdStartZ = thirdCow.getZ();
-			context.runAfterDelay(100, () -> {
-				double alarmedMove = alarmedCow.distanceTo(zombie) - alarmedStart;
+			finishLater(context, 120, file, original, () -> {
+				double secondMove = secondCow.distanceTo(zombie) - secondStart;
 				double thirdMove = Math.hypot(thirdCow.getX() - thirdStartX, thirdCow.getZ() - thirdStartZ);
 				double thirdX = thirdCow.getX();
 				double thirdZ = thirdCow.getZ();
-				restoreConfig(context, file, original);
-				context.assertTrue(alarmedMove > 0.5, "The alarmed cow should move away from the threat");
+				context.assertTrue(secondMove > 0.5, "The second cow should be alarmed by the first ring");
 				context.assertTrue(thirdMove < 0.5,
-						"An alarmed cow must not alarm another cow, so the third cow must stay put. Moved from ("
-								+ thirdStartX + ", " + thirdStartZ + ") to (" + thirdX + ", " + thirdZ + ")");
-				context.succeed();
+						"The wall must block the chain, so the third cow must stay put. Moved from (" + thirdStartX + ", "
+								+ thirdStartZ + ") to (" + thirdX + ", " + thirdZ + ")");
 			});
-		} catch (IOException | RuntimeException | Error e) {
-			restoreConfig(context, file, original);
-			throw e;
-		}
+		});
 	}
 
-	/** A stone wall between the cow that sees the zombie (x 0..2) and the herd (x 4..7). */
-	private static void buildWall(GameTestHelper context) {
+	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	public void alarmChainsAlongFiveCowsInALine(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		withHerdAlarmRadius(context, 2, (file, original) -> {
+			Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+			Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
+			buildWallAt(context, 3);
+			List<Mob> herd = new ArrayList<>();
+			herd.add(context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 2)));
+			herd.add(context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 4)));
+			herd.add(context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 6)));
+			herd.add(context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(5, 0, 6)));
+			spawnUnarmedPlayer(context, firstCow, 3, 3);
+			context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
+			context.assertTrue(firstCow.distanceToSqr(herd.get(0)) <= 4.0,
+					"The first herd-mate should be inside the first radius");
+			context.assertTrue(firstCow.distanceToSqr(herd.get(1)) > 4.0,
+					"The later cows should be beyond the first radius");
+
+			List<Double> startDistances = new ArrayList<>();
+			startDistances.add((double) firstCow.distanceTo(zombie));
+			for (Mob cow : herd) {
+				startDistances.add((double) cow.distanceTo(zombie));
+			}
+			finishLater(context, 180, file, original, () -> {
+				context.assertTrue(firstCow.distanceTo(zombie) - startDistances.get(0) > 0.5,
+						"The cow that sees the zombie should move away from it");
+				for (int i = 0; i < herd.size(); i++) {
+					Mob cow = herd.get(i);
+					double move = cow.distanceTo(zombie) - startDistances.get(i + 1);
+					context.assertTrue(move > 0.5, "Cow " + (i + 2) + " should be reached by the chain and move away. Move: "
+							+ move);
+				}
+			});
+		});
+	}
+
+	/** Runs a test body while the herd alarm radius is changed, restoring the file and lock afterwards. */
+	private static void withHerdAlarmRadius(GameTestHelper context, int radius, ConfigBody body) {
+		ConfigTestLock.acquire(context, () -> {
+			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
+			String original = null;
+			try {
+				original = Files.readString(file, StandardCharsets.UTF_8);
+				setHerdAlarmRadius(context, file, radius);
+				body.run(file, original);
+			} catch (Throwable e) {
+				try {
+					if (original != null) {
+						restoreConfig(context, file, original);
+					}
+				} finally {
+					ConfigTestLock.release();
+				}
+				if (e instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (e instanceof Error error) {
+					throw error;
+				}
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
+	private static void finishLater(GameTestHelper context, int delay, Path file, String original, Runnable assertions) {
+		context.runAfterDelay(delay, () -> {
+			try {
+				assertions.run();
+				context.succeed();
+			} finally {
+				try {
+					restoreConfig(context, file, original);
+				} finally {
+					ConfigTestLock.release();
+				}
+			}
+		});
+	}
+
+	@FunctionalInterface
+	private interface ConfigBody {
+		void run(Path file, String original) throws Exception;
+	}
+
+	/** A stone wall across the whole test structure at the given x, three blocks high. */
+	private static void buildWallAt(GameTestHelper context, int x) {
 		for (int z = 0; z < 8; z++) {
 			for (int y = 0; y <= 2; y++) {
-				context.setBlock(new BlockPos(3, y, z), Blocks.STONE);
+				context.setBlock(new BlockPos(x, y, z), Blocks.STONE);
 			}
 		}
 	}

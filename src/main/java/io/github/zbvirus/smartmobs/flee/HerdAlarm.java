@@ -1,6 +1,7 @@
 package io.github.zbvirus.smartmobs.flee;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,16 +10,19 @@ import java.util.UUID;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 
 /**
- * The server side of the herd alarm: one bounded query around the animal that just started
- * to flee, then the pure {@link HerdAlarmRules} decide which herd-mates are alarmed.
- * Distance only: no line of sight is checked, because the alarm is a signal from a
- * herd-mate rather than knowledge of the threat.
+ * The server side of the herd alarm. The first ring is one bounded distance-only query
+ * around the animal that just started to flee. Each animal that was alarmed in the previous
+ * pass then gets one bounded query of its own and alarms visible herd-mates within
+ * {@code herdAlarmHopDistance}, so the alarm travels along a line-of-sight chain.
  */
 final class HerdAlarm {
 	private HerdAlarm() {
@@ -29,17 +33,10 @@ final class HerdAlarm {
 	}
 
 	/**
-	 * Alarms the herd-mates of a fleeing animal, if the alarm is enabled and runs at the
-	 * animal's level. At most one bounded entity query is made and at most
-	 * {@code tuning.max()} animals are alarmed.
-	 *
-	 * @param source       the animal that just started fleeing
-	 * @param sourceState  its flee state
-	 * @param threat       the threat it is fleeing from
-	 * @param tuning       the herd alarm options
-	 * @param fleeTuning   the flee options
-	 * @param now          the current game time
-	 * @param activeIds    the animals that are already fleeing
+	 * Alarms the herd-mates of a fleeing animal by distance, if the alarm is enabled and
+	 * runs at the animal's level. At most one bounded entity query is made and at most
+	 * {@code tuning.max()} animals are alarmed. No line of sight is checked, because the
+	 * alarm is a signal from a herd-mate rather than knowledge of the threat.
 	 */
 	static List<Alarmed> spread(Animal source, FleeState sourceState, ThreatCandidate threat, HerdAlarmTuning tuning,
 			FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
@@ -64,7 +61,7 @@ final class HerdAlarm {
 			candidates.add(new AlarmCandidate(id, mate.getType() == source.getType(), source.distanceToSqr(mate),
 					activeIds.contains(id),
 					FleeRules.skipped(mate.isLeashed(), mate.isPassenger(), mate.isVehicle(), mate.isInLove(), false),
-					FleeManager.hasVanillaEscapeGoal(mate), memory.nextAlarmTime()));
+					FleeManager.hasVanillaEscapeGoal(mate), memory.nextAlarmTime(), true));
 		}
 
 		List<AlarmCandidate> chosen = HerdAlarmRules.choose(candidates, tuning, now);
@@ -83,5 +80,80 @@ final class HerdAlarm {
 		}
 
 		return alarmed;
+	}
+
+	/**
+	 * Passes an alarm on from one animal that was alarmed in the previous pass to the
+	 * same-type animals it can see within {@code herdAlarmHopDistance}, up to
+	 * {@code tuning.max()} of them, nearest first. At most one bounded entity query and at
+	 * most {@code tuning.max()} eye-to-eye line-of-sight raycasts are made. The alarmed
+	 * animals flee from the threat position of the animal that alarmed the source.
+	 */
+	static List<Alarmed> spreadChain(Animal source, FleeState sourceState, double threatX, double threatZ,
+			HerdAlarmTuning tuning, FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
+		if (!tuning.enabled() || !fleeTuning.enabled() || sourceState.level() < tuning.baseLevel()) {
+			return List.of();
+		}
+		if (!(source.level() instanceof ServerLevel level)) {
+			return List.of();
+		}
+
+		double hop = tuning.hopDistance();
+		AABB box = source.getBoundingBox().inflate(hop);
+		List<Animal> animals = new ArrayList<>(
+				level.getEntitiesOfClass(Animal.class, box, animal -> animal != source && animal.isAlive() && !animal.isRemoved()));
+
+		List<AlarmCandidate> reachable = new ArrayList<>();
+		Map<UUID, Animal> byId = new HashMap<>();
+		for (Animal mate : animals) {
+			UUID id = mate.getUUID();
+			MobMemory memory = MemoryStore.memory(mate);
+			AlarmCandidate candidate = new AlarmCandidate(id, mate.getType() == source.getType(),
+					source.distanceToSqr(mate), activeIds.contains(id),
+					FleeRules.skipped(mate.isLeashed(), mate.isPassenger(), mate.isVehicle(), mate.isInLove(), false),
+					FleeManager.hasVanillaEscapeGoal(mate), memory.nextAlarmTime(), false);
+			if (HerdAlarmRules.chainEligibleWithoutSight(candidate, tuning, now)) {
+				byId.put(id, mate);
+				reachable.add(candidate);
+			}
+		}
+		reachable.sort(Comparator.comparingDouble(AlarmCandidate::distanceSq)
+				.thenComparing(candidate -> candidate.id().toString()));
+
+		List<AlarmCandidate> visible = new ArrayList<>();
+		for (int i = 0; i < reachable.size() && i < tuning.max(); i++) {
+			AlarmCandidate candidate = reachable.get(i);
+			if (canSee(source, byId.get(candidate.id()))) {
+				visible.add(new AlarmCandidate(candidate.id(), candidate.sameType(), candidate.distanceSq(),
+						candidate.alreadyFleeing(), candidate.skipped(), candidate.vanillaEscape(),
+						candidate.nextAlarmTime(), true));
+			}
+		}
+
+		List<AlarmCandidate> chosen = HerdAlarmRules.chooseChain(visible, tuning, now);
+		if (chosen.isEmpty()) {
+			return List.of();
+		}
+
+		List<Alarmed> alarmed = new ArrayList<>(chosen.size());
+		for (AlarmCandidate candidate : chosen) {
+			Animal mate = byId.get(candidate.id());
+			MobMemory memory = MemoryStore.memory(mate);
+			memory.setNextAlarmTime(HerdAlarmRules.nextAlarmTime(now, tuning.cooldownTicks()));
+			FleeState state = HerdAlarmRules.alarmedState(sourceState.level(), now, fleeTuning.minFleeTicks(), mate.getX(),
+					mate.getZ(), threatX, threatZ, fleeTuning.fleeDistance());
+			alarmed.add(new Alarmed(mate, state));
+		}
+
+		return alarmed;
+	}
+
+	/** Vanilla block raycast from the source's eyes to the other animal's eyes. */
+	private static boolean canSee(Animal source, Animal other) {
+		Vec3 from = source.getEyePosition();
+		Vec3 to = other.getEyePosition();
+		HitResult hit = source.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+				source));
+		return hit.getType() == HitResult.Type.MISS;
 	}
 }

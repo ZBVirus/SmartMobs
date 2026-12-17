@@ -44,9 +44,51 @@ public final class HerdAlarmRules {
 	}
 
 	/**
-	 * Whether an animal's flee start also alarms the herd. Only a real flee start can alarm,
-	 * and only at or above the herd alarm's own base pressure level. An animal that is itself
-	 * only alarmed never starts an alarm, so a stampede cannot chain.
+	 * Whether a herd-mate can be alarmed by the chain: same type, inside
+	 * {@code herdAlarmHopDistance}, visible, not already fleeing, not skipped by flee, not
+	 * running a vanilla escape goal, and past its alarm cooldown.
+	 */
+	public static boolean chainEligible(AlarmCandidate candidate, HerdAlarmTuning tuning, long now) {
+		return candidate.visible() && chainEligibleWithoutSight(candidate, tuning, now);
+	}
+
+	/**
+	 * The chain eligibility checks other than line of sight, so the server can check sight
+	 * only for the nearest candidates and keep the raycasts bounded by the cap.
+	 */
+	public static boolean chainEligibleWithoutSight(AlarmCandidate candidate, HerdAlarmTuning tuning, long now) {
+		if (!tuning.enabled()) {
+			return false;
+		}
+		if (!candidate.sameType() || candidate.alreadyFleeing() || candidate.skipped() || candidate.vanillaEscape()) {
+			return false;
+		}
+		if (now < candidate.nextAlarmTime()) {
+			return false;
+		}
+		double hop = tuning.hopDistance();
+		return candidate.distanceSq() <= hop * hop;
+	}
+
+	/**
+	 * The animals one alarmed animal passes the alarm on to: the chain-eligible ones that it
+	 * can see, nearest first, at most {@code tuning.max()}.
+	 */
+	public static List<AlarmCandidate> chooseChain(List<AlarmCandidate> candidates, HerdAlarmTuning tuning,
+			long now) {
+		return candidates.stream()
+				.filter(candidate -> chainEligible(candidate, tuning, now))
+				.sorted(Comparator.comparingDouble(AlarmCandidate::distanceSq)
+						.thenComparing(candidate -> candidate.id().toString()))
+				.limit(tuning.max())
+				.toList();
+	}
+
+	/**
+	 * Whether an animal's flee start also alarms the herd by distance. Only a real flee
+	 * start can alarm, and only at or above the herd alarm's own base pressure level. An
+	 * animal that is itself only alarmed never starts a distance-only ring; it passes the
+	 * alarm on by line of sight instead.
 	 */
 	public static boolean startsAlarm(FleeAction action, int alarmBaseLevel) {
 		return action.kind() == FleeAction.Kind.START && action.state() != null && !action.state().alarmed()

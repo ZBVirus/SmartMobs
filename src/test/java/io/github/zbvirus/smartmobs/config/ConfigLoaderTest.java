@@ -495,6 +495,7 @@ class ConfigLoaderTest {
 				  "herdAlarm": {
 				    "enabled": true,
 				    "herdAlarmRadius": 12,
+				    "herdAlarmHopDistance": 12,
 				    "herdAlarmMax": 8,
 				    "herdAlarmCooldownTicks": 100,
 				    "herdAlarmLevels": [2]
@@ -783,6 +784,7 @@ class ConfigLoaderTest {
 
 		assertTrue(defaults.get(ConfigOptions.HERD_ALARM_ENABLED));
 		assertEquals(12, defaults.get(ConfigOptions.HERD_ALARM_RADIUS));
+		assertEquals(12, defaults.get(ConfigOptions.HERD_ALARM_HOP_DISTANCE));
 		assertEquals(8, defaults.get(ConfigOptions.HERD_ALARM_MAX));
 		assertEquals(100, defaults.get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS));
 		assertEquals(List.of(2), defaults.get(ConfigOptions.HERD_ALARM_LEVELS));
@@ -791,6 +793,9 @@ class ConfigLoaderTest {
 		assertEquals("herdAlarmRadius", ConfigOptions.HERD_ALARM_RADIUS.key());
 		assertEquals(1, ConfigOptions.HERD_ALARM_RADIUS.min());
 		assertEquals(64, ConfigOptions.HERD_ALARM_RADIUS.max());
+		assertEquals("herdAlarmHopDistance", ConfigOptions.HERD_ALARM_HOP_DISTANCE.key());
+		assertEquals(1, ConfigOptions.HERD_ALARM_HOP_DISTANCE.min());
+		assertEquals(64, ConfigOptions.HERD_ALARM_HOP_DISTANCE.max());
 		assertEquals("herdAlarmMax", ConfigOptions.HERD_ALARM_MAX.key());
 		assertEquals(1, ConfigOptions.HERD_ALARM_MAX.min());
 		assertEquals(128, ConfigOptions.HERD_ALARM_MAX.max());
@@ -808,15 +813,17 @@ class ConfigLoaderTest {
 		writeDefaultsChanged(
 				"herdAlarm.enabled", "false",
 				"herdAlarm.herdAlarmRadius", "99",
+				"herdAlarm.herdAlarmHopDistance", "99",
 				"herdAlarm.herdAlarmMax", "0",
 				"herdAlarm.herdAlarmCooldownTicks", "5000",
 				"herdAlarm.herdAlarmLevels", "[1, 2]");
 
 		LoadResult corrected = ConfigLoader.load(file(), SCHEMA);
 
-		assertEquals(4, corrected.config().correctionCount());
+		assertEquals(5, corrected.config().correctionCount());
 		assertFalse(corrected.config().get(ConfigOptions.HERD_ALARM_ENABLED));
 		assertEquals(64, corrected.config().get(ConfigOptions.HERD_ALARM_RADIUS), "clamped to the maximum");
+		assertEquals(64, corrected.config().get(ConfigOptions.HERD_ALARM_HOP_DISTANCE), "clamped to the maximum");
 		assertEquals(1, corrected.config().get(ConfigOptions.HERD_ALARM_MAX), "clamped to the minimum");
 		assertEquals(1200, corrected.config().get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS), "clamped to the maximum");
 		assertEquals(List.of(2), corrected.config().get(ConfigOptions.HERD_ALARM_LEVELS), "wrong length uses the default");

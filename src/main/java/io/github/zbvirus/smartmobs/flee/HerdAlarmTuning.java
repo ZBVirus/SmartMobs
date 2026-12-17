@@ -10,14 +10,19 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  *
  * @param enabled        whether the herd alarm is on
  * @param radius         how far from the fleeing animal herd-mates are alarmed, in blocks
+ * @param hopDistance    how far an alarmed animal may pass the alarm on to a visible herd-mate, in blocks
  * @param max            how many herd-mates one alarm may affect
  * @param cooldownTicks  how long an alarmed animal must wait before it can be alarmed again
  * @param levels         the lowest pressure level at which the alarm runs, held as one entry
  */
-public record HerdAlarmTuning(boolean enabled, int radius, int max, int cooldownTicks, List<Integer> levels) {
+public record HerdAlarmTuning(boolean enabled, int radius, int hopDistance, int max, int cooldownTicks,
+		List<Integer> levels) {
 	public HerdAlarmTuning {
 		if (radius < 1) {
 			throw new IllegalArgumentException("The herd alarm radius must be at least 1: " + radius);
+		}
+		if (hopDistance < 1) {
+			throw new IllegalArgumentException("The herd alarm hop distance must be at least 1: " + hopDistance);
 		}
 		if (max < 1) {
 			throw new IllegalArgumentException("The herd alarm cap must be at least 1: " + max);
@@ -34,7 +39,8 @@ public record HerdAlarmTuning(boolean enabled, int radius, int max, int cooldown
 	/** Reads the herd alarm options from the loaded config. */
 	public static HerdAlarmTuning from(SmartMobsConfig config) {
 		return new HerdAlarmTuning(config.get(ConfigOptions.HERD_ALARM_ENABLED),
-				config.get(ConfigOptions.HERD_ALARM_RADIUS), config.get(ConfigOptions.HERD_ALARM_MAX),
+				config.get(ConfigOptions.HERD_ALARM_RADIUS), config.get(ConfigOptions.HERD_ALARM_HOP_DISTANCE),
+				config.get(ConfigOptions.HERD_ALARM_MAX),
 				config.get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS), config.get(ConfigOptions.HERD_ALARM_LEVELS));
 	}
 
