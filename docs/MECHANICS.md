@@ -620,13 +620,15 @@ It builds on retreat, which has a balance grade of 2 and has to share its target
 
 **Description.** A chase ends after a time or distance limit. The mob stops, looks around, and returns to normal behaviour. It does not follow a player across the world forever. This is a quality-of-life rule more than a combat trick.
 
+**Difficulty.** Pressure levels 1 and 2 use the base limits `giveUpSeconds` (30) and `giveUpDistance` (48): a chase ends when the target has been followed for longer than the time limit, or is farther than the distance limit from where the mob was when the chase started. Level 3 and up uses `giveUpSecondsHigh` (60) and `giveUpDistanceHigh` (96), and level 4 and up uses `giveUpSecondsMax` (120) and `giveUpDistanceMax` (192). `giveUpLevels` ([3, 4]) holds the lowest level of each step; the base step runs at every level below the first entry, so giving up also applies at level 1 to vanilla chases. The level is taken when the chase starts and kept until it ends. Its reason is the surroundings and the world's age: a predator or a patrol gives up when the chase has dragged too far from where it started, and in harder places and older worlds the mob's patience is longer. The other options are `giveUpCooldownTicks` (100), `giveUpCheckTicks` (20), `giveUpTrackingRadius` (64) and `maxTrackedMobs` (32), and types listed in `revenge.skippedTypes` are not tracked for giving up either.
+
 **How the player notices it.** You run away and the zombie eventually stops instead of trailing you for minutes. It makes escape feel real.
 
 **Implementation sketch.** Track chase start time and distance in the mob's memory record, reset on a new hit, and clear the target when either limit is exceeded. The rule is pure and testable. No mixins.
 
 **Main risks.** Players may use it to cheese mobs by running in circles. The limit must be generous enough that normal fights are unaffected.
 
-**Suggested config.** `giveUpEnabled` (true), `giveUpSeconds` (30), `giveUpDistance` (48), `giveUpCooldownTicks` (100).
+**Suggested config.** `giveUp.enabled` (true), `giveUpSeconds` (30), `giveUpDistance` (48), `giveUpSecondsHigh` (60), `giveUpDistanceHigh` (96), `giveUpSecondsMax` (120), `giveUpDistanceMax` (192), `giveUpLevels` ([3, 4]), `giveUpCooldownTicks` (100), `giveUpCheckTicks` (20), `giveUpTrackingRadius` (64), `maxTrackedMobs` (32).
 
 **Grades.**
 

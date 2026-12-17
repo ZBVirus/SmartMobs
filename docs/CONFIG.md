@@ -86,6 +86,20 @@ The file as it is created:
     "herdAlarmMax": 8,
     "herdAlarmCooldownTicks": 100,
     "herdAlarmLevels": [2]
+  },
+  "giveUp": {
+    "enabled": true,
+    "giveUpSeconds": 30,
+    "giveUpDistance": 48,
+    "giveUpSecondsHigh": 60,
+    "giveUpDistanceHigh": 96,
+    "giveUpSecondsMax": 120,
+    "giveUpDistanceMax": 192,
+    "giveUpLevels": [3, 4],
+    "giveUpCooldownTicks": 100,
+    "giveUpCheckTicks": 20,
+    "giveUpTrackingRadius": 64,
+    "maxTrackedMobs": 32
   }
 }
 ```
@@ -257,6 +271,29 @@ The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHAN
 | `herdAlarmCooldownTicks` | How long an animal must wait, in server ticks, before it can be alarmed again. 20 ticks are one second. | 1 to 1200 | `100` |
 | `herdAlarmLevels` | The lowest pressure level at which the herd alarm runs. A list with one whole number; the alarm runs at that level and up. | One whole number from 1 to 4 | `[2]` |
 
+### Giving up
+
+The group is `giveUp`. The mechanic is described in [MECHANICS.md 4.15](MECHANICS.md#415-giving-up). It is implemented in this build: a monster (`Monster`) of any kind, including a vanilla chase the mod did not start, that keeps a target near a player is tracked from the players on an interval. Every `giveUpCheckTicks`, each player has the monsters with a target within `giveUpTrackingRadius` blocks of it queried in one bounded box, and at most the `maxTrackedMobs` nearest per player are evaluated. A per-server map keeps, by mob UUID, the time the current chase was first seen, the mob's position at that time, the target's UUID, the pressure level taken when the chase started and `giveUpUntil`. A chase starts the first time the mob is seen with a target, restarts when the target changes, and restarts with the timer, start position and level taken again on a new hit (any damage to the mob from a living attacker), which also clears `giveUpUntil`. A record is dropped when the mob has no target and is not in a cooldown, when it leaves the level, or when the server stops. A type in `revenge.skippedTypes` is never tracked for giving up.
+
+The time limit ends a chase that has lasted for at least `giveUpSeconds` at pressure levels below the first `giveUpLevels` entry, `giveUpSecondsHigh` at the first entry and up, and `giveUpSecondsMax` at the second entry and up. The distance limit ends a chase when the current target is farther than the matching distance option from where the mob was when the chase started. The level taken at the chase start is kept for the whole chase. Giving up clears the target, stops the mob's navigation and sets `giveUpUntil` to `giveUpCooldownTicks` from then. While that cooldown is running, revenge does not re-acquire the attacker on its interval pass and does not target it on a hit; a new hit is the exception because it clears the cooldown and restarts the chase. A mob that is retreating is still not re-targeted by revenge. Giving up changes behaviour only: no attribute, sound or ability is changed.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the giving-up mechanic runs. When false, no chase is tracked and no cooldown is kept. | `true` or `false` | `true` |
+| `giveUpSeconds` | How long a chase lasts at the base step (every pressure level below the first entry of `giveUpLevels`), in seconds. 20 ticks are one second. | 1 to 300 | `30` |
+| `giveUpDistance` | How far the target may get from where the mob was when the chase started at the base step, in blocks. The chase ends when the target is farther than this. | 1 to 256 | `48` |
+| `giveUpSecondsHigh` | How long a chase lasts at the stronger step (the first entry of `giveUpLevels` and up), in seconds. | 1 to 300 | `60` |
+| `giveUpDistanceHigh` | The distance limit at the stronger step, in blocks. | 1 to 256 | `96` |
+| `giveUpSecondsMax` | How long a chase lasts at the strongest step (the second entry of `giveUpLevels` and up), in seconds. | 1 to 300 | `120` |
+| `giveUpDistanceMax` | The distance limit at the strongest step, in blocks. | 1 to 256 | `192` |
+| `giveUpLevels` | The lowest pressure level of the two steps above the base, in order: the high limits, then the maximum limits. The base limits apply below the first entry. | Two whole numbers from 1 to 4, each greater than the one before | `[3, 4]` |
+| `giveUpCooldownTicks` | How long after giving up revenge must wait before it may re-acquire that attacker, in server ticks. 0 means no cooldown. A new hit clears the cooldown. | 0 to 1200 | `100` |
+| `giveUpCheckTicks` | How many server ticks pass between two runs of the chase tracker. 20 ticks are one second. | 2 to 200 | `20` |
+| `giveUpTrackingRadius` | Radius in blocks around each player in which monsters with a target are queried. | 1 to 64 | `64` |
+| `maxTrackedMobs` | Cap on the nearest monsters evaluated around one player in one tracking pass. | 1 to 128 | `32` |
+
+Giving up also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never tracked for giving up, so its chases are left alone. A list of its own is not added.
+
 ## Adding an option
 
 1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal, a list of integers or a list of entity identifier strings, each with its default and, for numbers, its range. A string list is used only if every entry is an identifier in `namespace:path` form with lowercase letters, digits and `_-.` in the namespace and `/_.-` in the path; otherwise the default is used with a warning.
@@ -276,6 +313,8 @@ The file is read twice at most per server session: once when the server has star
 `tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` growing toward `grudgeMemorySecondsMax`, or `grudgeMemorySeconds`, as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates by distance only. It also adds one bounded entity query per animal that was alarmed in the previous pass: a box of `herdAlarmHopDistance` around that animal, with at most `herdAlarmMax` line-of-sight raycasts from its eyes to the nearest eligible candidates, alarming at most `herdAlarmMax` visible same-type animals. Animals alarmed in the same pass do not pass the alarm on until the next pass, so the chain advances one hop per `fleeCheckTicks`. In one pass at most `maxAffectedAnimals` per player can start a flee; the worst case is at most `maxAffectedAnimals` first-ring queries per player plus one query and `herdAlarmMax` raycasts for each animal that was alarmed in the previous pass (in a large herd, at most `maxAffectedAnimals` new alarms per player per pass, plus the chain from the previous pass), each query affecting at most `herdAlarmMax` animals. Each animal alarmed by the first ring or the chain gets its escape point with at most seven block-collider raycasts when `flee.tryToHide` is on, for the same per-start bound as a normal flee. There is no per-tick work.
+
+`giveUpCheckTicks` bounds the cost of giving up. Every pass, each player has one entity query in a box of `giveUpTrackingRadius` blocks around it, and at most `maxTrackedMobs` nearest monsters with a target are evaluated per player. Tracked records are re-evaluated from a per-server map on the same pass, one per mob seen near players or kept only for its cooldown, bounded by the number of players times `maxTrackedMobs` plus the monsters that gave up within `giveUpCooldownTicks`. Starting a chase reads the mob's pressure level (at most once per `levelRefreshTicks` per monster); a hit costs one map lookup and updates the map; revenge's re-acquire and hit checks cost one map lookup each. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player.
 
 Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, over living mobs of every type, so that a zombie leader of any type is found and mixed groups can be considered. The leader check and the candidates are folded into that same query, so there is no second query. At most the applicable cap responders are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by all living mobs loaded inside that box, affecting at most the cap (at most `maxReinforcementsMax` at the strongest and oldest step); in a dense farm every hit can pay one such query. A leader sound adds no query. The extra leader roll runs only when a fresh zombie is added to the world, with no entity query: it reads the zombie's pressure level, world stage and age step and rolls one random number.
 

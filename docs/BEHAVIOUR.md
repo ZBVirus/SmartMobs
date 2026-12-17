@@ -4,7 +4,7 @@ This is the short reference for a player or server owner who wants to know what 
 
 ## When a behaviour runs
 
-Difficulty is one pressure level from 1 to 4: the place the mob is in (its place tier) plus the age of the world (its world stage), capped at 4. Level = world stage + (place tier - 1), capped at 4. A new world on the daylight surface is level 1, and only flee runs there.
+Difficulty is one pressure level from 1 to 4: the place the mob is in (its place tier) plus the age of the world (its world stage), capped at 4. Level = world stage + (place tier - 1), capped at 4. A new world on the daylight surface is level 1, where only behaviour close to vanilla runs, such as flee and giving up after a chase limit.
 
 The world stage belongs to the whole world and rises whatever the place. The level is read from the mob's place and the world's day when a behaviour starts, and that behaviour keeps the level until it ends.
 
@@ -31,6 +31,7 @@ These mechanics are built in this version. Each row says what a player sees, the
 | Reinforcements | When a mob is hit, nearby monsters are alerted; same type without a leader, every type with a leader from stage 3; monsters turn on an attacker they can see, animals only remember it. | Monsters at level 2 and up; level 3 and up raises chance and cap; the age step raises them further to their maxima. Animals at the level at which flee starts (level 1 by default). | Living mobs; a living zombie leader of any type strengthens the alert, and enables mixed groups from `mixedGroupsFromStage`; animals alert same-type without a leader; skipped types are never alerted. | `reinforcementsLevels` [2, 3], `reinforcementRadius` 16, `reinforcementChance` 0.75, `maxReinforcements` 6, `maxReinforcementsHigh` 8, `reinforcementChanceNoLeader` 0.5, `maxReinforcementsNoLeader` 2, `mixedGroupsFromStage` 3, `reinforcementChanceMax` 1.0, `maxReinforcementsMax` 12 |
 | Leaders | A vanilla leader zombie (a zombie with the `leader_zombie_bonus` attribute modifier) strengthens alerts, enables mixed groups from stage 3 and plays its ambient sound when the group is alerted. | The game makes leaders itself; the mod creates the same vanilla leader more often on fresh zombie spawns at level 2 and up on Normal or Hard, never on Easy. A living leader within the reinforcement radius strengthens a monster alert. | Zombies (zombie, husk, drowned, zombie villager); never zombified piglins or animals. | `leaderChance` 0.05, `leaderChanceMax` 0.30, `mixedGroupsFromStage` 3, `reinforcementAlertSoundCooldownTicks` 40 |
 | Retreat | A monster hit while below 35% health turns away from the attacker for up to 50 ticks, clearing its target, preferring a point the attacker cannot see, and cannot retreat again until a cooldown ends. | Level 3 and up; at level 4 and up the cooldown is shorter. | Monsters (`Monster`); skipped types never retreat. | `tryToHide` true, `retreatHealthFraction` 0.35, `retreatDurationTicks` 50, `retreatDistance` 14, `retreatCooldownTicks` 220 |
+| Giving up | A monster chasing a target gives up after the chase has lasted its time limit or the target got farther than its distance limit from where the chase started; it clears its target, stops moving, and revenge waits out a cooldown before re-acquiring that attacker. | Level 1 and up; level 3 and up uses the high limits; level 4 and up uses the maximum limits. | Monsters (`Monster`), including vanilla chases; types in `revenge.skippedTypes` are never tracked. | `giveUpSeconds` 30, `giveUpDistance` 48, `giveUpSecondsHigh` 60, `giveUpDistanceHigh` 96, `giveUpSecondsMax` 120, `giveUpDistanceMax` 192, `giveUpCooldownTicks` 100, `giveUpCheckTicks` 20, `giveUpTrackingRadius` 64, `maxTrackedMobs` 32 |
 
 Exceptions a player will notice:
 
@@ -42,6 +43,8 @@ Exceptions a player will notice:
 - A second attacker replaces the first in a mob's memory, and a retreating monster is not re-targeted by revenge.
 - A monster that already has a target is not re-targeted by revenge; vanilla's own hurt-by-target reaction keeps working.
 - A retreat starts only from a new hit; a monster does not start one later without another hit.
+- Giving up ends a chase by clearing the target and stopping navigation after the time or distance limit for the level the chase started at. Revenge does not re-acquire that attacker until `giveUpCooldownTicks` have passed; a new hit restarts the chase and clears the cooldown. A chasing monster is tracked from the players, so a monster far from every player is not seen by the tracker.
+- Types in `revenge.skippedTypes` (the Wither, the Warden and the Zombified Piglin by default) are not tracked for giving up either.
 - The Wither and the Warden are skipped by default in revenge, reinforcements and retreat (`revenge.skippedTypes` and `retreat.skippedTypes`). The Zombified Piglin is also in `revenge.skippedTypes` by default, because it is neutral and its anger works differently; it is never alerted.
 - Leashed animals, animals riding or being ridden, animals in love, and animals already running a vanilla panic or avoid goal are left alone by flee.
 - Tamed pets, including tamed horses, ignore their owner.
@@ -56,7 +59,6 @@ These mechanics are designed in `docs/MECHANICS.md` section 4 but not built yet.
 | Mechanic | What it would do | Recommended default when built |
 |---|---|---|
 | Alarm calls you can hear | A mob plays its own vanilla sound when reinforcements are called or a herd alarms. | On |
-| Giving up | A chase ends after a time or distance limit and the mob returns to normal behaviour. | On |
 | Searching the last-seen position | A mob goes to the last place it saw its target and looks around for a few seconds before giving up. | On |
 | Strength in numbers | A mob backs away or holds its ground based on how many nearby allies and players there are. | On |
 | Villagers run to the nearest iron golem | A threatened villager runs toward the nearest iron golem instead of panicking in place. | On |

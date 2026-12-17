@@ -23,7 +23,7 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee and the herd alarm in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee and lets a fleeing animal alarm its herd along a line-of-sight chain. All four core mechanics are implemented, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, reinforcements and leaders, retreat, flee, the herd alarm and giving up in place, along with the age step that keeps raising numbers in older worlds. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs reinforcements with leaders, runs retreat, runs flee, lets a fleeing animal alarm its herd along a line-of-sight chain and ends chases after their time or distance limit. All four core mechanics are implemented, giving up is implemented from `docs/MECHANICS.md` section 4.15, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Revenge
 
@@ -60,6 +60,12 @@ To keep the cost bounded and survive chunk unloads, the mechanic adds no goals t
 The `herdAlarm` group adds the mechanic described in [MECHANICS.md 4.8](docs/MECHANICS.md#48-animals-spread-the-alarm). When an animal starts to flee (a START, not a continuation), the animals of the same entity type within `herdAlarmRadius` of it are alarmed, even through walls, because the first ring is a signal from a herd-mate and checks distance only. At most `herdAlarmMax` are alarmed per ring, nearest first. Animals already fleeing, leashed, riding or ridden, in love, running a vanilla panic or avoid goal, or still inside their `herdAlarmCooldownTicks` cooldown are left alone. On the next flee check pass after an animal was alarmed, it passes the alarm on to same-type animals it can see (eye-to-eye vanilla raycast) within `herdAlarmHopDistance`, at most `herdAlarmMax` nearest first. Each newly alarmed animal does the same on the following pass, so the alarm can travel any distance along a chain of animals that can see each other and stops at a gap; animals alarmed in the same pass never chain in that pass. An animal can be alarmed at most once per cooldown, which with the active set prevents loops and re-triggering, and an alarmed animal never starts a new distance-only ring. An alarmed animal flees from the threat position of the animal that alarmed it, with the same escape point and stop rules as a normal flee (including the `flee.tryToHide` choice, using at most seven block-collider raycasts per alarmed animal start), and keeps the pressure level of the animal that saw the threat. The alarm runs at the pressure levels of `herdAlarmLevels` (2 and up by default), with the herd as its in-world reason. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#herd-alarm).
 
 Cost, worst case: one bounded entity query of `herdAlarmRadius` per flee start, affecting at most `herdAlarmMax` animals; plus one bounded entity query of `herdAlarmHopDistance` and at most `herdAlarmMax` line-of-sight raycasts per animal that was alarmed in the previous pass, alarming at most `herdAlarmMax` visible animals. A pass can start at most `maxAffectedAnimals` new flees per player, so the worst case in a large herd is at most `maxAffectedAnimals` ring queries per player plus one query and `herdAlarmMax` raycasts for each animal alarmed in the previous pass (at most `maxAffectedAnimals` new alarms per player per pass, plus the previous pass's chain), each affecting at most `herdAlarmMax` animals. There is no per-tick work.
+
+### Giving up
+
+The `chase` package implements the mechanic described in [MECHANICS.md 4.15](docs/MECHANICS.md#415-giving-up). A monster of any kind that keeps a target near a player is tracked from the players, so vanilla chases and chases the mod did not start are included. Every `giveUpCheckTicks` (20 by default), each player has the monsters with a target within `giveUpTrackingRadius` (64) blocks queried in one bounded box, and at most `maxTrackedMobs` (32) nearest per player are evaluated. A per-server map stores, by mob UUID, the time the current chase started, the mob's position at that time, the target's UUID, the pressure level taken at the start and `giveUpUntil`. A chase starts the first time the mob is seen with a target, restarts when the target changes, and restarts with the timer, start position and level taken again on a new hit from a living attacker; the new hit also clears `giveUpUntil`. A record is dropped when the mob has no target and no cooldown is running, when it leaves the level or when the server stops. Types in `revenge.skippedTypes` are never tracked for giving up.
+
+The level taken at the start is kept for the chase. Below the first entry of `giveUpLevels` ([3, 4]) the base limits `giveUpSeconds` (30) and `giveUpDistance` (48) apply; at the first entry and up the high limits `giveUpSecondsHigh` (60) and `giveUpDistanceHigh` (96); at the second entry and up the maximum limits `giveUpSecondsMax` (120) and `giveUpDistanceMax` (192). A chase ends when it has lasted at least its time limit or when the current target is farther than its distance limit from where the mob was when the chase started. Giving up clears the target, stops the mob's navigation and sets the cooldown `giveUpCooldownTicks` (100) from then. While the cooldown runs, revenge does not re-acquire the attacker on its interval pass and does not target it on a hit; a new hit clears the cooldown and restarts the chase, and a retreating monster is still not re-targeted. Giving up changes behaviour only: no attribute, sound or ability is changed. Cost, worst case: one bounded entity query per player every `giveUpCheckTicks`, capped at `maxTrackedMobs` mobs per player per pass, plus re-evaluation of the tracked map (bounded by players times the cap plus monsters cooling down), a map lookup per hit and per revenge check, and nothing per tick. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#giving-up).
 
 ### Memory and difficulty
 
@@ -139,7 +145,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
                                  registers the config, the memory store, revenge, reinforcements and
-                                 leaders, retreat and flee
+                                 leaders, retreat, flee and giving up
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -197,18 +203,26 @@ src/main/java/io/github/zbvirus/smartmobs/
         HerdAlarmRules.java       The pure herd alarm rules: ring and chain eligibility, nearest-first cap, state
         HerdAlarmTuning.java      The herd alarm options of one pass, without Minecraft classes
         AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
+    chase/
+        ChaseManager.java         The server-side tracker: player queries on an interval, chase
+                                  state by mob UUID, giving up and the revenge cooldown check
+        ChaseRules.java           The pure giving-up rules: start/reset, limits per level, distance,
+                                  time, cooldown and skipped types
+        ChaseTuning.java          The giving-up options of one pass or hit, without Minecraft classes
+        ChaseState.java           One monster's chase state and the level it started with
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
                                  revenge rules in revenge/RevengeRulesTest, the reinforcement rules
                                   in reinforcements/ReinforcementsRulesTest and
                                   reinforcements/LeaderRulesTest, the new reinforcement and leader
                                   rules, the retreat rules in
-                                  retreat/RetreatRulesTest, the flee rules in flee/FleeRulesTest
-                                  and the herd alarm rules in flee/HerdAlarmRulesTest
+                                  retreat/RetreatRulesTest, the flee rules in flee/FleeRulesTest,
+                                  the herd alarm rules in flee/HerdAlarmRulesTest, the giving-up
+                                  rules in chase/ChaseRulesTest and its config options in
+                                  chase/GivingUpConfigTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
                                   RevengeGameTest, ReinforcementsGameTest, RetreatGameTest,
-                                  FleeGameTest and
-                                  HerdAlarmGameTest
+                                  FleeGameTest, HerdAlarmGameTest and ChaseGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
