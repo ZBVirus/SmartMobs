@@ -1,0 +1,135 @@
+package io.github.zbvirus.smartmobs.flee;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The pure flee rules: which threat counts, whether an animal is skipped, where it runs to,
+ * and when a flee starts, continues or stops. No Minecraft class is involved.
+ */
+public final class FleeRules {
+	private FleeRules() {
+	}
+
+	/**
+	 * Whether an animal is skipped in this pass.
+	 *
+	 * @param leashed       whether the animal is leashed
+	 * @param passenger     whether the animal is riding something
+	 * @param vehicle       whether the animal is being ridden
+	 * @param inLove        whether the animal is in love
+	 * @param vanillaEscape whether a vanilla panic or avoid goal is running
+	 */
+	public static boolean skipped(boolean leashed, boolean passenger, boolean vehicle, boolean inLove,
+			boolean vanillaEscape) {
+		return leashed || passenger || vehicle || inLove || vanillaEscape;
+	}
+
+	/**
+	 * Whether a candidate counts as a threat. It must be visible, must not be the tamed
+	 * animal's owner, must be inside the relevant radius, and a player must be sprinting or,
+	 * when {@code waryOfArmedPlayers} is on, holding a sword or axe.
+	 *
+	 * @param continuation true for a flee already running, where the stop distance is the
+	 *                     radius instead of the trigger radius
+	 */
+	public static boolean isThreat(ThreatCandidate candidate, int level, FleeTuning tuning, boolean continuation) {
+		if (!candidate.visible() || candidate.owner()) {
+			return false;
+		}
+
+		double radius;
+		switch (candidate.kind()) {
+			case PLAYER -> {
+				if (!candidate.sprinting() && !(tuning.waryOfArmedPlayers() && candidate.holdingWeapon())) {
+					return false;
+				}
+				radius = continuation ? tuning.fleeStopDistance() : tuning.waryPlayerRadiusFor(level);
+			}
+			case MONSTER, REMEMBERED_ATTACKER -> radius = continuation ? tuning.fleeStopDistance() : tuning.passiveFleeRadius();
+			default -> throw new IllegalStateException("Unknown threat kind: " + candidate.kind());
+		}
+
+		return candidate.distanceSq() <= radius * radius;
+	}
+
+	/**
+	 * The nearest visible threat that counts, if any. Ties prefer the remembered attacker,
+	 * then a monster, then a player.
+	 */
+	public static Optional<ThreatCandidate> chooseThreat(List<ThreatCandidate> candidates, int level, FleeTuning tuning,
+			boolean continuation) {
+		return candidates.stream()
+				.filter(candidate -> isThreat(candidate, level, tuning, continuation))
+				.min(Comparator.comparingDouble(ThreatCandidate::distanceSq)
+						.thenComparingInt(candidate -> candidate.kind().ordinal()));
+	}
+
+	/** A horizontal escape point. */
+	public record Destination(double x, double z) {
+	}
+
+	/**
+	 * A point {@code distance} blocks from the animal, directly away from the threat. When
+	 * the animal and the threat share a horizontal position the direction falls back to +X.
+	 */
+	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
+			double distance) {
+		double dx = animalX - threatX;
+		double dz = animalZ - threatZ;
+		double length = Math.sqrt(dx * dx + dz * dz);
+		if (length < 1.0e-6) {
+			dx = 1.0;
+			dz = 0.0;
+			length = 1.0;
+		}
+
+		return new Destination(animalX + dx / length * distance, animalZ + dz / length * distance);
+	}
+
+	/**
+	 * Decides what happens to one animal in one pass.
+	 *
+	 * @param state        the current flee, or null if the animal is not fleeing
+	 * @param now          the current game time
+	 * @param currentLevel the animal's pressure level, used only when a flee starts
+	 * @param candidates   the threats found for the animal
+	 * @param animalX      the animal's x position
+	 * @param animalZ      the animal's z position
+	 * @param tuning       the flee options in use
+	 */
+	public static FleeAction decide(FleeState state, long now, int currentLevel, List<ThreatCandidate> candidates,
+			double animalX, double animalZ, FleeTuning tuning) {
+		if (state == null) {
+			if (currentLevel < tuning.baseLevel()) {
+				return FleeAction.none();
+			}
+
+			Optional<ThreatCandidate> chosen = chooseThreat(candidates, currentLevel, tuning, false);
+			if (chosen.isEmpty()) {
+				return FleeAction.none();
+			}
+
+			ThreatCandidate threat = chosen.get();
+			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance());
+			FleeState started = new FleeState(currentLevel, now, now + tuning.minFleeTicks(), destination.x(),
+					destination.z());
+			return FleeAction.start(started, threat);
+		}
+
+		Optional<ThreatCandidate> chosen = chooseThreat(candidates, state.level(), tuning, true);
+		if (chosen.isEmpty() && now >= state.minEndTime()) {
+			return FleeAction.stop();
+		}
+
+		FleeState next = state;
+		ThreatCandidate threat = chosen.orElse(null);
+		if (threat != null) {
+			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance());
+			next = new FleeState(state.level(), state.startedAt(), state.minEndTime(), destination.x(), destination.z());
+		}
+
+		return FleeAction.continueFlee(next, threat);
+	}
+}

@@ -3,7 +3,7 @@
   "id": "smartmobs",
   "version": "0.0.0",
   "name": "Smart Mobs",
-  "description": "Server-side changes to mob behaviour. No mechanic is implemented yet.",
+  "description": "Server-side changes to mob behaviour, starting with passive animals fleeing from threats.",
   "authors": ["ZBVirus"],
   "license": "MIT",
   "environment": "server",
