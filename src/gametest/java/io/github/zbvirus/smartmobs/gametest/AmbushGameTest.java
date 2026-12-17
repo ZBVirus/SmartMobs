@@ -57,29 +57,43 @@ public class AmbushGameTest {
 	private static final String OFF = "smartmobs-gametest:ambush_off";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
-	private static final BlockPos MOB_POS = new BlockPos(1, 0, 3);
-	private static final float FACING_WEST = 90.0f;
-	private static final float FACING_EAST = -90.0f;
+	private static final BlockPos MOB_POS = new BlockPos(1, 0, 1);
+	private static final float FACING_TOWARD_CREEPER = 135.0f;
+	private static final float FACING_AWAY_FROM_CREEPER = -45.0f;
 
 	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 360)
 	public void watchedCreeperHoldsStillAtLevelThreeThenMovesWhenLookedAway(GameTestHelper context) {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ());
 			context.assertTrue(MobDifficulty.level(creeper) == 3, "Midnight of day 8 should be level 3, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 6, 6, FACING_TOWARD_CREEPER);
 			context.assertTrue(creeper.isLookingAtMe(target, 0.25, false, false, new double[] {creeper.getEyeY()}),
 					"The player should be looking at the creeper before the test starts");
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			context.assertTrue(ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED),
 					"The test config should enable ambush");
-			waitFor(context, done, "the creeper to start stalking", () -> AmbushManager.isStalking(creeper), 120, () -> {
+			waitFor(context, done, "the creeper to start stalking", () -> {
+				if (creeper.getTarget() != target) {
+					throw new AssertionError("Target lost while waiting: targetRaw="
+							+ (creeper.getTargetUnchecked() == target) + " targetAlive=" + target.isAlive()
+							+ " targetRemoved=" + target.isRemoved() + " targetCreative=" + target.isCreative()
+							+ " targetSpectator=" + target.isSpectator() + " invulnerable="
+							+ target.getAbilities().invulnerable + " canAttack=" + creeper.canAttack(target)
+							+ " canBeSeen=" + target.canBeSeenAsEnemy() + " difficulty="
+							+ creeper.level().getDifficulty() + " enabled="
+							+ ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED) + " level="
+							+ MobDifficulty.level(creeper) + " dist=" + creeper.distanceTo(target));
+				}
+				return AmbushManager.isStalking(creeper);
+			}, 120, () -> {
 				context.assertTrue(AmbushManager.stalkerLevel(creeper) == 3,
 						"The ambush should keep the level it started with");
 				context.assertTrue(AmbushManager.isWatched(creeper), "The stalker should be watched while the player looks at it");
+				waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
 				double watchedX = creeper.getX();
 				double watchedZ = creeper.getZ();
 				context.assertTrue(creeper.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.0),
@@ -92,15 +106,15 @@ public class AmbushGameTest {
 						context.assertTrue(moved < 0.75,
 								"A watched creeper must hold still instead of closing in. Moved " + moved + " blocks");
 						double watchedDistance = horizontalDistance(creeper, target);
-						setRotation(target, FACING_EAST);
+						setRotation(target, FACING_AWAY_FROM_CREEPER);
 						waitFor(context, done, "the creeper to move toward the player after the player looks away", () -> {
 							double distance = horizontalDistance(creeper, target);
-							return distance < watchedDistance - 0.8 || creeper.getX() > watchedX + 0.8;
+							return distance < watchedDistance - 1.0;
 						}, 140, () -> {
 							double movedNow = Math.hypot(creeper.getX() - watchedX, creeper.getZ() - watchedZ);
 							context.assertTrue(movedNow > 0.8,
 									"An unwatched creeper should approach the player. Moved " + movedNow + " blocks");
-							context.assertTrue(creeper.getX() > watchedX + 0.5,
+							context.assertTrue(creeper.getX() > watchedX + 0.4,
 									"The creeper should move toward the player behind them. Moved from x=" + watchedX + " to x="
 											+ creeper.getX());
 							context.assertTrue(creeper.getTarget() == target, "The ambush must never clear the target");
@@ -117,6 +131,7 @@ public class AmbushGameTest {
 						}
 						throw new RuntimeException(t);
 					}
+				});
 				});
 			}, () -> {
 				done.run();
@@ -138,10 +153,10 @@ public class AmbushGameTest {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ());
 			context.assertTrue(MobDifficulty.level(creeper) == 2, "Midnight of the first day should be level 2, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 6, 6, FACING_TOWARD_CREEPER);
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			context.assertTrue(ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED),
@@ -185,10 +200,10 @@ public class AmbushGameTest {
 		withAmbushConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ());
 			context.assertTrue(MobDifficulty.level(creeper) == 3, "Midnight of day 8 should be level 3, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 6, 6, FACING_TOWARD_CREEPER);
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
@@ -242,13 +257,15 @@ public class AmbushGameTest {
 		return (Creeper) mob;
 	}
 
-	private static void buildPlatform(GameTestHelper context, double centerX, double centerY, double centerZ, int reach) {
+	private static void buildPlatform(GameTestHelper context, double centerX, double centerY, double centerZ) {
 		ServerLevel level = context.getLevel();
 		int baseY = (int) Math.floor(centerY);
-		int minX = (int) Math.floor(centerX) - 2;
-		int maxX = (int) Math.floor(centerX) + reach;
-		int minZ = (int) Math.floor(centerZ) - 3;
-		int maxZ = (int) Math.floor(centerZ) + 3;
+		// Keep the platform inside this test's own 8x8 structure bounds (relative 0..7 in x and z)
+		// so neighbouring game tests in the grid never share blocks or entities.
+		int minX = (int) Math.floor(centerX) - 1;
+		int maxX = (int) Math.floor(centerX) + 6;
+		int minZ = (int) Math.floor(centerZ) - 1;
+		int maxZ = (int) Math.floor(centerZ) + 6;
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
 				level.getChunkAt(new BlockPos(x, baseY, z));
