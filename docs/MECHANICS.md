@@ -170,13 +170,13 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 
 ### 3.3 Retreat
 
-**Description.** A hostile mob below 35% health (`retreatHealthFraction`) that was hurt in the last 120 ticks (6 seconds) and has a threat runs away from that threat for 50 ticks (2.5 seconds, `retreatDurationTicks`). It then waits 220 ticks (11 seconds, `retreatCooldownTicks`) before it can retreat again. During the retreat it clears its target and moves 14 blocks away at speed 1.3. It gives up the retreat if the threat is more than 28 blocks away. The flag is `retreatEnabled`, default `true`.
+**Description.** A hostile mob below 35% health (`retreatHealthFraction`) that was hurt in the last 120 ticks (6 seconds) and has a threat runs away from that threat for 50 ticks (2.5 seconds, `retreatDurationTicks`). It then waits 220 ticks (11 seconds, `retreatCooldownTicks`) before it can retreat again. During the retreat it clears its target and moves 14 blocks away at speed 1.3. It gives up the retreat if the threat is more than 28 blocks away. With `tryToHide` on (the default), it tries to run to a point the threat cannot see, checking the straight-away point first and then 30, 60 and 90 degrees to either side at the same distance. The flag is `retreatEnabled`, default `true`.
 
 **Difficulty.** At pressure levels 1 and 2 retreat does nothing. Level 3 and up is the base behaviour, which covers the Nether and the End from the first day, caves and night from world stage 2, and the daylight surface from stage 4. Level 4 and up uses the shorter `retreatCooldownTicksHigh` (140) instead of 220. `retreatLevels` ([3, 4]) holds the lowest level of each step. Its reason is the surroundings and the world's age. The Nether, the End and caves are home ground with walls, drops and lava close by, so a wounded mob there has somewhere to go and a way back. A fresh monster in the open has neither and fights to the end, as in vanilla. On the daylight surface the reason is the world's age: by stage 4 hardened monsters are common, and they break off as their kind does underground.
 
 **How the player notices it.** A zombie or skeleton at low health turns and runs for a couple of seconds, then comes back. In a long fight it repeats roughly every 13.5 seconds. It looks like the mob is trying to survive.
 
-**Implementation sketch.** The custom retreat goal is added to every monster when it loads, at a priority that lets it take over from the normal attack goals. The memory record holds the time of the last hurt, the end time of the current retreat and the earliest time of the next retreat. Every 10 ticks the goal works out the threat (the current target or the remembered attacker), clears the target, picks a point 14 blocks away from the threat in a straight line and moves to it. No mixins are needed.
+**Implementation sketch.** The custom retreat goal is added to every monster when it loads, at a priority that lets it take over from the normal attack goals. The memory record holds the time of the last hurt, the end time of the current retreat and the earliest time of the next retreat. Every 10 ticks the goal works out the threat (the current target or the remembered attacker), clears the target, picks a point 14 blocks away from the threat and moves to it; at the start it chooses among straight away and 30, 60 and 90 degrees to either side, keeping the first of the seven points the threat cannot see when `tryToHide` is on and the straight-away point otherwise. No mixins are needed.
 
 **Main risks.**
 - It applies to every monster, including bosses such as the Wither, unless a boss filter is built in. Brain-based mobs such as the Warden may ignore goal-based behaviour, which needs checking. A boss fleeing at 35% health is a large, probably unwanted change, so the filter is a build-time decision.
@@ -186,7 +186,7 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 - 50 ticks is short. In practice the mob may barely leave melee range before it returns.
 - The hurt window is 120 ticks. A mob that drops to 35% from a single big hit and then waits will not retreat later, because the hurt is stale.
 
-**Suggested config.** `retreat.enabled` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220), `retreatLevels` ([3, 4]), `retreatCooldownTicksHigh` (140). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
+**Suggested config.** `retreat.enabled` (true), `retreat.tryToHide` (true), `retreatHealthFraction` (0.35), `retreatDurationTicks` (50), `retreatCooldownTicks` (220), `retreatLevels` ([3, 4]), `retreatCooldownTicksHigh` (140). The hurt window (120 ticks) and the give-up distance (28 blocks) have no option names yet.
 
 **Grades.**
 
@@ -204,13 +204,13 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 
 ### 3.4 Flee
 
-**Description.** Passive animals run from three things: a remembered attacker within 10 blocks (`passiveFleeRadius`), the nearest monster within 10 blocks, and a player within 7 blocks (`waryPlayerRadius`) who is sprinting or holding a sword or axe in the main hand (`waryOfArmedPlayers`, default `true`). They flee 10 blocks away at speed 1.25 for at least 30 ticks (1.5 seconds), extend the flee while the threat stays close, and stop when the threat is more than 15 blocks away. Leashed animals, animals that are riding something, and animals in love are skipped. Tamed pets do not treat their owner as a threat. The flag is `fleeEnabled`, default `true`.
+**Description.** Passive animals run from three things: a remembered attacker within 10 blocks (`passiveFleeRadius`), the nearest monster within 10 blocks, and a player within 7 blocks (`waryPlayerRadius`) who is sprinting or holding a sword or axe in the main hand (`waryOfArmedPlayers`, default `true`). They flee 10 blocks away at speed 1.25 for at least 30 ticks (1.5 seconds), extend the flee while the threat stays close, and stop when the threat is more than 15 blocks away. With `tryToHide` on (the default), an animal tries to run to a point the threat cannot see, checking the straight-away point first and then 30, 60 and 90 degrees to either side at the same distance. Leashed animals, animals that are riding something, and animals in love are skipped. Tamed pets do not treat their owner as a threat. The flag is `fleeEnabled`, default `true`.
 
 **Difficulty.** Level 1 and up is the base behaviour, so animals on the daylight surface of a new world run from a visible threat from the first day. Level 3 and up also uses the wider `waryPlayerRadiusHigh` (10) instead of 7. `fleeLevels` ([1, 3]) holds the lowest level of each step. Its reason is the surroundings and the world's age. Darkness is the first: at night, and anywhere daylight does not reach, an animal sees a threat later, so it runs sooner and keeps its distance from anything armed. In an older world the same holds in the open, because more monsters are hardened and more groups follow a leader, both of which the player can see. Vanilla has no passive animals in the Nether or the End, so animals reach levels 3 and 4 through caves and through the world stage, not through the place alone.
 
 **How the player notices it.** Cows, pigs and sheep bolt before you swing if you sprint at them with a sword. They also scatter when a zombie is nearby. Tamed wolves and cats do not run from their owner.
 
-**Implementation sketch.** The custom flee goal is added to every animal when it loads. To find the threat it checks the remembered attacker first, then looks for the nearest monster and the nearest player in a box around the animal, and picks the nearest of those. A small rule decides whether a player counts as threatening. The destination is a point 10 blocks away from the threat in a straight line. No mixins are needed.
+**Implementation sketch.** The custom flee goal is added to every animal when it loads. To find the threat it checks the remembered attacker first, then looks for the nearest monster and the nearest player in a box around the animal, and picks the nearest of those. A small rule decides whether a player counts as threatening. The destination is a point 10 blocks away from the threat; at the start it chooses among straight away and 30, 60 and 90 degrees to either side, keeping the first of the seven points the threat cannot see when `tryToHide` is on and the straight-away point otherwise. No mixins are needed.
 
 **Main risks.**
 - The threat check runs every tick for every animal with the goal and performs up to three entity queries each time. That is the biggest performance risk in the mod. A large animal farm pays for it constantly. Decide on an interval between checks, or on event-driven triggers, before building.
@@ -221,7 +221,7 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 - Armed players within 7 blocks are enough to scare animals, even if the player is walking and not looking at them. This can make farms and pens annoying.
 - The goal only applies to animals. Fish and squid are not included.
 
-**Suggested config.** `flee.enabled` (true), `passiveFleeRadius` (10), `waryPlayerRadius` (7), `waryOfArmedPlayers` (true), `fleeLevels` ([1, 3]), `waryPlayerRadiusHigh` (10).
+**Suggested config.** `flee.enabled` (true), `flee.tryToHide` (true), `passiveFleeRadius` (10), `waryPlayerRadius` (7), `waryOfArmedPlayers` (true), `fleeLevels` ([1, 3]), `waryPlayerRadiusHigh` (10).
 
 **Grades.**
 
