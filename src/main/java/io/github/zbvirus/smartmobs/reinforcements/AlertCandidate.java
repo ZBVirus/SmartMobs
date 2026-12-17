@@ -7,7 +7,8 @@ import java.util.UUID;
  *
  * @param id         the mob's UUID
  * @param sameType   whether it is the same entity type as the mob that was hit
+ * @param skipped    whether its type is listed in {@code revenge.skippedTypes}
  * @param distanceSq the squared distance from the mob that was hit
  */
-public record AlertCandidate(UUID id, boolean sameType, double distanceSq) {
+public record AlertCandidate(UUID id, boolean sameType, boolean skipped, double distanceSq) {
 }

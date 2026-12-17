@@ -3,33 +3,43 @@ package io.github.zbvirus.smartmobs.reinforcements;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.difficulty.Difficulty;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
-import io.github.zbvirus.smartmobs.memory.MemoryStore;
-import io.github.zbvirus.smartmobs.memory.MobMemory;
 
 /**
- * Makes and recognises leaders: ordinary monsters identified by a name tag showing their
- * own vanilla display name.
+ * Recognises vanilla leader zombies and rolls the mod's extra leader chance on fresh
+ * zombie spawns in older worlds.
  *
- * <p>Fabric's entity load event tells a fresh spawn from an entity loaded from disk:
- * {@code loadedFromDisk} is false when an entity is added to a level and true when its
- * chunk is loaded back. A fresh monster is rolled for leadership once, at an active
- * pressure level; a loaded monster is only recognised by its saved name and is never
- * rolled again. The decision is therefore stable across chunk unloads and loads.
+ * <p>A leader is a {@link Zombie} that is not a {@link ZombifiedPiglin} and whose
+ * {@code SPAWN_REINFORCEMENTS_CHANCE} attribute has the permanent modifier
+ * {@code minecraft:leader_zombie_bonus}. Vanilla adds that modifier, together with a max
+ * health modifier of the same id, when its own roll makes a leader; the modifier is saved
+ * with the mob. The mod recognises a leader by that modifier alone and never names a mob.
  *
- * <p>A leader is given only a custom name, never {@code setPersistenceRequired()}. Vanilla
- * keeps a named mob from despawning because the name tag item sets that flag; a custom name
- * alone does not, so a leader despawns like the others of its kind.
+ * <p>Rule 1's documented exception: when a zombie (including a husk, drowned or zombie
+ * villager) spawns fresh at pressure level 2 or higher, on Normal or Hard difficulty, and
+ * the game did not already make it a leader, the mod rolls an extra chance
+ * {@code min(leaderChanceMax, leaderChance * ageStep)} at the world's age step. On success
+ * it applies the same effects the game applies to a leader zombie. A mob loaded from disk
+ * is never rolled again.
  */
 public final class LeaderManager {
+	/** The modifier id vanilla uses for a leader zombie's two attribute modifiers. */
+	public static final Identifier LEADER_ZOMBIE_BONUS_ID = Identifier.withDefaultNamespace("leader_zombie_bonus");
+
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
 
 	private LeaderManager() {
@@ -46,7 +56,8 @@ public final class LeaderManager {
 	}
 
 	private static void onEntityLoad(Entity entity, boolean loadedFromDisk) {
-		if (!(entity instanceof Monster mob) || mob.isRemoved() || !mob.isAlive()) {
+		if (loadedFromDisk || !(entity instanceof Zombie zombie) || zombie instanceof ZombifiedPiglin || zombie.isRemoved()
+				|| !zombie.isAlive()) {
 			return;
 		}
 
@@ -55,88 +66,65 @@ public final class LeaderManager {
 			config = ConfigManager.config();
 		} catch (IllegalStateException e) {
 			// The config loads when the server has started; entities added before then are
-			// recognised lazily by their name when a leader is actually asked about.
+			// left as they are.
 			return;
 		}
 
-		ReinforcementsTuning tuning = ReinforcementsTuning.from(config);
-		String typeId = EntityType.getKey(mob.getType()).toString();
+		ReinforcementsTuning tuning = ReinforcementsTuning.from(config, MobDifficulty.worldStage(zombie.level()),
+				MobDifficulty.ageStep(zombie.level()));
+		if (!tuning.enabled()) {
+			return;
+		}
+
+		String typeId = EntityType.getKey(zombie.getType()).toString();
 		if (tuning.isSkipped(typeId)) {
 			return;
 		}
 
-		String displayName = displayName(mob);
-		String customName = customName(mob);
-		if (LeaderRules.leaderOnLoad(true, displayName, customName)) {
-			rememberLeader(mob, true);
-			return;
-		}
-
-		if (loadedFromDisk) {
-			// A loaded mob is never rolled again; a name that is not a leader name means it
-			// was not made a leader when it spawned.
-			MinecraftServer server = mob.level().getServer();
-			if (server != null) {
-				MobMemory existing = MemoryStore.of(server).get(mob.getUUID());
-				if (existing != null) {
-					existing.setLeader(false);
-				}
-			}
-			return;
-		}
-
-		// A mob with another custom name is somebody's named mob; leave it alone.
-		if (customName != null) {
-			return;
-		}
-
-		if (!tuning.enabled() || tuning.leaderChance() <= 0.0) {
-			return;
-		}
-
-		double roll = mob.getRandom().nextDouble();
-		if (!(roll < tuning.leaderChance())) {
-			return;
-		}
-
-		int level = MobDifficulty.level(mob);
-		if (LeaderRules.rollsLeader(level, true, false, false, roll, tuning.leaderChance(), tuning.baseLevel())) {
-			mob.setCustomName(mob.getType().getDescription());
-			mob.setCustomNameVisible(true);
-			rememberLeader(mob, true);
+		boolean alreadyLeader = isLeader(zombie);
+		int level = MobDifficulty.level(zombie);
+		net.minecraft.world.Difficulty difficulty = zombie.level().getDifficulty();
+		boolean normalOrHard = difficulty == net.minecraft.world.Difficulty.NORMAL || difficulty == net.minecraft.world.Difficulty.HARD;
+		double extraChance = Difficulty.extraLeaderChance(tuning.ageStep(), tuning.leaderChance(), tuning.leaderChanceMax());
+		double roll = zombie.getRandom().nextDouble();
+		if (LeaderRules.rollsExtraLeader(level, true, false, false, alreadyLeader, normalOrHard, roll, extraChance,
+				tuning.baseLevel())) {
+			applyLeader(zombie);
 		}
 	}
 
 	/**
-	 * Whether the mob counts as a leader now: a living monster whose saved custom name is
-	 * its own type's display name, or whose memory record says it was made a leader.
+	 * Whether the mob is a leader now: a living zombie that is not a zombified piglin and
+	 * whose {@code SPAWN_REINFORCEMENTS_CHANCE} attribute has the
+	 * {@code leader_zombie_bonus} modifier.
 	 */
 	public static boolean isLeader(Mob mob) {
-		if (!(mob instanceof Monster) || mob.isRemoved() || !mob.isAlive()) {
+		if (!(mob instanceof Zombie zombie) || zombie instanceof ZombifiedPiglin || zombie.isRemoved() || !zombie.isAlive()) {
 			return false;
 		}
 
-		MinecraftServer server = mob.level().getServer();
-		if (server != null) {
-			MobMemory memory = MemoryStore.of(server).get(mob.getUUID());
-			if (memory != null && memory.leader()) {
-				return true;
-			}
+		AttributeInstance attribute = zombie.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
+		return attribute != null && attribute.hasModifier(LEADER_ZOMBIE_BONUS_ID);
+	}
+
+	/**
+	 * Applies the same effects vanilla applies to a leader zombie: the two permanent
+	 * modifiers with the id {@code leader_zombie_bonus} and vanilla's random ranges, door
+	 * breaking, and health set to the new maximum.
+	 */
+	private static void applyLeader(Zombie zombie) {
+		AttributeInstance reinforcements = zombie.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
+		AttributeInstance health = zombie.getAttribute(Attributes.MAX_HEALTH);
+		if (reinforcements == null || health == null) {
+			return;
 		}
 
-		return LeaderRules.leaderOnLoad(true, displayName(mob), customName(mob));
-	}
-
-	private static void rememberLeader(Mob mob, boolean leader) {
-		MobMemory memory = MemoryStore.memory(mob);
-		memory.setLeader(leader);
-	}
-
-	private static String displayName(Mob mob) {
-		return mob.getType().getDescription().getString();
-	}
-
-	private static String customName(Mob mob) {
-		return mob.getCustomName() == null ? null : mob.getCustomName().getString();
+		RandomSource random = zombie.getRandom();
+		reinforcements.addOrReplacePermanentModifier(new AttributeModifier(LEADER_ZOMBIE_BONUS_ID,
+				random.nextDouble() * 0.25 + 0.5, AttributeModifier.Operation.ADD_VALUE));
+		health.addOrReplacePermanentModifier(new AttributeModifier(LEADER_ZOMBIE_BONUS_ID, random.nextDouble() * 3.0 + 1.0,
+				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+		zombie.setCanBreakDoors(true);
+		zombie.setHealth(zombie.getMaxHealth());
 	}
 }

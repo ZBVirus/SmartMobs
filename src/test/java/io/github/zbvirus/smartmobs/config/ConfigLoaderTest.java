@@ -443,6 +443,7 @@ class ConfigLoaderTest {
 				    "schemaVersion": 1,
 				    "tickIntervalTicks": 10,
 				    "worldStageDays": [8, 24, 48],
+				    "worldAgeStepDays": 24,
 				    "levelRefreshTicks": 200
 				  },
 				  "revenge": {
@@ -451,8 +452,10 @@ class ConfigLoaderTest {
 				    "revengeRadius": 32,
 				    "grudgeMemorySecondsHigh": 90,
 				    "revengeRadiusHigh": 48,
+				    "grudgeMemorySecondsMax": 180,
+				    "revengeRadiusMax": 64,
 				    "revengeLevels": [2, 3],
-				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
+				    "skippedTypes": ["minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"]
 				  },
 				  "reinforcements": {
 				    "enabled": true,
@@ -462,7 +465,13 @@ class ConfigLoaderTest {
 				    "reinforcementsLevels": [2, 3],
 				    "reinforcementChanceHigh": 0.9,
 				    "maxReinforcementsHigh": 8,
-				    "leaderChance": 0.1,
+				    "reinforcementChanceMax": 1.0,
+				    "maxReinforcementsMax": 12,
+				    "reinforcementChanceNoLeader": 0.5,
+				    "maxReinforcementsNoLeader": 2,
+				    "leaderChance": 0.05,
+				    "leaderChanceMax": 0.3,
+				    "mixedGroupsFromStage": 3,
 				    "reinforcementAlertSoundCooldownTicks": 40
 				  },
 				  "retreat": {
@@ -515,6 +524,9 @@ class ConfigLoaderTest {
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm"), SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
+		assertEquals(24, defaults.get(ConfigOptions.WORLD_AGE_STEP_DAYS));
+		assertEquals(1, ConfigOptions.WORLD_AGE_STEP_DAYS.min());
+		assertEquals(1000, ConfigOptions.WORLD_AGE_STEP_DAYS.max());
 		assertTrue(defaults.get(ConfigOptions.REVENGE_ENABLED));
 		assertTrue(defaults.get(ConfigOptions.REINFORCEMENTS_ENABLED));
 		assertTrue(defaults.get(ConfigOptions.RETREAT_ENABLED));
@@ -539,7 +551,15 @@ class ConfigLoaderTest {
 		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.REINFORCEMENTS_LEVELS));
 		assertEquals(0.9, defaults.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH));
 		assertEquals(8, defaults.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH));
-		assertEquals(0.1, defaults.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(1.0, defaults.get(ConfigOptions.REINFORCEMENT_CHANCE_MAX));
+		assertEquals(12, defaults.get(ConfigOptions.MAX_REINFORCEMENTS_MAX));
+		assertEquals(0.5, defaults.get(ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER));
+		assertEquals(2, defaults.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER));
+		assertEquals(0.05, defaults.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(0.30, defaults.get(ConfigOptions.LEADER_CHANCE_MAX));
+		assertEquals(3, defaults.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE));
+		assertEquals(1, ConfigOptions.MIXED_GROUPS_FROM_STAGE.min());
+		assertEquals(4, ConfigOptions.MIXED_GROUPS_FROM_STAGE.max());
 		assertEquals(40, defaults.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
 
 		assertEquals("reinforcements", ConfigOptions.REINFORCEMENT_RADIUS.group());
@@ -552,6 +572,12 @@ class ConfigLoaderTest {
 		assertEquals("reinforcementChanceHigh", ConfigOptions.REINFORCEMENT_CHANCE_HIGH.key());
 		assertEquals("maxReinforcementsHigh", ConfigOptions.MAX_REINFORCEMENTS_HIGH.key());
 		assertEquals("leaderChance", ConfigOptions.LEADER_CHANCE.key());
+		assertEquals("leaderChanceMax", ConfigOptions.LEADER_CHANCE_MAX.key());
+		assertEquals("reinforcementChanceNoLeader", ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER.key());
+		assertEquals("maxReinforcementsNoLeader", ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER.key());
+		assertEquals("mixedGroupsFromStage", ConfigOptions.MIXED_GROUPS_FROM_STAGE.key());
+		assertEquals("reinforcementChanceMax", ConfigOptions.REINFORCEMENT_CHANCE_MAX.key());
+		assertEquals("maxReinforcementsMax", ConfigOptions.MAX_REINFORCEMENTS_MAX.key());
 		assertEquals("reinforcementAlertSoundCooldownTicks", ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.key());
 		assertEquals(0, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.min());
 		assertEquals(1200, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.max());
@@ -568,12 +594,18 @@ class ConfigLoaderTest {
 				"reinforcements.reinforcementChanceHigh", "-0.1",
 				"reinforcements.maxReinforcementsHigh", "129",
 				"reinforcements.leaderChance", "2.0",
+				"reinforcements.leaderChanceMax", "2.0",
+				"reinforcements.reinforcementChanceMax", "1.5",
+				"reinforcements.maxReinforcementsMax", "200",
+				"reinforcements.reinforcementChanceNoLeader", "-0.1",
+				"reinforcements.maxReinforcementsNoLeader", "0",
+				"reinforcements.mixedGroupsFromStage", "5",
 				"reinforcements.reinforcementAlertSoundCooldownTicks", "5000");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
 		SmartMobsConfig config = result.config();
-		assertEquals(8, config.correctionCount());
+		assertEquals(14, config.correctionCount());
 		assertFalse(config.get(ConfigOptions.REINFORCEMENTS_ENABLED));
 		assertEquals(64, config.get(ConfigOptions.REINFORCEMENT_RADIUS), "clamped to the maximum");
 		assertEquals(1.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE), "clamped to the maximum");
@@ -582,6 +614,12 @@ class ConfigLoaderTest {
 		assertEquals(0.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH), "clamped to the minimum");
 		assertEquals(128, config.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH), "clamped to the maximum");
 		assertEquals(1.0, config.get(ConfigOptions.LEADER_CHANCE), "clamped to the maximum");
+		assertEquals(1.0, config.get(ConfigOptions.LEADER_CHANCE_MAX), "clamped to the maximum");
+		assertEquals(1.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE_MAX), "clamped to the maximum");
+		assertEquals(128, config.get(ConfigOptions.MAX_REINFORCEMENTS_MAX), "clamped to the maximum");
+		assertEquals(0.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER), "clamped to the minimum");
+		assertEquals(1, config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER), "clamped to the minimum");
+		assertEquals(4, config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE), "clamped to the maximum");
 		assertEquals(1200, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS), "clamped to the maximum");
 	}
 
@@ -595,7 +633,13 @@ class ConfigLoaderTest {
 				"reinforcements.reinforcementsLevels", "[3, 4]",
 				"reinforcements.reinforcementChanceHigh", "0.8",
 				"reinforcements.maxReinforcementsHigh", "10",
-				"reinforcements.leaderChance", "0.25",
+				"reinforcements.leaderChance", "0.10",
+				"reinforcements.leaderChanceMax", "0.40",
+				"reinforcements.reinforcementChanceMax", "0.95",
+				"reinforcements.maxReinforcementsMax", "16",
+				"reinforcements.reinforcementChanceNoLeader", "0.4",
+				"reinforcements.maxReinforcementsNoLeader", "3",
+				"reinforcements.mixedGroupsFromStage", "2",
 				"reinforcements.reinforcementAlertSoundCooldownTicks", "80");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
@@ -609,7 +653,13 @@ class ConfigLoaderTest {
 		assertEquals(List.of(3, 4), config.get(ConfigOptions.REINFORCEMENTS_LEVELS));
 		assertEquals(0.8, config.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH));
 		assertEquals(10, config.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH));
-		assertEquals(0.25, config.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(0.10, config.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(0.40, config.get(ConfigOptions.LEADER_CHANCE_MAX));
+		assertEquals(0.95, config.get(ConfigOptions.REINFORCEMENT_CHANCE_MAX));
+		assertEquals(16, config.get(ConfigOptions.MAX_REINFORCEMENTS_MAX));
+		assertEquals(0.4, config.get(ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER));
+		assertEquals(3, config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER));
+		assertEquals(2, config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE));
 		assertEquals(80, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
 	}
 
@@ -647,8 +697,11 @@ class ConfigLoaderTest {
 		assertEquals(32, defaults.get(ConfigOptions.REVENGE_RADIUS));
 		assertEquals(90, defaults.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH));
 		assertEquals(48, defaults.get(ConfigOptions.REVENGE_RADIUS_HIGH));
+		assertEquals(180, defaults.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_MAX));
+		assertEquals(64, defaults.get(ConfigOptions.REVENGE_RADIUS_MAX));
 		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.REVENGE_LEVELS));
-		assertEquals(List.of("minecraft:wither", "minecraft:warden"), defaults.get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+		assertEquals(List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"),
+				defaults.get(ConfigOptions.REVENGE_SKIPPED_TYPES));
 
 		assertEquals("revenge", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.group());
 		assertEquals("grudgeMemorySeconds", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS.key());
@@ -659,6 +712,8 @@ class ConfigLoaderTest {
 		assertEquals(64, ConfigOptions.REVENGE_RADIUS.max());
 		assertEquals("grudgeMemorySecondsHigh", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH.key());
 		assertEquals("revengeRadiusHigh", ConfigOptions.REVENGE_RADIUS_HIGH.key());
+		assertEquals("grudgeMemorySecondsMax", ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_MAX.key());
+		assertEquals("revengeRadiusMax", ConfigOptions.REVENGE_RADIUS_MAX.key());
 		assertEquals("revengeLevels", ConfigOptions.REVENGE_LEVELS.key());
 		assertEquals("skippedTypes", ConfigOptions.REVENGE_SKIPPED_TYPES.key());
 	}
@@ -671,17 +726,21 @@ class ConfigLoaderTest {
 				"revenge.revengeRadius", "65",
 				"revenge.grudgeMemorySecondsHigh", "301",
 				"revenge.revengeRadiusHigh", "0",
+				"revenge.grudgeMemorySecondsMax", "301",
+				"revenge.revengeRadiusMax", "0",
 				"revenge.revengeLevels", "[3, 3]");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
 		SmartMobsConfig config = result.config();
-		assertEquals(5, config.correctionCount());
+		assertEquals(7, config.correctionCount());
 		assertFalse(config.get(ConfigOptions.REVENGE_ENABLED));
 		assertEquals(1, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS), "clamped to the minimum");
 		assertEquals(64, config.get(ConfigOptions.REVENGE_RADIUS), "clamped to the maximum");
 		assertEquals(300, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH), "clamped to the maximum");
 		assertEquals(1, config.get(ConfigOptions.REVENGE_RADIUS_HIGH), "clamped to the minimum");
+		assertEquals(300, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_MAX), "clamped to the maximum");
+		assertEquals(1, config.get(ConfigOptions.REVENGE_RADIUS_MAX), "clamped to the minimum");
 		assertEquals(List.of(2, 3), config.get(ConfigOptions.REVENGE_LEVELS), "equal entries use the default");
 	}
 
@@ -693,6 +752,8 @@ class ConfigLoaderTest {
 				"revenge.revengeRadius", "20",
 				"revenge.grudgeMemorySecondsHigh", "120",
 				"revenge.revengeRadiusHigh", "40",
+				"revenge.grudgeMemorySecondsMax", "200",
+				"revenge.revengeRadiusMax", "60",
 				"revenge.revengeLevels", "[3, 4]",
 				"revenge.skippedTypes", "[\"minecraft:zombie\", \"mymod:boss/zombie\"]");
 
@@ -705,6 +766,8 @@ class ConfigLoaderTest {
 		assertEquals(20, config.get(ConfigOptions.REVENGE_RADIUS));
 		assertEquals(120, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_HIGH));
 		assertEquals(40, config.get(ConfigOptions.REVENGE_RADIUS_HIGH));
+		assertEquals(200, config.get(ConfigOptions.REVENGE_GRUDGE_MEMORY_SECONDS_MAX));
+		assertEquals(60, config.get(ConfigOptions.REVENGE_RADIUS_MAX));
 		assertEquals(List.of(3, 4), config.get(ConfigOptions.REVENGE_LEVELS));
 		assertEquals(List.of("minecraft:zombie", "mymod:boss/zombie"), config.get(ConfigOptions.REVENGE_SKIPPED_TYPES));
 	}
@@ -735,7 +798,8 @@ class ConfigLoaderTest {
 		Correction correction = result.config().corrections().getFirst();
 		assertEquals("revenge.skippedTypes", correction.path());
 		assertEquals(Reason.INVALID, correction.reason());
-		assertEquals(List.of("minecraft:wither", "minecraft:warden"), result.config().get(ConfigOptions.REVENGE_SKIPPED_TYPES));
+		assertEquals(List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"),
+				result.config().get(ConfigOptions.REVENGE_SKIPPED_TYPES));
 	}
 
 	@Test

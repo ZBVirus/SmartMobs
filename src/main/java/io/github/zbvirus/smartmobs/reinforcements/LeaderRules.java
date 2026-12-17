@@ -1,43 +1,37 @@
 package io.github.zbvirus.smartmobs.reinforcements;
 
 /**
- * The pure leader rules: how a leader is recognised by its name tag, and which freshly
- * spawned monsters become leaders. No Minecraft class is involved; the display name, the
- * custom name, the roll and the loaded flag are fed as facts.
+ * The pure leader rules: how a vanilla leader is recognised from facts, and when a fresh
+ * zombie spawn gets the mod's extra leader roll. No Minecraft class is involved; the
+ * entity type, the saved modifier, the pressure level, the difficulty and the roll are fed
+ * as facts.
  */
 public final class LeaderRules {
 	private LeaderRules() {
 	}
 
 	/**
-	 * Whether a monster with this custom name is a leader: its custom name is exactly the
-	 * vanilla display name of its own entity type. A mob without a custom name is not a
-	 * leader.
+	 * Whether a mob is a vanilla leader: a {@code Zombie} that is not a
+	 * {@code ZombifiedPiglin} and whose {@code SPAWN_REINFORCEMENTS_CHANCE} attribute has
+	 * the {@code leader_zombie_bonus} modifier. A custom name has nothing to do with it.
 	 */
-	public static boolean isLeaderName(String displayName, String customName) {
-		return displayName != null && customName != null && displayName.equals(customName);
+	public static boolean isLeader(boolean zombie, boolean zombifiedPiglin, boolean hasLeaderBonusModifier) {
+		return zombie && !zombifiedPiglin && hasLeaderBonusModifier;
 	}
 
 	/**
-	 * Whether a monster that has just appeared is made a leader. Only a monster, at the
-	 * base pressure level and above, of a type that is not skipped, and only on a fresh
-	 * spawn: a mob loaded from disk keeps the decision that was saved with it and is never
-	 * rolled again. The roll is a number from 0 (inclusive) to 1 (exclusive).
+	 * Whether a freshly spawned zombie gets the mod's extra leader chance. It applies only
+	 * to a zombie (not a zombified piglin), of a type that is not skipped, on a fresh spawn
+	 * (never on a mob loaded from disk), when the game did not already make it a leader, on
+	 * Normal or Hard difficulty (never on Easy or Peaceful), at the base pressure level or
+	 * above, and when the roll, from 0 inclusive to 1 exclusive, is below the extra chance.
 	 */
-	public static boolean rollsLeader(int mobLevel, boolean monster, boolean skipped, boolean loadedFromDisk, double roll,
-			double leaderChance, int baseLevel) {
-		if (!monster || skipped || loadedFromDisk || mobLevel < baseLevel) {
+	public static boolean rollsExtraLeader(int mobLevel, boolean zombie, boolean skipped, boolean loadedFromDisk,
+			boolean alreadyLeader, boolean normalOrHard, double roll, double extraChance, int baseLevel) {
+		if (!zombie || skipped || loadedFromDisk || alreadyLeader || !normalOrHard || mobLevel < baseLevel) {
 			return false;
 		}
 
-		return roll < leaderChance;
-	}
-
-	/**
-	 * Whether a mob that is loaded into the world counts as a leader: only a monster whose
-	 * custom name is its own type's display name does. A loaded mob is never rolled again.
-	 */
-	public static boolean leaderOnLoad(boolean monster, String displayName, String customName) {
-		return monster && isLeaderName(displayName, customName);
+		return roll < extraChance;
 	}
 }

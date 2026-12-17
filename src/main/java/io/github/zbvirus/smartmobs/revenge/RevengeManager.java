@@ -82,7 +82,7 @@ public final class RevengeManager {
 			return;
 		}
 
-		RevengeTuning tuning = RevengeTuning.from(ConfigManager.config());
+		SmartMobsConfig config = ConfigManager.config();
 		long now = victim.level().getGameTime();
 		MobMemory memory = MemoryStore.memory(victim);
 		boolean visible = victim.hasLineOfSight(attacker);
@@ -99,13 +99,18 @@ public final class RevengeManager {
 		ServerState state = BINDING.state(server);
 		UUID id = mob.getUUID();
 		int grudgeLevel = 0;
+		long ageStep = 0;
+		RevengeTuning tuning = RevengeTuning.from(config, 0);
 		if (mob instanceof Monster) {
 			String typeId = EntityType.getKey(mob.getType()).toString();
 			int mobLevel = MobDifficulty.level(mob);
+			ageStep = MobDifficulty.ageStep(mob.level());
+			tuning = RevengeTuning.from(config, ageStep);
 			grudgeLevel = RevengeRules.grudgeLevelForHit(mobLevel, typeId, tuning);
 		}
 
 		memory.setGrudgeLevel(grudgeLevel);
+		memory.setGrudgeAgeStep(ageStep);
 		if (grudgeLevel <= 0) {
 			state.grudges.remove(id);
 		} else {
@@ -126,16 +131,18 @@ public final class RevengeManager {
 	 * re-acquire the remembered attacker when it next sees it. The level is the alert level
 	 * taken from the mob that was hit.
 	 */
-	public static void registerAlertedGrudge(Mob mob, int level) {
+	public static void registerAlertedGrudge(Mob mob, int level, long ageStep) {
 		MinecraftServer server = mob.level().getServer();
 		if (server == null) {
 			return;
 		}
 
-		RevengeTuning tuning = RevengeTuning.from(ConfigManager.config());
+		RevengeTuning tuning = RevengeTuning.from(ConfigManager.config(), ageStep);
 		String typeId = EntityType.getKey(mob.getType()).toString();
 		int grudgeLevel = RevengeRules.grudgeLevelForHit(level, typeId, tuning);
-		MemoryStore.memory(mob).setGrudgeLevel(grudgeLevel);
+		MobMemory memory = MemoryStore.memory(mob);
+		memory.setGrudgeLevel(grudgeLevel);
+		memory.setGrudgeAgeStep(ageStep);
 
 		ServerState state = BINDING.state(server);
 		UUID id = mob.getUUID();
@@ -165,7 +172,7 @@ public final class RevengeManager {
 		SmartMobsConfig config = ConfigManager.config();
 		int interval = config.get(ConfigOptions.TICK_INTERVAL_TICKS);
 		state.nextCheckTime = now + interval;
-		RevengeTuning tuning = RevengeTuning.from(config);
+		RevengeTuning tuning = RevengeTuning.from(config, 0);
 
 		if (!tuning.enabled()) {
 			clearAll(server, state);
@@ -194,7 +201,8 @@ public final class RevengeManager {
 				continue;
 			}
 
-			UUID attackerId = memory.attacker(now, tuning.memoryTicksFor(grudgeLevel));
+			RevengeTuning grudgeTuning = RevengeTuning.from(config, memory.grudgeAgeStep());
+			UUID attackerId = memory.attacker(now, grudgeTuning.memoryTicksFor(grudgeLevel));
 			if (attackerId == null) {
 				expel(state, id, memory);
 				continue;
@@ -219,7 +227,7 @@ public final class RevengeManager {
 			boolean visible = attackerValid && mob.hasLineOfSight(attacker);
 			double distanceSquared = mob.distanceToSqr(attacker);
 			if (RevengeRules.canReacquire(grudgeLevel, memory.attackerTime(), now, false, attackerValid, visible, distanceSquared,
-					tuning)) {
+					grudgeTuning)) {
 				mob.setTarget(attacker);
 			}
 		}
@@ -228,6 +236,7 @@ public final class RevengeManager {
 	private static void expel(ServerState state, UUID id, MobMemory memory) {
 		state.grudges.remove(id);
 		memory.setGrudgeLevel(0);
+		memory.setGrudgeAgeStep(0);
 	}
 
 	private static void clearAll(MinecraftServer server, ServerState state) {
@@ -240,6 +249,7 @@ public final class RevengeManager {
 			MobMemory memory = store.get(id);
 			if (memory != null) {
 				memory.setGrudgeLevel(0);
+				memory.setGrudgeAgeStep(0);
 			}
 		}
 		state.grudges.clear();

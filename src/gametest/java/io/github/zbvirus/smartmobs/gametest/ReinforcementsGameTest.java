@@ -32,6 +32,9 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -42,41 +45,44 @@ import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 
 /**
- * Reinforcements and leaders on a real server. Every test sets its own clock: noon of the
- * first day is level 1, where animals alert at the level flee starts, and midnight is
- * level 2. Every test also puts the reinforcement chance at 1 and the leader chance at 0 so
- * the alert is deterministic; leaders are named explicitly. The monsters are spawned
- * without AI so vanilla goals do not set a target behind the mechanic's back.
+ * Reinforcements and leaders on a real server. Every test sets its own clock and level and
+ * has its own test environment (each environment is a batch and batches share the clock and
+ * the config). Every test puts the reinforcement chances at 1 and the leader chance at 0 so
+ * the alert is deterministic; leaders are made explicitly with the vanilla
+ * {@code leader_zombie_bonus} modifier. The monsters are spawned without AI so vanilla goals
+ * do not set a target behind the mechanic's back.
  */
 public class ReinforcementsGameTest {
 	private static final String WITH_LEADER = "smartmobs-gametest:reinforcements_with_leader";
 	private static final String NO_LEADER = "smartmobs-gametest:reinforcements_no_leader";
-	private static final String OTHER_TYPE = "smartmobs-gametest:reinforcements_other_type";
 	private static final String LEVEL_ONE = "smartmobs-gametest:reinforcements_level_one";
 	private static final String LEADER_LOAD = "smartmobs-gametest:reinforcements_leader_load";
 	private static final String ANIMAL = "smartmobs-gametest:reinforcements_animal";
+	private static final String DAY_8 = "smartmobs-gametest:reinforcements_day_8";
+	private static final String DAY_24 = "smartmobs-gametest:reinforcements_day_24";
+	private static final String DAY_24_NO_LEADER = "smartmobs-gametest:reinforcements_day_24_no_leader";
+	private static final String DAY_24_PIGLIN = "smartmobs-gametest:reinforcements_day_24_piglin";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
+	private static final long MIDNIGHT_OF_DAY_8 = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
+	private static final long MIDNIGHT_OF_DAY_24 = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 
 	private static final BlockPos VICTIM_POS = new BlockPos(3, 0, 3);
-	private static final BlockPos SECOND_POS = new BlockPos(5, 0, 3);
+	private static final BlockPos SECOND_POS = new BlockPos(4, 0, 3);
 	private static final BlockPos LEADER_POS = new BlockPos(3, 0, 5);
 
-	@GameTest(environment = WITH_LEADER, skyAccess = true, maxTicks = 240)
-	public void monsterHitByPlayerAlertsSameTypeMonsterWhenLeaderIsNearby(GameTestHelper context) throws IOException {
+	@GameTest(environment = LEADER_LOAD, skyAccess = true, maxTicks = 240)
+	public void leaderIsAZombieWithTheLeaderBonusModifierAndANameIsNot(GameTestHelper context) throws IOException {
 		setClock(context, MIDNIGHT_OF_DAY);
 		String original = overrideConfig(context);
 		try {
-			Mob leader = spawnNamedLeader(context, EntityTypes.ZOMBIE, LEADER_POS);
-			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
-			Mob second = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
-			context.assertTrue(LeaderManager.isLeader(leader), "The named zombie should be a leader");
-			context.assertTrue(MobDifficulty.level(victim) == 2, "Midnight should be level 2");
-			Player player = spawnPlayer(context, victim, 0, -2);
+			Mob leader = spawnLeader(context, LEADER_POS);
+			Mob named = spawnNamedZombie(context, SECOND_POS);
 
-			context.assertTrue(hit(context, victim, player), "The hit should land");
-			context.assertTrue(second.getTarget() == player,
-					"A nearby zombie of the same type should target the attacker when a leader is nearby");
+			context.assertTrue(LeaderManager.isLeader(leader),
+					"A zombie with the leader_zombie_bonus modifier should be a leader");
+			context.assertFalse(LeaderManager.isLeader(named),
+					"A zombie whose custom name is Zombie should not be a leader");
 		} finally {
 			restoreConfig(context, original);
 		}
@@ -84,40 +90,132 @@ public class ReinforcementsGameTest {
 	}
 
 	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 240)
-	public void monsterHitByPlayerDoesNotAlertWithoutALeader(GameTestHelper context) throws IOException {
+	public void skeletonHitWithoutALeaderAlertsUpToTheNoLeaderCap(GameTestHelper context) throws IOException {
 		setClock(context, MIDNIGHT_OF_DAY);
 		String original = overrideConfig(context);
 		try {
-			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
-			Mob second = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.SKELETON, VICTIM_POS);
+			List<Mob> skeletons = new ArrayList<>();
+			skeletons.add(victim);
+			skeletons.add(context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS));
+			skeletons.add(context.spawnWithNoFreeWill(EntityTypes.SKELETON, new BlockPos(5, 0, 3)));
+			skeletons.add(context.spawnWithNoFreeWill(EntityTypes.SKELETON, new BlockPos(3, 0, 4)));
 			context.assertTrue(MobDifficulty.level(victim) == 2, "Midnight should be level 2");
 			Player player = spawnPlayer(context, victim, 0, -2);
 
 			context.assertTrue(hit(context, victim, player), "The hit should land");
-			context.assertTrue(second.getTarget() == null, "Without a leader the second zombie must not be alerted");
-			context.assertTrue(MemoryStore.memory(second).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
-					"Without a leader the second zombie must not remember the attacker either");
+			int alerted = countTargeting(skeletons, victim, player);
+			context.assertTrue(alerted == 2, "Without a leader the no-leader cap of 2 skeletons should be alerted, not " + alerted);
 		} finally {
 			restoreConfig(context, original);
 		}
 		context.succeed();
 	}
 
-	@GameTest(environment = OTHER_TYPE, skyAccess = true, maxTicks = 240)
-	public void monsterOfAnotherTypeIsNotAlerted(GameTestHelper context) throws IOException {
+	@GameTest(environment = WITH_LEADER, skyAccess = true, maxTicks = 240)
+	public void skeletonHitWithALeaderAlertsUpToTheWithLeaderCap(GameTestHelper context) throws IOException {
 		setClock(context, MIDNIGHT_OF_DAY);
 		String original = overrideConfig(context);
 		try {
-			spawnNamedLeader(context, EntityTypes.ZOMBIE, LEADER_POS);
-			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
-			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
+			spawnLeader(context, new BlockPos(6, 0, 3));
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.SKELETON, VICTIM_POS);
+			List<Mob> skeletons = new ArrayList<>();
+			skeletons.add(victim);
+			int[][] offsets = {{1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}};
+			for (int[] offset : offsets) {
+				BlockPos pos = new BlockPos(3 + offset[0], 0, 3 + offset[1]);
+				skeletons.add(context.spawnWithNoFreeWill(EntityTypes.SKELETON, pos));
+			}
 			context.assertTrue(MobDifficulty.level(victim) == 2, "Midnight should be level 2");
 			Player player = spawnPlayer(context, victim, 0, -2);
 
 			context.assertTrue(hit(context, victim, player), "The hit should land");
-			context.assertTrue(skeleton.getTarget() == null, "A mob of another type must not be alerted");
+			int alerted = countTargeting(skeletons, victim, player);
+			context.assertTrue(alerted == 6, "With a leader zombie nearby the cap of 6 skeletons should be alerted, not "
+					+ alerted);
+		} finally {
+			restoreConfig(context, original);
+		}
+		context.succeed();
+	}
+
+	@GameTest(environment = DAY_24, skyAccess = true, maxTicks = 240)
+	public void mixedGroupWithALeaderAtStageThreeAlertsAnotherType(GameTestHelper context) throws IOException {
+		setClock(context, MIDNIGHT_OF_DAY_24);
+		String original = overrideConfig(context);
+		try {
+			spawnLeader(context, LEADER_POS);
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
+			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
+			context.assertTrue(MobDifficulty.worldStage(context.getLevel()) == 3, "Day 24 should be world stage 3");
+			Player player = spawnPlayer(context, victim, 0, -2);
+
+			context.assertTrue(hit(context, victim, player), "The hit should land");
+			context.assertTrue(skeleton.getTarget() == player,
+					"At stage 3 with a leader, a zombie hit by the player should alert a nearby skeleton");
+		} finally {
+			restoreConfig(context, original);
+		}
+		context.succeed();
+	}
+
+	@GameTest(environment = DAY_8, skyAccess = true, maxTicks = 240)
+	public void mixedGroupBeforeStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
+		setClock(context, MIDNIGHT_OF_DAY_8);
+		String original = overrideConfig(context);
+		try {
+			spawnLeader(context, LEADER_POS);
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
+			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
+			context.assertTrue(MobDifficulty.worldStage(context.getLevel()) == 2, "Day 8 should be world stage 2");
+			Player player = spawnPlayer(context, victim, 0, -2);
+
+			context.assertTrue(hit(context, victim, player), "The hit should land");
+			context.assertTrue(skeleton.getTarget() == null,
+					"Before stage 3 a leader must not alert a skeleton for a hit zombie");
 			context.assertTrue(MemoryStore.memory(skeleton).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
-					"A mob of another type must not remember the attacker");
+					"Before stage 3 a skeleton must not remember the attacker");
+		} finally {
+			restoreConfig(context, original);
+		}
+		context.succeed();
+	}
+
+	@GameTest(environment = DAY_24_NO_LEADER, skyAccess = true, maxTicks = 240)
+	public void mixedGroupWithoutALeaderAtStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
+		setClock(context, MIDNIGHT_OF_DAY_24);
+		String original = overrideConfig(context);
+		try {
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
+			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
+			context.assertTrue(MobDifficulty.worldStage(context.getLevel()) == 3, "Day 24 should be world stage 3");
+			Player player = spawnPlayer(context, victim, 0, -2);
+
+			context.assertTrue(hit(context, victim, player), "The hit should land");
+			context.assertTrue(skeleton.getTarget() == null,
+					"Without a leader at stage 3 a zombie hit must not alert a skeleton");
+			context.assertTrue(MemoryStore.memory(skeleton).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
+					"Without a leader at stage 3 a skeleton must not remember the attacker");
+		} finally {
+			restoreConfig(context, original);
+		}
+		context.succeed();
+	}
+
+	@GameTest(environment = DAY_24_PIGLIN, skyAccess = true, maxTicks = 240)
+	public void zombifiedPiglinIsNeverAlerted(GameTestHelper context) throws IOException {
+		setClock(context, MIDNIGHT_OF_DAY_24);
+		String original = overrideConfig(context);
+		try {
+			spawnLeader(context, LEADER_POS);
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
+			Mob piglin = context.spawnWithNoFreeWill(EntityTypes.ZOMBIFIED_PIGLIN, SECOND_POS);
+			Player player = spawnPlayer(context, victim, 0, -2);
+
+			context.assertTrue(hit(context, victim, player), "The hit should land");
+			context.assertTrue(piglin.getTarget() == null, "A zombified piglin must never be alerted");
+			context.assertTrue(MemoryStore.memory(piglin).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
+					"A zombified piglin must not remember the attacker");
 		} finally {
 			restoreConfig(context, original);
 		}
@@ -129,7 +227,7 @@ public class ReinforcementsGameTest {
 		setClock(context, NOON_OF_DAY);
 		String original = overrideConfig(context);
 		try {
-			spawnNamedLeader(context, EntityTypes.ZOMBIE, LEADER_POS);
+			spawnLeader(context, LEADER_POS);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob second = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
 			context.assertTrue(MobDifficulty.level(victim) == 1, "Noon of the first day should be level 1");
@@ -139,31 +237,6 @@ public class ReinforcementsGameTest {
 			context.assertTrue(second.getTarget() == null, "At level 1 no monster is alerted, even with a leader");
 			context.assertTrue(MemoryStore.memory(second).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
 					"At level 1 no monster is remembered either");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
-	}
-
-	@GameTest(environment = LEADER_LOAD, skyAccess = true, maxTicks = 240)
-	public void namedLeaderLoadedIntoTheWorldCountsAsALeader(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY);
-		String original = overrideConfig(context);
-		try {
-			Mob leader = spawnNamedLeader(context, EntityTypes.ZOMBIE, LEADER_POS);
-			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
-			Mob second = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
-
-			context.assertTrue(leader.isAlive(), "The named leader should be alive in the world");
-			context.assertTrue(LeaderManager.isLeader(leader),
-					"A loaded named mob with its own display name should be a leader");
-			context.assertTrue(MemoryStore.memory(leader).leader(), "The leader flag should be recorded in its memory");
-			context.assertTrue(!leader.isPersistenceRequired(),
-					"A leader is given only a name, so it despawns like the others of its kind");
-
-			Player player = spawnPlayer(context, victim, 0, -2);
-			context.assertTrue(hit(context, victim, player), "The hit should land");
-			context.assertTrue(second.getTarget() == player, "The named leader should enable the alert");
 		} finally {
 			restoreConfig(context, original);
 		}
@@ -195,6 +268,16 @@ public class ReinforcementsGameTest {
 				() -> context.succeed());
 	}
 
+	private static int countTargeting(List<Mob> mobs, Mob victim, Player player) {
+		int count = 0;
+		for (Mob mob : mobs) {
+			if (mob != victim && mob.getTarget() == player) {
+				count++;
+			}
+		}
+		return count;
+	}
+
 	/** Sets the chances for a deterministic alert and returns the original config text. */
 	private static String overrideConfig(GameTestHelper context) throws IOException {
 		Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
@@ -203,6 +286,7 @@ public class ReinforcementsGameTest {
 		JsonObject reinforcements = root.getAsJsonObject("reinforcements");
 		reinforcements.addProperty("reinforcementChance", 1.0);
 		reinforcements.addProperty("reinforcementChanceHigh", 1.0);
+		reinforcements.addProperty("reinforcementChanceNoLeader", 1.0);
 		reinforcements.addProperty("leaderChance", 0.0);
 		Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
 		reloadConfig(context);
@@ -249,16 +333,31 @@ public class ReinforcementsGameTest {
 				"The reload did not read a valid file. Feedback: " + feedback);
 	}
 
-	private static <E extends Mob> E spawnNamedLeader(GameTestHelper context, EntityType<E> type, BlockPos pos) {
+	private static Mob spawnLeader(GameTestHelper context, BlockPos pos) {
 		ServerLevel level = context.getLevel();
-		E mob = type.create(level, EntitySpawnReason.COMMAND);
-		context.assertTrue(mob != null, "The leader should be created");
+		Zombie leader = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		context.assertTrue(leader != null, "The leader should be created");
+		leader.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE)
+				.addOrReplacePermanentModifier(new AttributeModifier(LeaderManager.LEADER_ZOMBIE_BONUS_ID, 0.75,
+						AttributeModifier.Operation.ADD_VALUE));
 		Vec3 absolute = context.absoluteVec(Vec3.atBottomCenterOf(pos));
-		mob.snapTo(absolute.x, absolute.y, absolute.z, 0.0F, 0.0F);
-		mob.setNoAi(true);
-		mob.setCustomName(Component.literal(mob.getType().getDescription().getString()));
-		context.assertTrue(level.addFreshEntity(mob), "The named leader should be added to the world");
-		return mob;
+		leader.snapTo(absolute.x, absolute.y, absolute.z, 0.0F, 0.0F);
+		leader.setNoAi(true);
+		context.assertTrue(level.addFreshEntity(leader), "The leader should be added to the world");
+		return leader;
+	}
+
+	private static Mob spawnNamedZombie(GameTestHelper context, BlockPos pos) {
+		ServerLevel level = context.getLevel();
+		Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		context.assertTrue(zombie != null, "The named zombie should be created");
+		Vec3 absolute = context.absoluteVec(Vec3.atBottomCenterOf(pos));
+		zombie.snapTo(absolute.x, absolute.y, absolute.z, 0.0F, 0.0F);
+		zombie.setNoAi(true);
+		zombie.setCustomName(Component.literal(zombie.getType().getDescription().getString()));
+		zombie.setCustomNameVisible(true);
+		context.assertTrue(level.addFreshEntity(zombie), "The named zombie should be added to the world");
+		return zombie;
 	}
 
 	private static boolean hit(GameTestHelper context, Mob mob, Player player) {

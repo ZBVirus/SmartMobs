@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 
@@ -90,6 +91,18 @@ public final class MobDifficulty {
 	/** The game day of the world: the Overworld clock divided by the length of a day, counted from 0. */
 	public static long gameDay(Level level) {
 		return Math.floorDiv(level.getOverworldClockTime(), TICKS_PER_DAY);
+	}
+
+	/** The world stage of the level on its current game day. */
+	public static int worldStage(Level level) {
+		return Difficulty.worldStage(gameDay(level), ConfigManager.config().get(ConfigOptions.WORLD_STAGE_DAYS));
+	}
+
+	/** The age step of the level on its current game day. */
+	public static long ageStep(Level level) {
+		SmartMobsConfig config = ConfigManager.config();
+		return Difficulty.ageStep(gameDay(level), config.get(ConfigOptions.WORLD_STAGE_DAYS),
+				config.get(ConfigOptions.WORLD_AGE_STEP_DAYS));
 	}
 
 	private static Dimension dimension(ResourceKey<Level> dimension) {

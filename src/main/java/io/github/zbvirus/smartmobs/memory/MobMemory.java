@@ -31,8 +31,8 @@ public final class MobMemory {
 	private long nextRetreatStart;
 	private long nextAlarmTime;
 	private long nextAlertSoundTime;
-	private boolean leader;
 	private int grudgeLevel;
+	private long grudgeAgeStep;
 
 	/**
 	 * Remembers the attacker that last hurt the mob.
@@ -217,6 +217,21 @@ public final class MobMemory {
 	}
 
 	/**
+	 * Sets the world's age step when the current grudge started. The age step is taken
+	 * together with the hit and kept until the grudge ends.
+	 *
+	 * @param ageStep the age step, never negative
+	 */
+	public void setGrudgeAgeStep(long ageStep) {
+		this.grudgeAgeStep = checkTime(ageStep);
+	}
+
+	/** The age step taken when the current grudge started, or 0 if it has none. */
+	public long grudgeAgeStep() {
+		return grudgeAgeStep;
+	}
+
+	/**
 	 * Sets the earliest game time at which the mob, as a leader, may play its alert sound again.
 	 *
 	 * @param time the game time
@@ -237,16 +252,6 @@ public final class MobMemory {
 	 */
 	public boolean alertSoundAllowed(long now) {
 		return now >= nextAlertSoundTime;
-	}
-
-	/** Sets whether the mob is a leader: a mob that the others of its kind follow. */
-	public void setLeader(boolean leader) {
-		this.leader = leader;
-	}
-
-	/** Whether the mob is a leader. */
-	public boolean leader() {
-		return leader;
 	}
 
 	/**
