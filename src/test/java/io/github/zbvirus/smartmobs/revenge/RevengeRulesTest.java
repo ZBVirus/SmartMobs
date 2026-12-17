@@ -16,9 +16,9 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
  * The pure revenge rules, with line of sight, target validity and distance fed as facts.
  */
 class RevengeRulesTest {
-	private static final RevengeTuning TUNING = new RevengeTuning(true, 45, 32, 90, 48, List.of(2, 3),
+	private static final RevengeTuning TUNING = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 0, List.of(2, 3),
 			List.of("minecraft:wither", "minecraft:warden"));
-	private static final RevengeTuning DISABLED = new RevengeTuning(false, 45, 32, 90, 48, List.of(2, 3),
+	private static final RevengeTuning DISABLED = new RevengeTuning(false, 45, 32, 90, 48, 180, 64, 0, List.of(2, 3),
 			List.of("minecraft:wither", "minecraft:warden"));
 	private static final UUID FIRST = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID SECOND = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -33,7 +33,7 @@ class RevengeRulesTest {
 
 	@Test
 	void theLevelsFollowTheConfiguredSteps() {
-		RevengeTuning later = new RevengeTuning(true, 45, 32, 90, 48, List.of(3, 4),
+		RevengeTuning later = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 0, List.of(3, 4),
 				List.of("minecraft:wither", "minecraft:warden"));
 
 		assertEquals(0, RevengeRules.grudgeLevelForHit(2, "minecraft:zombie", later));
@@ -124,7 +124,7 @@ class RevengeRulesTest {
 		assertEquals(0, RevengeRules.grudgeLevelForHit(3, "minecraft:warden", TUNING));
 		assertEquals(3, RevengeRules.grudgeLevelForHit(3, "minecraft:zombie", TUNING));
 
-		RevengeTuning custom = new RevengeTuning(true, 45, 32, 90, 48, List.of(2, 3), List.of("minecraft:zombie"));
+		RevengeTuning custom = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 0, List.of(2, 3), List.of("minecraft:zombie"));
 		assertEquals(0, RevengeRules.grudgeLevelForHit(3, "minecraft:zombie", custom));
 		assertEquals(3, RevengeRules.grudgeLevelForHit(3, "minecraft:skeleton", custom));
 	}
@@ -165,5 +165,24 @@ class RevengeRulesTest {
 		assertEquals(0, memory.grudgeLevel());
 		assertEquals(SECOND, memory.attacker(200, 900), "the attacker is still remembered for flee");
 		assertFalse(RevengeRules.targetsOnHit(memory.grudgeLevel(), false, true, true, TUNING));
+	}
+
+	@Test
+	void theHighValuesScaleWithTheAgeStepUpToTheirMaximum() {
+		RevengeTuning at3 = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 3, List.of(2, 3), List.of());
+		RevengeTuning at7 = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 7, List.of(2, 3), List.of());
+		RevengeTuning at11 = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 11, List.of(2, 3), List.of());
+		RevengeTuning at20 = new RevengeTuning(true, 45, 32, 90, 48, 180, 64, 20, List.of(2, 3), List.of());
+
+		assertEquals(90 * 20L, at3.memoryTicksFor(3), "nothing has grown at age step 3");
+		assertEquals(48, at3.radiusFor(3));
+		assertEquals(135 * 20L, at7.memoryTicksFor(3), "halfway at age step 7");
+		assertEquals(56, at7.radiusFor(3));
+		assertEquals(180 * 20L, at11.memoryTicksFor(3), "the maximum at age step 11");
+		assertEquals(64, at11.radiusFor(3));
+		assertEquals(180 * 20L, at20.memoryTicksFor(3), "the maximum holds beyond age step 11");
+		assertEquals(64, at20.radiusFor(3));
+		assertEquals(45 * 20L, at11.memoryTicksFor(2), "the base step does not grow");
+		assertEquals(32, at11.radiusFor(2));
 	}
 }

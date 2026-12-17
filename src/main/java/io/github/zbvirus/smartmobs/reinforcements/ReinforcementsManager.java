@@ -16,6 +16,8 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
@@ -23,11 +25,10 @@ import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 
 /**
  * Runs reinforcements on the server from the damage event that revenge already handles.
- * One bounded query of the same entity type around the mob that was hit supplies both the
- * candidates and the leader check; the pure {@link ReinforcementsRules} decide whether a
- * leader enables the alert, which candidates respond, and whether an alerted monster sets
- * the attacker as its target at once. An alerted mob never alerts others itself, so there
- * is no chain reaction.
+ * One bounded query around the mob that was hit supplies the candidates and any zombie
+ * leader; the pure {@link ReinforcementsRules} decide with and without a leader, mixed
+ * groups and whether an alerted monster sets the attacker as its target at once. An
+ * alerted mob never alerts others itself, so there is no chain reaction.
  */
 public final class ReinforcementsManager {
 	private ReinforcementsManager() {
@@ -38,8 +39,8 @@ public final class ReinforcementsManager {
 	 * so the event is registered only once.
 	 */
 	public static void onHit(Mob victim, LivingEntity attacker, long now) {
-		ReinforcementsTuning tuning = ReinforcementsTuning.from(ConfigManager.config());
-		if (!tuning.enabled()) {
+		SmartMobsConfig config = ConfigManager.config();
+		if (!config.get(ConfigOptions.REINFORCEMENTS_ENABLED)) {
 			return;
 		}
 
@@ -51,6 +52,9 @@ public final class ReinforcementsManager {
 
 		String typeId = EntityType.getKey(victim.getType()).toString();
 		int level = MobDifficulty.level(victim);
+		int worldStage = MobDifficulty.worldStage(victim.level());
+		long ageStep = MobDifficulty.ageStep(victim.level());
+		ReinforcementsTuning tuning = ReinforcementsTuning.from(config, worldStage, ageStep);
 		int alertLevel = ReinforcementsRules.alertLevelForHit(level, typeId, monster, animal, tuning);
 		if (alertLevel <= 0) {
 			return;
@@ -63,7 +67,7 @@ public final class ReinforcementsManager {
 		double radius = tuning.radius();
 		AABB box = victim.getBoundingBox().inflate(radius);
 		List<Mob> nearby = new ArrayList<>(levelObject.getEntitiesOfClass(Mob.class, box,
-				mob -> mob.getType() == victim.getType() && mob.isAlive() && !mob.isRemoved()));
+				mob -> mob.isAlive() && !mob.isRemoved()));
 
 		List<LeaderCandidate> leaderCandidates = new ArrayList<>();
 		List<AlertCandidate> responderCandidates = new ArrayList<>();
@@ -73,24 +77,28 @@ public final class ReinforcementsManager {
 				continue;
 			}
 
+			String mobTypeId = EntityType.getKey(mob.getType()).toString();
+			boolean skipped = tuning.isSkipped(mobTypeId);
 			UUID id = mob.getUUID();
 			double distanceSq = victim.distanceToSqr(mob);
 			boolean sameType = mob.getType() == victim.getType();
-			leaderCandidates.add(new LeaderCandidate(id, sameType, LeaderManager.isLeader(mob), mob.isAlive() && !mob.isRemoved(),
-					distanceSq));
+			leaderCandidates.add(new LeaderCandidate(id, !skipped && LeaderManager.isLeader(mob),
+					mob.isAlive() && !mob.isRemoved(), distanceSq));
 			byId.put(id, mob);
 			if (mob != attacker) {
-				responderCandidates.add(new AlertCandidate(id, sameType, distanceSq));
+				responderCandidates.add(new AlertCandidate(id, sameType, skipped, distanceSq));
 			}
 		}
 
 		boolean victimIsLeader = LeaderManager.isLeader(victim);
-		if (!ReinforcementsRules.mayAlert(alertLevel, monster, victimIsLeader, leaderCandidates, tuning)) {
+		boolean leaderPresent = ReinforcementsRules.hasLeader(victimIsLeader, leaderCandidates, tuning);
+		if (!ReinforcementsRules.mayAlert(alertLevel, tuning)) {
 			return;
 		}
 
 		UUID attackerId = attacker.getUUID();
-		List<AlertCandidate> chosen = ReinforcementsRules.chooseResponders(responderCandidates, alertLevel, tuning,
+		List<AlertCandidate> chosen = ReinforcementsRules.chooseResponders(responderCandidates, alertLevel, monster,
+				leaderPresent, tuning.mixedGroupsActive(), tuning,
 				new Random(levelObject.getRandom().nextLong()));
 		if (chosen.isEmpty()) {
 			return;
@@ -109,7 +117,7 @@ public final class ReinforcementsManager {
 			if (mate instanceof Monster) {
 				alertedMonsters++;
 				memory.rememberLastSeen(attacker.blockPosition(), now);
-				RevengeManager.registerAlertedGrudge(mate, alertLevel);
+				RevengeManager.registerAlertedGrudge(mate, alertLevel, ageStep);
 				boolean valid = RevengeManager.attackerValid(mate, attacker);
 				boolean visible = mate.hasLineOfSight(attacker);
 				if (ReinforcementsRules.targetsOnAlert(mate.getTarget() != null, valid, visible)) {

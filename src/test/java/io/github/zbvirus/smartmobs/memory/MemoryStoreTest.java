@@ -58,9 +58,11 @@ class MemoryStoreTest {
 	@Test
 	void whatIsWrittenToARecordIsReadFromTheNextLookup() {
 		MemoryStore store = new MemoryStore();
-		store.getOrCreate(MOB).setLeader(true);
+		store.getOrCreate(MOB).setGrudgeLevel(3);
+		store.getOrCreate(MOB).setGrudgeAgeStep(7);
 
-		assertTrue(store.getOrCreate(MOB).leader());
+		assertTrue(store.getOrCreate(MOB).grudgeLevel() == 3);
+		assertTrue(store.getOrCreate(MOB).grudgeAgeStep() == 7);
 	}
 
 	@Test

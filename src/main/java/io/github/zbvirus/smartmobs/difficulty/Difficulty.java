@@ -73,6 +73,63 @@ public final class Difficulty {
 	}
 
 	/**
+	 * The age step of a game day: how far the world has moved past the start of its
+	 * current stage, without an upper limit.
+	 *
+	 * <p>{@code ageStep = max(0, worldStage - 1) + floor(max(0, gameDay - lastStageDay) /
+	 * worldAgeStepDays)}, where {@code lastStageDay} is the last entry of
+	 * {@code worldStageDays}. With the default stage days 8, 24 and 48 and 24 days per
+	 * step, stage 2 is age step 1, stage 3 is 2, stage 4 is 3, and every further 24 days
+	 * adds one.
+	 *
+	 * @param gameDay          the game day, counted from 0
+	 * @param stageDays        the first game day of stages 2, 3 and 4, in that order
+	 * @param worldAgeStepDays how many days past the last stage day add one step
+	 * @return the age step, never negative
+	 * @throws IllegalArgumentException if {@code stageDays} is not three days or
+	 *                                  {@code worldAgeStepDays} is below 1
+	 */
+	public static long ageStep(long gameDay, List<Integer> stageDays, int worldAgeStepDays) {
+		if (worldAgeStepDays < 1) {
+			throw new IllegalArgumentException("worldAgeStepDays must be at least 1: " + worldAgeStepDays);
+		}
+
+		int stage = worldStage(gameDay, stageDays);
+		int lastStageDay = stageDays.get(stageDays.size() - 1);
+		long daysPastLastStage = gameDay <= lastStageDay ? 0L : gameDay - lastStageDay;
+		return Math.max(0, stage - 1) + Math.floorDiv(daysPastLastStage, worldAgeStepDays);
+	}
+
+	/**
+	 * The extra chance for a fresh zombie spawn to become a leader:
+	 * {@code min(leaderChanceMax, leaderChance * ageStep)}. A new world has age step 0 and
+	 * so gets no extra leaders from the mod.
+	 */
+	public static double extraLeaderChance(long ageStep, double leaderChance, double leaderChanceMax) {
+		double steps = Math.max(0L, ageStep);
+		return Math.min(leaderChanceMax, leaderChance * steps);
+	}
+
+	/**
+	 * A number that grows with the world's age from its high value to a maximum. The growth
+	 * uses {@code g = min(1, max(0, ageStep - 3) / 8)} and returns
+	 * {@code high + (max - high) * g}. At age step 3 (the start of stage 4 with the
+	 * default days) nothing has grown yet; the maximum is reached at age step 11 (day 240
+	 * with the default days).
+	 */
+	public static double scaled(double high, double max, long ageStep) {
+		double g = Math.min(1.0, Math.max(0.0, (ageStep - 3) / 8.0));
+		return high + (max - high) * g;
+	}
+
+	/**
+	 * {@link #scaled} for a whole-number value, rounded to the nearest whole number.
+	 */
+	public static int scaledInt(int high, int max, long ageStep) {
+		return (int) Math.round(scaled(high, max, ageStep));
+	}
+
+	/**
 	 * The pressure level of a mob in the given world stage and place tier.
 	 *
 	 * @throws IllegalArgumentException if the stage or the tier is not from 1 to 4
