@@ -326,6 +326,30 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
 128);
 
+	public static final ConfigOption.Bool COVER_APPROACH_ENABLED = new ConfigOption.Bool("coverApproach", "enabled", false);
+	public static final ConfigOption.Int COVER_SEARCH_RADIUS = new ConfigOption.Int("coverApproach", "coverSearchRadius", 8, 1,
+			64);
+	public static final ConfigOption.Int COVER_SEARCH_RADIUS_HIGH = new ConfigOption.Int("coverApproach",
+			"coverSearchRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Int COVER_MIN_DISTANCE = new ConfigOption.Int("coverApproach", "coverMinDistance", 4, 1,
+			64);
+	public static final ConfigOption.Int COVER_MAX_DETOUR = new ConfigOption.Int("coverApproach", "coverMaxDetour", 12, 0,
+			64);
+	public static final ConfigOption.Decimal COVER_SPEED = new ConfigOption.Decimal("coverApproach", "coverSpeed", 1.1, 0.5,
+			3.0);
+	public static final ConfigOption.IntList COVER_LEVELS = new ConfigOption.IntList("coverApproach", "coverLevels",
+			List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int COVER_CHECK_TICKS = new ConfigOption.Int("coverApproach", "coverCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int COVER_QUERY_RADIUS = new ConfigOption.Int("coverApproach", "coverQueryRadius", 24, 1,
+			64);
+	public static final ConfigOption.Int COVER_STALL_TICKS = new ConfigOption.Int("coverApproach", "coverStallTicks", 40, 1,
+			1200);
+	public static final ConfigOption.Int COVER_COOLDOWN_TICKS = new ConfigOption.Int("coverApproach", "coverCooldownTicks",
+			100, 0, 1200);
+	public static final ConfigOption.Int MAX_AFFECTED_COVER_MONSTERS = new ConfigOption.Int("coverApproach",
+			"maxAffectedMonsters", 16, 1, 128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -397,6 +421,10 @@ public final class ConfigOptions {
 			.group("kiting")
 			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
 					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
+			.group("coverApproach")
+			.add(COVER_APPROACH_ENABLED, COVER_SEARCH_RADIUS, COVER_SEARCH_RADIUS_HIGH, COVER_MIN_DISTANCE,
+					COVER_MAX_DETOUR, COVER_SPEED, COVER_LEVELS, COVER_CHECK_TICKS, COVER_QUERY_RADIUS,
+					COVER_STALL_TICKS, COVER_COOLDOWN_TICKS, MAX_AFFECTED_COVER_MONSTERS)
 			.build();
 
 	private ConfigOptions() {
