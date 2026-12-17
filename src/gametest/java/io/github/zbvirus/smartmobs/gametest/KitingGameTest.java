@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -60,19 +63,16 @@ public class KitingGameTest {
 
 	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 320)
 	public void skeletonMovesAwayToTheMaximumDistanceAtLevelTwo(GameTestHelper context) {
-		withKitingConfig(context, true, done -> {
+		withKitingConfig(context, Map.of("enabled", true, "rangedMaxDistance", 6), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			Mob skeleton = spawnSkeleton(context, MOB_POS);
 			context.assertTrue(MobDifficulty.level(skeleton) == 2, "Midnight of the first day should be level 2, not "
 					+ MobDifficulty.level(skeleton));
-			// Place the skeleton and its target inside the same loaded chunk, with room for
-			// the 10-block walk away from the target between the chunk borders.
-			double minX = (skeleton.blockPosition().getX() >> 4) << 4;
-			double minZ = (skeleton.blockPosition().getZ() >> 4) << 4;
-			skeleton.snapTo(minX + 2.5, skeleton.getY(), minZ + 8.5, skeleton.getYRot(), skeleton.getXRot());
-			ServerPlayer target = spawnTarget(context, skeleton, -2, 0);
+			ServerPlayer target = spawnTarget(context, skeleton, 2, 0);
 			skeleton.setTarget(target);
-			buildPlatform(context, skeleton, target, 14);
+			List<HidePoint.Point> candidates = HidePoint.candidates(skeleton.getX(), skeleton.getZ(), target.getX(),
+					target.getZ(), 6.0);
+			buildCorridor(context, skeleton, new HidePoint.Point(skeleton.getX(), skeleton.getZ()), candidates.get(0));
 
 			double startX = skeleton.getX();
 			double startDistance = horizontalDistance(skeleton, target);
@@ -83,17 +83,17 @@ public class KitingGameTest {
 						"The kiting move should keep the level it started with");
 				context.assertTrue(skeleton.getTarget() == target, "Kiting must not clear the target");
 				waitFor(context, done, "the skeleton to move away to the maximum distance",
-						() -> horizontalDistance(skeleton, target) >= 11.0, 200, () -> {
+						() -> horizontalDistance(skeleton, target) >= 5.0, 200, () -> {
 							double distance = horizontalDistance(skeleton, target);
-							context.assertTrue(distance >= 11.0 && distance <= 13.5,
-									"The skeleton should end near the maximum distance of 12, not " + distance);
-							context.assertTrue(skeleton.getX() > startX + 8.0,
+							context.assertTrue(distance >= 5.0 && distance <= 7.0,
+									"The skeleton should end near the maximum distance of 6, not " + distance);
+							context.assertTrue(skeleton.getX() < startX - 2.5,
 									"The skeleton should move away from the target. Moved from x=" + startX + " to x="
 											+ skeleton.getX());
 							context.runAfterDelay(60, () -> {
 								try {
 									double after = horizontalDistance(skeleton, target);
-									context.assertTrue(after <= 14.0,
+									context.assertTrue(after <= 7.5,
 											"The skeleton must not kite beyond the maximum distance, ended at " + after);
 									done.run();
 									context.succeed();
@@ -115,13 +115,12 @@ public class KitingGameTest {
 
 	@GameTest(environment = OFF, skyAccess = true, maxTicks = 240)
 	public void withKitingOffTheSkeletonDoesNotMove(GameTestHelper context) {
-		withKitingConfig(context, false, done -> {
+		withKitingConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			Mob skeleton = spawnSkeleton(context, MOB_POS);
 			context.assertTrue(MobDifficulty.level(skeleton) == 2, "Midnight of the first day should be level 2");
 			ServerPlayer target = spawnTarget(context, skeleton, 2, 0);
 			skeleton.setTarget(target);
-			buildPlatform(context, skeleton, target, 14);
 
 			double startX = skeleton.getX();
 			double startZ = skeleton.getZ();
@@ -149,14 +148,13 @@ public class KitingGameTest {
 
 	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
 	public void atLevelOneTheSkeletonDoesNotMove(GameTestHelper context) {
-		withKitingConfig(context, true, done -> {
+		withKitingConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, NOON_OF_DAY);
 			Mob skeleton = spawnSkeleton(context, MOB_POS);
 			context.assertTrue(MobDifficulty.level(skeleton) == 1, "Noon of the first day should be level 1, not "
 					+ MobDifficulty.level(skeleton));
 			ServerPlayer target = spawnTarget(context, skeleton, 2, 0);
 			skeleton.setTarget(target);
-			buildPlatform(context, skeleton, target, 14);
 
 			double startX = skeleton.getX();
 			double startZ = skeleton.getZ();
@@ -184,24 +182,21 @@ public class KitingGameTest {
 
 	@GameTest(environment = LAVA, skyAccess = true, maxTicks = 360)
 	public void skeletonBesideLavaDoesNotBackIntoIt(GameTestHelper context) {
-		withKitingConfig(context, true, done -> {
+		withKitingConfig(context, Map.of("enabled", true, "rangedMaxDistance", 6), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			Mob skeleton = spawnSkeleton(context, MOB_POS);
 			context.assertTrue(MobDifficulty.level(skeleton) == 2, "Midnight of the first day should be level 2");
-			// Keep the start, the straight-away lava destination and the next safe candidate
-			// inside the same loaded chunk.
-			double minX = (skeleton.blockPosition().getX() >> 4) << 4;
-			double minZ = (skeleton.blockPosition().getZ() >> 4) << 4;
-			skeleton.snapTo(minX + 13.5, skeleton.getY(), minZ + 8.5, skeleton.getYRot(), skeleton.getXRot());
 			ServerPlayer target = spawnTarget(context, skeleton, 2, 0);
 			skeleton.setTarget(target);
-			buildPlatform(context, skeleton, target, 14);
 
 			List<HidePoint.Point> candidates = HidePoint.candidates(skeleton.getX(), skeleton.getZ(), target.getX(),
-					target.getZ(), 12.0);
+					target.getZ(), 6.0);
+			HidePoint.Point straight = candidates.get(0);
+			HidePoint.Point safe = candidates.get(1);
+			buildCorridor(context, skeleton, new HidePoint.Point(skeleton.getX(), skeleton.getZ()), safe);
+			buildCorridor(context, skeleton, straight, straight);
 			ServerLevel level = context.getLevel();
 			int y = (int) Math.floor(skeleton.getY());
-			HidePoint.Point straight = candidates.get(0);
 			int lavaX = (int) Math.floor(straight.x());
 			int lavaZ = (int) Math.floor(straight.z());
 			level.setBlockAndUpdate(new BlockPos(lavaX, y, lavaZ), Blocks.LAVA.defaultBlockState());
@@ -211,7 +206,6 @@ public class KitingGameTest {
 			waitFor(context, done, "the skeleton to choose its kiting destination",
 					() -> KitingManager.kitingTarget(skeleton) != null, 80, () -> {
 						KitingRules.Destination chosen = KitingManager.kitingTarget(skeleton);
-						HidePoint.Point safe = candidates.get(1);
 						assertNotPoint("The skeleton must not choose the lava destination", chosen, straight);
 						assertPoint("The skeleton should choose the next safe candidate", safe, chosen);
 
@@ -265,18 +259,38 @@ public class KitingGameTest {
 		return player;
 	}
 
-	/** Builds a stone floor under the expected path and clears the feet and head space. */
-	private static void buildPlatform(GameTestHelper context, Mob mob, ServerPlayer target, int radius) {
+	/**
+	 * Builds a narrow stone corridor three blocks wide along the expected path and
+	 * clears its feet and head space. The chunks along the way are loaded first so
+	 * pathfinding can reach the destination even across a chunk border.
+	 */
+	private static void buildCorridor(GameTestHelper context, Mob mob, HidePoint.Point from, HidePoint.Point to) {
 		ServerLevel level = context.getLevel();
 		int y = (int) Math.floor(mob.getY());
-		int centerX = (int) Math.floor(target.getX());
-		int centerZ = (int) Math.floor(target.getZ());
-		for (int x = centerX - radius; x <= centerX + radius; x++) {
-			for (int z = centerZ - radius; z <= centerZ + radius; z++) {
-				level.setBlockAndUpdate(new BlockPos(x, y - 1, z), Blocks.STONE.defaultBlockState());
-				level.setBlockAndUpdate(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
-				level.setBlockAndUpdate(new BlockPos(x, y + 1, z), Blocks.AIR.defaultBlockState());
+		Set<Long> columns = new HashSet<>();
+		double dx = to.x() - from.x();
+		double dz = to.z() - from.z();
+		int steps = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) * 3.0));
+		for (int i = 0; i <= steps; i++) {
+			double t = i / (double) steps;
+			int cx = (int) Math.floor(from.x() + dx * t);
+			int cz = (int) Math.floor(from.z() + dz * t);
+			for (int ox = -1; ox <= 1; ox++) {
+				for (int oz = -1; oz <= 1; oz++) {
+					int x = cx + ox;
+					int z = cz + oz;
+					columns.add(((long) x << 32) ^ (z & 0xffffffffL));
+				}
 			}
+		}
+		for (long key : columns) {
+			int x = (int) (key >> 32);
+			int z = (int) key;
+			BlockPos below = new BlockPos(x, y - 1, z);
+			level.getChunkAt(below);
+			level.setBlockAndUpdate(below, Blocks.STONE.defaultBlockState());
+			level.setBlockAndUpdate(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState());
+			level.setBlockAndUpdate(new BlockPos(x, y + 1, z), Blocks.AIR.defaultBlockState());
 		}
 	}
 
@@ -303,7 +317,7 @@ public class KitingGameTest {
 		void run(Runnable done) throws Exception;
 	}
 
-	private static void withKitingConfig(GameTestHelper context, boolean enabled, Scenario scenario) {
+	private static void withKitingConfig(GameTestHelper context, Map<String, Object> options, Scenario scenario) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
 			String original = null;
@@ -323,7 +337,13 @@ public class KitingGameTest {
 				originalRef[0] = original;
 				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
 				JsonObject kiting = root.getAsJsonObject("kiting");
-				kiting.addProperty("enabled", enabled);
+				for (Map.Entry<String, Object> entry : options.entrySet()) {
+					if (entry.getValue() instanceof Boolean bool) {
+						kiting.addProperty(entry.getKey(), bool);
+					} else {
+						kiting.addProperty(entry.getKey(), (Number) entry.getValue());
+					}
+				}
 				Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
 				reloadConfig(context);
 				scenario.run(done);

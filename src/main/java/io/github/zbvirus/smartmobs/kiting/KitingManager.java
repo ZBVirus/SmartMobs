@@ -36,6 +36,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 
 /**
  * Runs the "keeping distance" mechanic on the server without adding goals to mobs.
@@ -157,7 +158,7 @@ public final class KitingManager {
 			boolean backingOff = alive && NumbersManager.isBackingOff(mob);
 			boolean searching = alive && SearchManager.isSearching(mob);
 			boolean patrolling = alive && PatrolManager.isPatrolling(mob);
-			boolean sheltering = false; // Sun-shelter (section 4.10) is not in this build yet.
+			boolean sheltering = alive && SunShelterManager.isSheltering(mob);
 			boolean givingUp = alive && ChaseManager.isGivingUp(mob, now);
 			double distance = hasTarget ? horizontalDistance(mob, target) : Double.POSITIVE_INFINITY;
 
@@ -247,7 +248,7 @@ public final class KitingManager {
 		boolean backingOff = NumbersManager.isBackingOff(monster);
 		boolean searching = SearchManager.isSearching(monster);
 		boolean patrolling = PatrolManager.isPatrolling(monster);
-		boolean sheltering = false; // Sun-shelter (section 4.10) is not in this build yet.
+		boolean sheltering = SunShelterManager.isSheltering(monster);
 		boolean givingUp = ChaseManager.isGivingUp(monster, now);
 		boolean attackInProgress = isRangedAttackInProgress(monster);
 		double distance = horizontalDistance(monster, target);

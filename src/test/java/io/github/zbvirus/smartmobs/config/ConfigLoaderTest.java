@@ -486,6 +486,14 @@ class ConfigLoaderTest {
 				    "retreatGiveUpDistance": 28,
 				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
 				  },
+				  "recover": {
+				    "enabled": true,
+				    "recoverHealthFraction": 0.6,
+				    "recoverMaxTicks": 200,
+				    "recoverSafeDistance": 16,
+				    "recoverSpeed": 1.0,
+				    "recoverLevels": [4]
+				  },
 				  "flee": {
 				    "enabled": true,
 				    "tryToHide": true,
@@ -577,6 +585,31 @@ class ConfigLoaderTest {
 				    "villageShelterCheckTicks": 20,
 				    "maxAffectedVillagers": 16
 				  },
+				  "battleLines": {
+				    "enabled": true,
+				    "leaderRadius": 16,
+				    "leaderRadiusHigh": 24,
+				    "rangedStandoffDistance": 8,
+				    "rangedStandoffDistanceHigh": 12,
+				    "maxLineAllies": 4,
+				    "meleeCohesionEnabled": true,
+				    "cohesionRadius": 6,
+				    "battleLinesRadius": 24,
+				    "battleLinesSpeed": 1.1,
+				    "battleLinesLevels": [2, 3],
+				    "battleLinesCheckTicks": 20,
+				    "maxAffectedMonsters": 16
+				  },
+				  "sunShelter": {
+				    "enabled": true,
+				    "sunShelterRadius": 8,
+				    "sunShelterRadiusHigh": 12,
+				    "sunShelterSearchTicks": 40,
+				    "sunShelterSpeed": 1.1,
+				    "sunShelterLevels": [2, 3],
+				    "sunShelterCooldownTicks": 60,
+				    "maxAffectedSunMobs": 16
+				  },
 				  "safePathing": {
 				    "enabled": true,
 				    "safePathMaxDrop": 3
@@ -603,8 +636,9 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "patrol", "numbers", "villageShelter", "safePathing", "kiting"),
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
+				"giveUp", "alarmSounds", "search", "patrol", "numbers", "villageShelter", "battleLines", "sunShelter",
+				"safePathing", "kiting"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

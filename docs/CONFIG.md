@@ -62,6 +62,14 @@ The file as it is created:
     "retreatGiveUpDistance": 28,
     "skippedTypes": ["minecraft:wither", "minecraft:warden"]
   },
+  "recover": {
+    "enabled": true,
+    "recoverHealthFraction": 0.6,
+    "recoverMaxTicks": 200,
+    "recoverSafeDistance": 16,
+    "recoverSpeed": 1.0,
+    "recoverLevels": [4]
+  },
   "flee": {
     "enabled": true,
     "tryToHide": true,
@@ -152,6 +160,31 @@ The file as it is created:
     "villageShelterLevels": [2, 3],
     "villageShelterCheckTicks": 20,
     "maxAffectedVillagers": 16
+  },
+  "battleLines": {
+    "enabled": true,
+    "leaderRadius": 16,
+    "leaderRadiusHigh": 24,
+    "rangedStandoffDistance": 8,
+    "rangedStandoffDistanceHigh": 12,
+    "maxLineAllies": 4,
+    "meleeCohesionEnabled": true,
+    "cohesionRadius": 6,
+    "battleLinesRadius": 24,
+    "battleLinesSpeed": 1.1,
+    "battleLinesLevels": [2, 3],
+    "battleLinesCheckTicks": 20,
+    "maxAffectedMonsters": 16
+  },
+  "sunShelter": {
+    "enabled": true,
+    "sunShelterRadius": 8,
+    "sunShelterRadiusHigh": 12,
+    "sunShelterSearchTicks": 40,
+    "sunShelterSpeed": 1.1,
+    "sunShelterLevels": [2, 3],
+    "sunShelterCooldownTicks": 60,
+    "maxAffectedSunMobs": 16
   },
   "safePathing": {
     "enabled": true,
@@ -312,6 +345,19 @@ The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 
 A type listed in `skippedTypes` never starts a retreat. The escape point goes through the shared danger-aware pathing check (see [Danger-aware pathing](#danger-aware-pathing)) when a retreat starts: a candidate at lava, fire, cactus, sweet berry bush, powder snow or over a drop deeper than `safePathMaxDrop` is skipped and the next candidate in order is used, falling back to straight away when every candidate is dangerous. The check covers the destination only, so the path can still cross a hazard.
 
+### Retreating to recover
+
+The group is `recover`. The mechanic is described in [MECHANICS.md 4.5](MECHANICS.md#45-retreating-to-recover). It is implemented in this build as an extension of the retreat in the `retreat` package rather than a separate behaviour: when a retreat ends because its duration ran out (not because the threat got too far, the monster died or left, or the retreat mechanic was switched off), the monster's health is still strictly below `recoverHealthFraction`, and the pressure level kept from the retreat start is at the first entry of `recoverLevels` or above, the monster enters a recovering state instead of returning at once. The target stays cleared. If the threat can see the monster at the moment recovery starts, the monster moves once through its own navigation at the `recoverSpeed` multiplier (no attribute change) to the best safe point from the existing hiding candidates around the threat at `retreatDistance`, using the same hiding and danger-aware helpers as retreat; if the threat cannot see it, it holds position and does not move. Recovery lasts at most `recoverMaxTicks` on the shared `general.tickIntervalTicks` pass and ends early when the threat is farther than `recoverSafeDistance` or is gone, when a new hit from a living attacker lands (which restarts the normal reaction, and a new retreat may start if its cooldown allows), when the monster dies or leaves the level, or when `recover.enabled` or the retreat mechanic is off. No healing is applied and no stats or effects are changed; natural regeneration stays whatever the game gives the mob. The retreat cooldown starts when the recovery ends, so the total wait is the retreat duration plus the recovery and the monster cannot chain recoveries without a new hit. While recovering the monster is not re-acquired by revenge's re-acquire pass and search, patrol and backoff do not move it (it is treated as retreating by those rules), while a new hit still reacts at once. The level is taken when the retreat starts and kept through the recovery and its cooldown. Nothing runs below level 4 by default. A type in `retreat.skippedTypes` never retreats and so never recovers; recovery has no skipped-type list of its own.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the recovery extension runs. When false a retreat ending by its duration sets its cooldown as before and no recovery starts, and an active recovery ends. | `true` or `false` | `true` |
+| `recoverHealthFraction` | Health fraction below which a retreat that ended by its duration enters recovery instead of returning. The fraction must be strictly below this value. | 0.05 to 1.0 | `0.6` |
+| `recoverMaxTicks` | How long a recovery lasts at most, in server ticks. 20 ticks are one second. | 20 to 1200 | `200` |
+| `recoverSafeDistance` | Distance in blocks from the threat beyond which the recovery ends early. The threat being gone ends it too. | 1 to 64 | `16` |
+| `recoverSpeed` | Navigation speed multiplier for the one hiding move when the threat can see the monster at the start of recovery. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.0` |
+| `recoverLevels` | The lowest pressure level of each active step, in order: the start of recovery. Below the first entry nothing recovers; with `[4]` only pressure level 4 recovers. | One whole number from 1 to 4 | `[4]` |
+
 ### Flee
 
 The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34-flee). It is implemented in this build: passive animals run from a visible threat from pressure level 1 and up, and work is done around the players on an interval. When `tryToHide` is on, a fleeing animal or an animal alarmed by the herd alarm checks the seven points at `fleeDistance` from the threat in order (straight away, then 30, 60 and 90 degrees to either side), chooses the first the threat cannot see, and falls back to straight away when all are visible; a chained alarm uses the same rule for the threat position it was given, the point is chosen once at the start and kept for the flee, and barrier blocks never count as cover. On each flee start the shared danger-aware pathing check (see [Danger-aware pathing](#danger-aware-pathing)) skips candidates at hazards or over a drop deeper than `safePathMaxDrop`, keeping the hiding preference among safe ones; with `safePathing.enabled` false the old choice is unchanged.
@@ -427,6 +473,30 @@ The group is `numbers`. The mechanic is described in [MECHANICS.md 4.6](MECHANIC
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never backs off and never counts as an ally. A list of its own is not added.
 
+### Front and back line
+
+The group is `battleLines`. The mechanic is described in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line). It is implemented in this build: a formation belongs to a living leader zombie (the game's own `leader_zombie_bonus` leader) within `leaderRadius` (16 blocks) at the base step, or `leaderRadiusHigh` (24 blocks) from the second `battleLinesLevels` entry. Nothing happens at pressure level 1; the level is taken when a monster joins the formation and kept until it leaves. Every `battleLinesCheckTicks`, each player has the monsters within `battleLinesRadius` queried in one bounded box and at most the `maxAffectedMonsters` nearest are evaluated, with active formation members re-checked from a small per-server set on the same pass. The formation splits monsters sharing the same target into ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) and melee monsters (`Monster` that is not a `RangedAttackMob`), taking up to `maxLineAllies` nearest the target of each kind. Types in `revenge.skippedTypes` are left out.
+
+A ranged monster with a target and at least one melee ally sharing that target moves through its own navigation at the `battleLinesSpeed` multiplier (no attribute change) to a standing point about two blocks behind the nearest melee ally on the line from the target through the ally, at most `rangedStandoffDistance` from the target (`rangedStandoffDistanceHigh` from the second `battleLinesLevels` entry). When the nearest melee ally is at or beyond the standoff distance from the target, it stays with the line and lets the vanilla ranged attack goal work. While the vanilla ranged attack goal is busy (`isUsingItem`, drawing a bow or charging a crossbow) the mod does not call navigation and issues its move only between shots. If the target pushes past the melee line, the standing point is recomputed on the next pass. A melee monster whose target is farther than 2.5 blocks (outside its vanilla attack range) and that has at least one other melee ally sharing the target within `cohesionRadius` steers, when `meleeCohesionEnabled` is true, toward the group's centre: the average position of the selected melee members, nudged 0.5 blocks toward the target, with a distinct lateral offset of 0.4 blocks per slot so members do not stack on one block. Both destinations are re-issued on each pass. Steering ends when the monster loses its target or leader, has no ally sharing the target, is capped out of `maxLineAllies`, loses cohesion, is in melee attack range, the ranged goal is busy, the nearest ally is at or beyond the standoff, it dies or leaves the level, or `battleLines.enabled` is false. No goal, mixin, attribute, sound or attack is added.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the front-and-back-line mechanic runs. When false any running formation ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `leaderRadius` | Radius in blocks around a monster for the living leader check at the base step (below the second `battleLinesLevels` entry). | 1 to 64 | `16` |
+| `leaderRadiusHigh` | The leader check radius at the second `battleLinesLevels` entry and up. | 1 to 64 | `24` |
+| `rangedStandoffDistance` | Distance in blocks from the target of the standing point behind the nearest melee ally at the base step. Also the radius around a ranged monster for finding allies sharing its target. | 1 to 64 | `8` |
+| `rangedStandoffDistanceHigh` | The standoff distance and ranged ally query radius at the second `battleLinesLevels` entry and up. | 1 to 64 | `12` |
+| `maxLineAllies` | Cap on the number of selected members of each kind nearest the target; a monster outside the cap is not steered. | 1 to 16 | `4` |
+| `meleeCohesionEnabled` | Whether melee monsters steer toward their group's centre. When false the melee monsters are not grouped (ranged monsters can still hold behind them). | `true` or `false` | `true` |
+| `cohesionRadius` | Radius in blocks around a melee monster for finding melee allies sharing its target and forming the group centre. | 1 to 64 | `6` |
+| `battleLinesRadius` | Radius in blocks around a player in which monsters are considered on each pass. | 1 to 64 | `24` |
+| `battleLinesSpeed` | Navigation speed multiplier while moving in formation. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `battleLinesLevels` | The lowest pressure level of each active step, in order: the base formation, then the wider high leader radius and standoff distance. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `battleLinesCheckTicks` | How many server ticks pass between two runs of the formation check. 20 ticks are one second. | 2 to 200 | `20` |
+| `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active formation members are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never joins a formation, never counts as an ally and is never a leader for it. A list of its own is not added.
+
 ### Villagers run to the nearest iron golem
 
 The group is `villageShelter`. The mechanic is described in [MECHANICS.md 4.7](MECHANICS.md#47-villagers-run-to-the-nearest-iron-golem). It is implemented in this build: every `villageShelterCheckTicks`, each player has the villagers within `golemSearchRadiusHigh` queried in one bounded box and at most the `maxAffectedVillagers` nearest are evaluated, with active shelter runs re-checked from a small per-server set on the same pass. A villager is panicking when the game's own villager panic trigger sees it as recently hurt or near a hostile mob (`VillagerPanicTrigger.isHurt` or `VillagerPanicTrigger.hasHostile`); the mod does not run at level 1 and does nothing when no living iron golem is within the radius for the level. From the first entry of `villageShelterLevels` (2) and up, a panicking villager with a golem within `golemSearchRadius` runs to a standing point about two blocks from the nearest golem on the ray toward the villager (with a +X fallback when they share a position). The level is taken at the start and kept until the run ends; at the second entry and up the search radius is `golemSearchRadiusHigh` instead.
@@ -444,6 +514,25 @@ Villagers are brain-based mobs, so the mod sets the villager's brain `WALK_TARGE
 | `villageShelterLevels` | The lowest pressure level of each active step, in order: the start of the base shelter run, then the wider `golemSearchRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
 | `villageShelterCheckTicks` | How many server ticks pass between two runs of the village shelter check. | 2 to 200 | `20` |
 | `maxAffectedVillagers` | Cap on the nearest villagers evaluated around one player in one check. Active shelter runs are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+### Shelter from sunlight
+
+The group is `sunShelter`. The mechanic is described in [MECHANICS.md 4.10](MECHANICS.md#410-shelter-from-sunlight). It is implemented in this build: undead mobs that the game's own `BURN_IN_DAYLIGHT` entity type tag marks as burning in daylight (zombies, skeletons and their variants, among others) seek shade or water before they catch fire. Every `sunShelterSearchTicks`, each player has the undead mobs that burn in daylight within `sunShelterRadiusHigh` queried in one bounded box, and at most the nearest `maxAffectedSunMobs` per player are evaluated; active shelter runs are re-checked from a small per-server set on the same pass. A mob is considered only at the first entry of `sunShelterLevels` (2) or above, in daylight (`Level.isBrightOutside`), with sky light reaching its eyes (`Level.canSeeSky` at the eye block), not in water or rain (`isInWaterOrRain`) and not already sheltered. A mob already in water does nothing, and a mob whose vanilla goal is already moving it (an attack, panic, vanilla sun flee or other moving goal; idle wandering is ignored) is skipped for that pass.
+
+The search samples a fixed set of candidate standing positions around the mob at its own block height: sixteen angles on three rings at half, three quarters and the full search radius (`sunShelterRadius` below the second entry of `sunShelterLevels`, `sunShelterRadiusHigh` at the second entry and up), nearest first and deduplicated, at most 48 candidate checks in a constant (`SunShelterRules.CANDIDATE_CHECKS`). Each candidate reads its feet, head and floor blocks once and asks the level's own sky-light query whether sky light misses its head block; a candidate is usable when the mob can stand there (passable feet and head, floor below) and either the head is shaded (a roof, tree, overhang or cave mouth) or the feet or the block just below is water. The level's own sky-light query is used instead of scanning the column. The nearest usable point is kept; if none is found, nothing happens and no blocks are placed or broken. The mob moves through its own navigation at the `sunShelterSpeed` multiplier (no attribute change) to the point and is re-issued the destination on each pass. The run ends when the mob no longer burns (night, rain, water or shade), when it is attacked by a living attacker (directly or by a projectile they shot; the damage event stops the navigation so it reacts as usual, while burning or other environmental damage does not count), dies, leaves the level, or when `enabled` is false. After a run ends, `sunShelterCooldownTicks` must pass before the same mob searches again. The level is taken when the run starts and kept until it ends. The mechanic changes behaviour only: no attributes, sounds, new abilities or daylight-burning rule changes, and it reuses `revenge.skippedTypes` (a listed type never seeks shelter).
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the sun shelter mechanic runs. When false any running shelter run ends and stops navigating. | `true` or `false` | `true` |
+| `sunShelterRadius` | Search radius in blocks at the base step (below the second `sunShelterLevels` entry): how far from the mob sampled standing points and water are checked. | 1 to 64 | `8` |
+| `sunShelterRadiusHigh` | Search radius in blocks at the second `sunShelterLevels` entry and up. The per-player query that finds mobs to evaluate also uses this radius around the player. | 1 to 64 | `12` |
+| `sunShelterSearchTicks` | How many server ticks pass between two runs of the sun shelter check. 20 ticks are one second. | 4 to 400 | `40` |
+| `sunShelterSpeed` | Navigation speed multiplier while moving to shelter. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `sunShelterLevels` | The lowest pressure level of each active step, in order: the base shelter behaviour, then the wider `sunShelterRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `sunShelterCooldownTicks` | How long after a shelter run ends the same mob must wait before it searches for shelter again, in server ticks. 0 means no cooldown. | 0 to 1200 | `60` |
+| `maxAffectedSunMobs` | Cap on the nearest sun-burning undead evaluated around one player in one check. Active shelter runs are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never seeks shelter. A list of its own is not added.
 
 ### Danger-aware pathing
 
@@ -470,7 +559,7 @@ The file is read twice at most per server session: once when the server has star
 
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. A flee start adds at most seven block-collider raycasts when `flee.tryToHide` is on, and none when it is off or on later checks while the flee runs. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
 
-`tickIntervalTicks` bounds the cost of retreat. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. A retreat start adds at most seven block-collider raycasts when `retreat.tryToHide` is on, and none when it is off or on later ticks while the retreat runs. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. The cost grows with the number of monsters that take damage and the number that are retreating, not with the number of loaded monsters, and there are no goals added to mobs.
+`tickIntervalTicks` bounds the cost of retreat and of recovery. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. A retreat start adds at most seven block-collider raycasts when `retreat.tryToHide` is on, and none when it is off or on later ticks while the retreat runs. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. A small per-server recovering set is checked on the same interval: one map lookup per recovering mob, one entity lookup of the stored threat by UUID, at most one line-of-sight check and a few destination block reads once at the start when the threat can see the monster (at most seven hiding raycasts and the same destination-column reads as a retreat start when `safePathing.enabled` is on), and no navigation call on later intervals. There is no scan of loaded mobs and no per-tick work. The cost grows with the number of monsters that take damage and the number that are retreating or recovering, not with the number of loaded monsters, and there are no goals added to mobs.
 
 `villageShelterCheckTicks` bounds the cost of the village shelter check. On each check, for each player one bounded entity query looks for villagers within `golemSearchRadiusHigh` (32 by default) blocks of the player and evaluates at most the `maxAffectedVillagers` (16) nearest per player. Each evaluated villager that is panicking makes one bounded entity query for iron golems within the radius for its pressure level (at most `golemSearchRadiusHigh`, 32 by default), and only a panicking villager at an active level makes that query. Active shelter runs are re-checked from the per-server active set on the same pass: each does one entity lookup of its golem by UUID and re-issues the brain walk target, with no entity query. The active set is bounded by the villagers that started in the last `villagerShelterDuration` ticks, at most `maxAffectedVillagers` per player per pass over `ceil(villagerShelterDuration / villageShelterCheckTicks)` passes (16 per player over 10 passes with the defaults, 160 per player). There is no per-tick work and no scan of loaded mobs, and no goals are added to mobs.
 
@@ -479,6 +568,8 @@ The file is read twice at most per server session: once when the server has star
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates by distance only. It also adds one bounded entity query per animal that was alarmed in the previous pass: a box of `herdAlarmHopDistance` around that animal, with at most `herdAlarmMax` line-of-sight raycasts from its eyes to the nearest eligible candidates, alarming at most `herdAlarmMax` visible same-type animals. Animals alarmed in the same pass do not pass the alarm on until the next pass, so the chain advances one hop per `fleeCheckTicks`. In one pass at most `maxAffectedAnimals` per player can start a flee; the worst case is at most `maxAffectedAnimals` first-ring queries per player plus one query and `herdAlarmMax` raycasts for each animal that was alarmed in the previous pass (in a large herd, at most `maxAffectedAnimals` new alarms per player per pass, plus the chain from the previous pass), each query affecting at most `herdAlarmMax` animals. Each animal alarmed by the first ring or the chain gets its escape point with at most seven block-collider raycasts when `flee.tryToHide` is on, for the same per-start bound as a normal flee. There is no per-tick work.
 
 `numbersCheckTicks` bounds the cost of strength in numbers. Each pass, for each player, one entity query looks for monsters in a box of `numbersRadius` around the player, and at most the `maxAffectedMobs` nearest are evaluated. Each evaluated monster makes one bounded player query and one bounded monster query of radius `numbersRadius` around itself, with at most one eye-to-eye line-of-sight check per player and per counted ally; the ally checks stop once the ally count rules out being outnumbered. Monsters already backing off are re-evaluated from the active set on the same pass, each with the same two bounded queries. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player and per evaluated monster. The worst case is one monster query per player plus up to `maxAffectedMobs` evaluated monsters per player (plus the active backoffs), each doing one player query and one monster query of side `2 * numbersRadius + mob width`, affecting at most one monster by starting or continuing a backoff. The options are documented above and in [MECHANICS.md 4.6](MECHANICS.md#46-strength-in-numbers).
+
+`battleLinesCheckTicks` bounds the cost of the front and back line. Each pass, for each player, one bounded entity query looks for monsters in a box of `battleLinesRadius` around the player, and at most `maxAffectedMonsters` nearest are evaluated. Each considered monster (each new one from the cap and each monster already in the active set) makes one bounded query for monsters sharing its target around itself (radius `rangedStandoffDistanceHigh` for ranged, `cohesionRadius` for melee) and one bounded query for living leaders in `leaderRadiusHigh` around itself. There are no line-of-sight raycasts, no per-tick work and no scan of loaded mobs beyond those bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` considered monsters per player plus the active set, each with at most two bounded box queries of those radii; the active set holds only monsters that joined from earlier capped queries and still have a target, a leader and an ally sharing it. The options are documented above and in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line).
 
 The patrol is event-driven from the clean search end, with no entity query and no per-tick work. A per-server active set holds only mobs actually patrolling; each interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call. A patrol start builds at most four waypoints and issues one navigation move with no raycast. Its cost grows with the mobs that are patrolling, not with loaded mobs.
 

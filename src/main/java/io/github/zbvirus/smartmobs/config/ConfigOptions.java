@@ -92,6 +92,17 @@ public final class ConfigOptions {
 			1, 64);
 	public static final ConfigOption.StringList RETREAT_SKIPPED_TYPES = new ConfigOption.StringList("retreat", "skippedTypes",
 			List.of("minecraft:wither", "minecraft:warden"));
+	public static final ConfigOption.Bool RECOVER_ENABLED = new ConfigOption.Bool("recover", "enabled", true);
+	public static final ConfigOption.Decimal RECOVER_HEALTH_FRACTION = new ConfigOption.Decimal("recover",
+			"recoverHealthFraction", 0.6, 0.05, 1.0);
+	public static final ConfigOption.Int RECOVER_MAX_TICKS = new ConfigOption.Int("recover", "recoverMaxTicks", 200, 20,
+			1200);
+	public static final ConfigOption.Int RECOVER_SAFE_DISTANCE = new ConfigOption.Int("recover", "recoverSafeDistance",
+			16, 1, 64);
+	public static final ConfigOption.Decimal RECOVER_SPEED = new ConfigOption.Decimal("recover", "recoverSpeed", 1.0, 0.5,
+			3.0);
+	public static final ConfigOption.IntList RECOVER_LEVELS = new ConfigOption.IntList("recover", "recoverLevels",
+			List.of(4), 1, 4, 1, true);
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
 	public static final ConfigOption.Bool FLEE_TRY_TO_HIDE = new ConfigOption.Bool("flee", "tryToHide", true);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
@@ -209,6 +220,44 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_VILLAGERS = new ConfigOption.Int("villageShelter",
 			"maxAffectedVillagers", 16, 1, 128);
 
+	public static final ConfigOption.Bool BATTLE_LINES_ENABLED = new ConfigOption.Bool("battleLines", "enabled", true);
+	public static final ConfigOption.Int LEADER_RADIUS = new ConfigOption.Int("battleLines", "leaderRadius", 16, 1, 64);
+	public static final ConfigOption.Int LEADER_RADIUS_HIGH = new ConfigOption.Int("battleLines", "leaderRadiusHigh", 24, 1,
+			64);
+	public static final ConfigOption.Int RANGED_STANDOFF_DISTANCE = new ConfigOption.Int("battleLines",
+			"rangedStandoffDistance", 8, 1, 64);
+	public static final ConfigOption.Int RANGED_STANDOFF_DISTANCE_HIGH = new ConfigOption.Int("battleLines",
+			"rangedStandoffDistanceHigh", 12, 1, 64);
+	public static final ConfigOption.Int MAX_LINE_ALLIES = new ConfigOption.Int("battleLines", "maxLineAllies", 4, 1, 16);
+	public static final ConfigOption.Bool MELEE_COHESION_ENABLED = new ConfigOption.Bool("battleLines",
+			"meleeCohesionEnabled", true);
+	public static final ConfigOption.Int COHESION_RADIUS = new ConfigOption.Int("battleLines", "cohesionRadius", 6, 1, 64);
+	public static final ConfigOption.Int BATTLE_LINES_RADIUS = new ConfigOption.Int("battleLines", "battleLinesRadius", 24,
+			1, 64);
+	public static final ConfigOption.Decimal BATTLE_LINES_SPEED = new ConfigOption.Decimal("battleLines",
+			"battleLinesSpeed", 1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList BATTLE_LINES_LEVELS = new ConfigOption.IntList("battleLines",
+			"battleLinesLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int BATTLE_LINES_CHECK_TICKS = new ConfigOption.Int("battleLines",
+			"battleLinesCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_MONSTERS = new ConfigOption.Int("battleLines",
+			"maxAffectedMonsters", 16, 1, 128);
+
+	public static final ConfigOption.Bool SUN_SHELTER_ENABLED = new ConfigOption.Bool("sunShelter", "enabled", true);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS = new ConfigOption.Int("sunShelter", "sunShelterRadius", 8, 1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS_HIGH = new ConfigOption.Int("sunShelter", "sunShelterRadiusHigh", 12,
+			1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_SEARCH_TICKS = new ConfigOption.Int("sunShelter", "sunShelterSearchTicks",
+			40, 4, 400);
+	public static final ConfigOption.Decimal SUN_SHELTER_SPEED = new ConfigOption.Decimal("sunShelter", "sunShelterSpeed",
+			1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList SUN_SHELTER_LEVELS = new ConfigOption.IntList("sunShelter", "sunShelterLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int SUN_SHELTER_COOLDOWN_TICKS = new ConfigOption.Int("sunShelter",
+			"sunShelterCooldownTicks", 60, 0, 1200);
+	public static final ConfigOption.Int MAX_AFFECTED_SUN_MOBS = new ConfigOption.Int("sunShelter", "maxAffectedSunMobs", 16, 1,
+			128);
+
 	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
@@ -242,6 +291,9 @@ public final class ConfigOptions {
 			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
 					RETREAT_SKIPPED_TYPES)
+			.group("recover")
+			.add(RECOVER_ENABLED, RECOVER_HEALTH_FRACTION, RECOVER_MAX_TICKS, RECOVER_SAFE_DISTANCE, RECOVER_SPEED,
+					RECOVER_LEVELS)
 			.group("flee")
 			.add(FLEE_ENABLED, FLEE_TRY_TO_HIDE, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,
@@ -270,6 +322,14 @@ public final class ConfigOptions {
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
 					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
+			.group("battleLines")
+			.add(BATTLE_LINES_ENABLED, LEADER_RADIUS, LEADER_RADIUS_HIGH, RANGED_STANDOFF_DISTANCE,
+					RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED, COHESION_RADIUS,
+					BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS, BATTLE_LINES_CHECK_TICKS,
+					MAX_AFFECTED_MONSTERS)
+			.group("sunShelter")
+			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
+					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.group("kiting")
