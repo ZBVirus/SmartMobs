@@ -91,11 +91,13 @@ public final class FleeManager {
 			}
 		}
 		state.active.clear();
+		state.pending.clear();
 	}
 
 	private static void runPass(MinecraftServer server, ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning,
 			long now) {
 		Set<UUID> evaluated = new HashSet<>();
+		processPending(state, tuning, herdTuning, now, evaluated);
 
 		// Animals that are already fleeing are re-evaluated even if no player is close.
 		List<Active> snapshot = new ArrayList<>(state.active.values());
@@ -132,6 +134,45 @@ public final class FleeManager {
 				}
 				considered++;
 				evaluate(animal, state, tuning, herdTuning, now, evaluated);
+			}
+		}
+	}
+
+	/**
+	 * Lets every animal that was alarmed in the previous pass pass the alarm on, once, along
+	 * line of sight within the hop distance. Animals alarmed here are queued for the next
+	 * pass, never for this one, so the alarm advances one step per flee check pass.
+	 */
+	private static void processPending(ServerState state, FleeTuning tuning, HerdAlarmTuning herdTuning, long now,
+			Set<UUID> evaluated) {
+		Map<UUID, Pending> pending = state.pending;
+		state.pending = new HashMap<>();
+		if (pending.isEmpty()) {
+			return;
+		}
+		if (!herdTuning.enabled() || !tuning.enabled()) {
+			return;
+		}
+
+		for (Map.Entry<UUID, Pending> entry : pending.entrySet()) {
+			Active active = state.active.get(entry.getKey());
+			if (active == null) {
+				continue;
+			}
+			Animal animal = active.animal();
+			if (animal.isRemoved() || !animal.isAlive()) {
+				continue;
+			}
+			Pending alarm = entry.getValue();
+			List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spreadChain(animal, active.state(), alarm.threatX(),
+					alarm.threatZ(), herdTuning, tuning, now, state.active.keySet());
+			for (HerdAlarm.Alarmed next : alarmed) {
+				Animal mate = next.animal();
+				UUID mateId = mate.getUUID();
+				state.active.put(mateId, new Active(mate, next.state()));
+				mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
+				evaluated.add(mateId);
+				state.pending.put(mateId, new Pending(alarm.threatX(), alarm.threatZ()));
 			}
 		}
 	}
@@ -212,6 +253,7 @@ public final class FleeManager {
 			state.active.put(mateId, new Active(mate, next.state()));
 			mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
 			evaluated.add(mateId);
+			state.pending.put(mateId, new Pending(action.threat().x(), action.threat().z()));
 		}
 	}
 
@@ -322,8 +364,13 @@ public final class FleeManager {
 	private record Active(Animal animal, FleeState state) {
 	}
 
+	/** The threat position an alarmed animal carries into the next pass for its chain. */
+	private record Pending(double threatX, double threatZ) {
+	}
+
 	private static final class ServerState {
 		private final Map<UUID, Active> active = new HashMap<>();
+		private Map<UUID, Pending> pending = new HashMap<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
 

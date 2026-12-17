@@ -13,9 +13,10 @@ import java.util.UUID;
  * @param skipped       whether flee skips it (leashed, riding or ridden, in love)
  * @param vanillaEscape whether a vanilla panic or avoid goal is running
  * @param nextAlarmTime the earliest game time at which it may be alarmed again
+ * @param visible       whether the alarming animal has line of sight to it, eye to eye
  */
 public record AlarmCandidate(UUID id, boolean sameType, double distanceSq, boolean alreadyFleeing, boolean skipped,
-		boolean vanillaEscape, long nextAlarmTime) {
+		boolean vanillaEscape, long nextAlarmTime, boolean visible) {
 	public AlarmCandidate {
 		Objects.requireNonNull(id, "id");
 	}
