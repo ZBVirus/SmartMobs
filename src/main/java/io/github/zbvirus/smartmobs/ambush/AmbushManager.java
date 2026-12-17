@@ -132,6 +132,18 @@ public final class AmbushManager {
 		return active != null && active.watch.isWatching();
 	}
 
+	/** Why the creeper's last ambush episode ended, or null when none has ended. */
+	public static AmbushEnd lastEnd(LivingEntity mob) {
+		if (mob == null) {
+			return null;
+		}
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return null;
+		}
+		return BINDING.state(server).lastEnd.get(mob.getUUID());
+	}
+
 	/** The hiding destination chosen in the current watch episode, or null when none was chosen. */
 	public static AmbushRules.Point repositionTarget(LivingEntity mob) {
 		if (mob == null) {
@@ -428,6 +440,7 @@ public final class AmbushManager {
 	private static void endActive(ServerState state, Active active, AmbushTuning tuning, long now, AmbushEnd end) {
 		UUID id = active.creeper.getUUID();
 		state.active.remove(id);
+		state.lastEnd.put(id, end);
 		restoreMovement(active);
 		if (active.creeper.isAlive() && !active.creeper.isRemoved() && AmbushRules.stopsNavigation(end)) {
 			active.creeper.getNavigation().stop();
@@ -470,6 +483,7 @@ public final class AmbushManager {
 		if (active == null) {
 			return;
 		}
+		state.lastEnd.put(id, AmbushEnd.HIT);
 		restoreMovement(active);
 		if (creeper.isAlive() && !creeper.isRemoved() && !otherBehaviourOwnsNavigation(creeper)) {
 			creeper.getNavigation().stop();
@@ -542,6 +556,7 @@ public final class AmbushManager {
 		state.active.clear();
 		state.cooldownUntil.clear();
 		state.rolls.clear();
+		state.lastEnd.clear();
 	}
 
 	/** One creeper and target roll outcome remembered for the 1 creeper. */
@@ -571,6 +586,7 @@ public final class AmbushManager {
 		private final Map<UUID, Active> active = new HashMap<>();
 		private final Map<UUID, Long> cooldownUntil = new HashMap<>();
 		private final Map<UUID, RollRecord> rolls = new HashMap<>();
+		private final Map<UUID, AmbushEnd> lastEnd = new HashMap<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
 
@@ -597,6 +613,7 @@ public final class AmbushManager {
 			}
 			state.cooldownUntil.remove(id);
 			state.rolls.remove(id);
+			state.lastEnd.remove(id);
 		}
 
 		void drop(MinecraftServer server) {

@@ -66,10 +66,10 @@ public class AmbushGameTest {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 10);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
 			context.assertTrue(MobDifficulty.level(creeper) == 3, "Midnight of day 8 should be level 3, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 6, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
 			context.assertTrue(creeper.isLookingAtMe(target, 0.25, false, false, new double[] {creeper.getEyeY()}),
 					"The player should be looking at the creeper before the test starts");
 			creeper.setTarget(target);
@@ -118,6 +118,17 @@ public class AmbushGameTest {
 						throw new RuntimeException(t);
 					}
 				});
+			}, () -> {
+				done.run();
+				context.assertTrue(false, "The creeper did not start stalking: enabled="
+						+ ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED) + " chance="
+						+ ConfigManager.config().get(ConfigOptions.AMBUSH_CHANCE) + " min="
+						+ ConfigManager.config().get(ConfigOptions.AMBUSH_MIN_DISTANCE) + " max="
+						+ ConfigManager.config().get(ConfigOptions.AMBUSH_MAX_DISTANCE) + " check="
+						+ ConfigManager.config().get(ConfigOptions.AMBUSH_CHECK_TICKS) + " level="
+						+ MobDifficulty.level(creeper) + " target=" + (creeper.getTarget() == target) + " dist="
+						+ creeper.distanceTo(target) + " alive=" + creeper.isAlive() + " lastEnd=" + AmbushManager.lastEnd(creeper) + " pos=("
+						+ creeper.getX() + ", " + creeper.getY() + ", " + creeper.getZ() + ")");
 			});
 		});
 	}
@@ -127,10 +138,10 @@ public class AmbushGameTest {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 10);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
 			context.assertTrue(MobDifficulty.level(creeper) == 2, "Midnight of the first day should be level 2, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 6, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			context.assertTrue(ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED),
@@ -140,12 +151,12 @@ public class AmbushGameTest {
 					"The test navigation should find a path to the player at (" + target.getX() + ", " + target.getY()
 							+ ", " + target.getZ() + ") from (" + creeper.getX() + ", " + creeper.getY() + ", "
 							+ creeper.getZ() + ")");
-			context.runAfterDelay(30, () -> {
+			afterDelay(context, done, 25, () -> {
 				context.assertFalse(AmbushManager.isStalking(creeper),
 						"At level 2 the creeper must not become a stalker");
 				double startX = creeper.getX();
 				double startDistance = horizontalDistance(creeper, target);
-				context.assertTrue(startDistance > 3.5,
+				context.assertTrue(startDistance > 4.0,
 						"The test needs room to observe movement, distance was " + startDistance);
 				waitFor(context, done, "the unmodified creeper to close in at level 2",
 						() -> creeper.getX() > startX + 0.6 && horizontalDistance(creeper, target) < startDistance - 0.6,
@@ -174,10 +185,10 @@ public class AmbushGameTest {
 		withAmbushConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
 			Creeper creeper = spawnCreeper(context);
-			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 10);
+			buildPlatform(context, creeper.getX(), creeper.getY(), creeper.getZ(), 14);
 			context.assertTrue(MobDifficulty.level(creeper) == 3, "Midnight of day 8 should be level 3, not "
 					+ MobDifficulty.level(creeper));
-			ServerPlayer target = spawnTarget(context, creeper, 6, 0, FACING_WEST);
+			ServerPlayer target = spawnTarget(context, creeper, 12, 0, FACING_WEST);
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
@@ -185,12 +196,12 @@ public class AmbushGameTest {
 					"The test navigation should find a path to the player at (" + target.getX() + ", " + target.getY()
 							+ ", " + target.getZ() + ") from (" + creeper.getX() + ", " + creeper.getY() + ", "
 							+ creeper.getZ() + ")");
-			context.runAfterDelay(30, () -> {
+			afterDelay(context, done, 25, () -> {
 				context.assertFalse(AmbushManager.isStalking(creeper),
 						"With ambush off the creeper must not become a stalker");
 				double startX = creeper.getX();
 				double startDistance = horizontalDistance(creeper, target);
-				context.assertTrue(startDistance > 3.5,
+				context.assertTrue(startDistance > 4.0,
 						"The test needs room to observe movement, distance was " + startDistance);
 				waitFor(context, done, "the unmodified creeper to close in with the mechanic off",
 						() -> creeper.getX() > startX + 0.6 && horizontalDistance(creeper, target) < startDistance - 0.6,
@@ -376,6 +387,23 @@ public class AmbushGameTest {
 		server.getCommands().performPrefixedCommand(source, "smartmobs reload");
 		context.assertTrue(feedback.stream().anyMatch(message -> message.equals("Smart Mobs config reloaded: 0 corrections")),
 				"The reload did not read a valid file. Feedback: " + feedback);
+	}
+
+	private static void afterDelay(GameTestHelper context, Runnable done, int ticks, Runnable action) {
+		context.runAfterDelay(ticks, () -> {
+			try {
+				action.run();
+			} catch (Throwable t) {
+				done.run();
+				if (t instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (t instanceof Error error) {
+					throw error;
+				}
+				throw new RuntimeException(t);
+			}
+		});
 	}
 
 	private static void setClock(GameTestHelper context, long clockTicks) {
