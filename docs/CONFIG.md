@@ -258,6 +258,22 @@ The file as it is created:
     "flankCheckTicks": 20,
     "flankQueryRadius": 24,
     "maxAffectedMonsters": 16
+  },
+  "dodge": {
+    "enabled": false,
+    "dodgeChance": 0.35,
+    "dodgeChanceHigh": 0.5,
+    "dodgeRadius": 3,
+    "dodgeRadiusHigh": 4,
+    "dodgeDistance": 2.5,
+    "dodgeSpeed": 1.3,
+    "dodgeLookaheadTicks": 5,
+    "dodgeCooldownTicks": 40,
+    "dodgeLevels": [2, 3],
+    "dodgeCheckTicks": 5,
+    "dodgeQueryRadius": 16,
+    "maxProjectiles": 32,
+    "maxDodgingMobs": 8
   }
 }
 ```
@@ -720,6 +736,8 @@ Reinforcements makes one bounded entity query per damaging hit from a living att
 
 `flankCheckTicks` bounds the cost of flanking. Each pass, for each player, one bounded entity query looks for monsters with a target in a box of `flankQueryRadius` (24 by default) around the player, and at most the `maxAffectedMonsters` (16) nearest per player are evaluated. Each candidate or active monster makes one bounded query around its target of radius `max(flankRadius, leaderRadiusHigh)` (24 at most with the defaults) for the monsters sharing the target within `flankRadius` and the nearest living leader; at most `maxFlankersHigh` (8) of those group members are selected and steered, and when `safePathing.enabled` is on the approach point check reads at most `maxFlankersHigh` candidate columns with the shared `2 + safePathMaxDrop + 1` block reads each (48 reads at the defaults). The active set holds only selected flankers that joined from earlier capped queries and still have a target, a leader and a place in their group. There is no per-tick work and no scan of loaded mobs beyond the bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` evaluated monsters per player plus the active set, each with one target-centred monster query of radius `max(flankRadius, leaderRadiusHigh)` and at most `maxFlankersHigh` destination-column checks. The options are documented above and in [MECHANICS.md 4.1](MECHANICS.md#41-flanking-and-encircling).
 
+`dodgeCheckTicks` bounds the cost of dodging projectiles. Each pass, for each player, one bounded entity query looks for moving projectiles within `dodgeQueryRadius` around the player, capped at the `maxProjectiles` nearest per player per pass. For each considered projectile the straight path over `dodgeLookaheadTicks` is predicted, one bounded entity query looks for living monsters around that path, capped at the `maxDodgingMobs` nearest, and each considered monster costs one prediction geometry test and, at most, one chance roll and (only for a successful dodge start) two destination-column safety checks with the shared block reads (at most `2 + safePathMaxDrop + 1` reads each when `safePathing.enabled` is on, none when it is off) and one navigation call. Active dodges are re-checked from a small per-server active set on the same pass with no entity query. There is no per-tick work and no scan of loaded mobs beyond those bounded queries. The per-monster records are removed when the mob dies or unloads, and the active set holds only monsters currently sidestepping.
+
 ### Keeping distance
 
 The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANICS.md#411-keeping-distance). It is implemented in this build but switched off by default: ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) that have a target back away through their own navigation when the target gets horizontally closer than `rangedMinDistance`, and keep moving away only until the target is at least the maximum distance away, within the navigation's waypoint tolerance. The destination is the point on the ray from the target through the monster at `rangedMaxDistance` from the target (`rangedMaxDistanceHigh` from the second `kitingLevels` entry), re-issued on every `kitingCheckTicks` pass while the move lasts. If the monster is already at or beyond that distance there is no move. When the straight-away point is unsafe by the danger-aware pathing rules (lava, fire, cactus, sweet berry bush, powder snow, or a drop deeper than `safePathMaxDrop`), the next safe candidate in the seven-angle order used by fleeing is chosen, and when every candidate is unsafe the monster is cornered and does not move. It never sets or clears a target, changes no attribute and makes no sound. While a vanilla ranged attack goal is drawing or charging a shot, navigation is not called and the destination is re-issued on the next pass. It does not run at pressure level 1, while another behaviour owns the monster (retreat, numbers backoff, search, patrol, sun shelter or a giving-up cooldown), or when `safePathing.enabled` is off it uses the straight-away destination without block reads. The level is taken when a kiting move starts and kept until it ends. Work happens on the interval from the players: each player has one bounded query of radius `rangedMaxDistanceHigh` for ranged monsters with a target, capped at `maxAffectedArchers` nearest per player per pass, plus the active kiting set re-checked on the same pass; each considered monster reads candidate columns through the shared safe-path helper at most once per pass. There is no per-tick work and no scan of loaded mobs.
@@ -755,6 +773,29 @@ The group is `flank`. The mechanic is described in [MECHANICS.md 4.1](MECHANICS.
 | `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active flankers are re-checked separately on the same pass. | 1 to 128 | `16` |
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never flanks and never counts as a group member or a leader for it. A list of its own is not added.
+
+### Dodging projectiles
+
+The group is `dodge`. The mechanic is described in [MECHANICS.md 4.12](MECHANICS.md#412-dodging-projectiles). It is implemented in this build but switched off by default because it makes ranged combat unreliable. A monster (`Monster`) that is targeted by a moving arrow, spectral arrow or trident (`AbstractArrow`) predicted to pass within the radius for its level over the next `dodgeLookaheadTicks` is rolled once for that projectile against the chance for its level; on success it sidesteps `dodgeDistance` blocks perpendicular to the projectile's horizontal direction through its own navigation at the `dodgeSpeed` multiplier, toward the left side or the right side when the left destination is unsafe by the shared danger-aware rules (lava, fire, cactus, sweet berry bush, powder snow or a drop deeper than `safePathMaxDrop`); if both sides are unsafe it does not dodge. Each monster has a per-server cooldown of `dodgeCooldownTicks` between dodges. It never runs at pressure level 1, skips types in `revenge.skippedTypes`, and does not run while the monster is retreating, recovering, searching, patrolling, backing off, hesitating, kiting, sheltering from the sun or in a giving-up cooldown, or while a vanilla attack or panic goal is busy. It never sets or clears a target, changes no attribute or sound, adds no goal or mixin and never alters a projectile. Work happens every `dodgeCheckTicks` from the players: one bounded projectile query per player of radius `dodgeQueryRadius`, capped at the `maxProjectiles` nearest per player per pass, and one bounded monster query per projectile around the predicted path, capped at the `maxDodgingMobs` nearest. The level is taken when the dodge starts and kept until it ends.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the dodging-projectile mechanic runs. Off by default because it makes ranged combat unreliable. When false no dodge starts and active dodges stop their navigation. | `true` or `false` | `false` |
+| `dodgeChance` | Chance, from 0 to 1, that a targeted monster sidesteps at the base step (below the second `dodgeLevels` entry). | 0.0 to 1.0 | `0.35` |
+| `dodgeChanceHigh` | Chance, from 0 to 1, that a targeted monster sidesteps from the second `dodgeLevels` entry and up. | 0.0 to 1.0 | `0.5` |
+| `dodgeRadius` | Distance in blocks from the projectile's predicted path within which a monster is targeted at the base step. | 1 to 64 | `3` |
+| `dodgeRadiusHigh` | Distance in blocks from the projectile's predicted path within which a monster is targeted from the second `dodgeLevels` entry and up. | 1 to 64 | `4` |
+| `dodgeDistance` | How far sideways the sidestep moves, in blocks, perpendicular to the projectile's horizontal direction. | 0.5 to 16.0 | `2.5` |
+| `dodgeSpeed` | Navigation speed multiplier while dodging. The movement speed attribute is not changed. | 0.5 to 3.0 | `1.3` |
+| `dodgeLookaheadTicks` | How many server ticks ahead the straight-line projectile path is predicted. 20 ticks are one second. | 1 to 20 | `5` |
+| `dodgeCooldownTicks` | How many server ticks the same monster must wait between dodges. 0 means no cooldown. | 0 to 1200 | `40` |
+| `dodgeLevels` | The lowest pressure level of each active step, in order: the base chance and radius, then `dodgeChanceHigh` and `dodgeRadiusHigh`. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `dodgeCheckTicks` | How many server ticks pass between two runs of the projectile check. 20 ticks are one second. | 1 to 20 | `5` |
+| `dodgeQueryRadius` | Radius in blocks around each player in which moving projectiles are queried. | 1 to 64 | `16` |
+| `maxProjectiles` | Cap on the nearest moving projectiles considered around one player in one pass. | 1 to 128 | `32` |
+| `maxDodgingMobs` | Cap on the nearest monsters evaluated around the predicted path of one projectile. | 1 to 128 | `8` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never dodges. A list of its own is not added.
 
 ## Code
 
