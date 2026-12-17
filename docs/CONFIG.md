@@ -153,6 +153,16 @@ The file as it is created:
     "villageShelterCheckTicks": 20,
     "maxAffectedVillagers": 16
   },
+  "sunShelter": {
+    "enabled": true,
+    "sunShelterRadius": 8,
+    "sunShelterRadiusHigh": 12,
+    "sunShelterSearchTicks": 40,
+    "sunShelterSpeed": 1.1,
+    "sunShelterLevels": [2, 3],
+    "sunShelterCooldownTicks": 60,
+    "maxAffectedSunMobs": 16
+  },
   "safePathing": {
     "enabled": true,
     "safePathMaxDrop": 3
@@ -434,6 +444,25 @@ Villagers are brain-based mobs, so the mod sets the villager's brain `WALK_TARGE
 | `villageShelterLevels` | The lowest pressure level of each active step, in order: the start of the base shelter run, then the wider `golemSearchRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
 | `villageShelterCheckTicks` | How many server ticks pass between two runs of the village shelter check. | 2 to 200 | `20` |
 | `maxAffectedVillagers` | Cap on the nearest villagers evaluated around one player in one check. Active shelter runs are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+### Shelter from sunlight
+
+The group is `sunShelter`. The mechanic is described in [MECHANICS.md 4.10](MECHANICS.md#410-shelter-from-sunlight). It is implemented in this build: undead mobs that the game's own `BURN_IN_DAYLIGHT` entity type tag marks as burning in daylight (zombies, skeletons and their variants, among others) seek shade or water before they catch fire. Every `sunShelterSearchTicks`, each player has the undead mobs that burn in daylight within `sunShelterRadiusHigh` queried in one bounded box, and at most the nearest `maxAffectedSunMobs` per player are evaluated; active shelter runs are re-checked from a small per-server set on the same pass. A mob is considered only at the first entry of `sunShelterLevels` (2) or above, in daylight (`Level.isBrightOutside`), with sky light reaching its eyes (`Level.canSeeSky` at the eye block), not in water or rain (`isInWaterOrRain`) and not already sheltered. A mob already in water does nothing, and a mob whose vanilla goal is already moving it (an attack, panic, vanilla sun flee or other moving goal; idle wandering is ignored) is skipped for that pass.
+
+The search samples a fixed set of candidate standing positions around the mob at its own block height: sixteen angles on three rings at half, three quarters and the full search radius (`sunShelterRadius` below the second entry of `sunShelterLevels`, `sunShelterRadiusHigh` at the second entry and up), nearest first and deduplicated, at most 48 candidate checks in a constant (`SunShelterRules.CANDIDATE_CHECKS`). Each candidate reads its feet, head and floor blocks once and asks the level's own sky-light query whether sky light misses its head block; a candidate is usable when the mob can stand there (passable feet and head, floor below) and either the head is shaded (a roof, tree, overhang or cave mouth) or the feet or the block just below is water. The level's own sky-light query is used instead of scanning the column. The nearest usable point is kept; if none is found, nothing happens and no blocks are placed or broken. The mob moves through its own navigation at the `sunShelterSpeed` multiplier (no attribute change) to the point and is re-issued the destination on each pass. The run ends when the mob no longer burns (night, rain, water or shade), when it is attacked by a living attacker (directly or by a projectile they shot; the damage event stops the navigation so it reacts as usual, while burning or other environmental damage does not count), dies, leaves the level, or when `enabled` is false. After a run ends, `sunShelterCooldownTicks` must pass before the same mob searches again. The level is taken when the run starts and kept until it ends. The mechanic changes behaviour only: no attributes, sounds, new abilities or daylight-burning rule changes, and it reuses `revenge.skippedTypes` (a listed type never seeks shelter).
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the sun shelter mechanic runs. When false any running shelter run ends and stops navigating. | `true` or `false` | `true` |
+| `sunShelterRadius` | Search radius in blocks at the base step (below the second `sunShelterLevels` entry): how far from the mob sampled standing points and water are checked. | 1 to 64 | `8` |
+| `sunShelterRadiusHigh` | Search radius in blocks at the second `sunShelterLevels` entry and up. The per-player query that finds mobs to evaluate also uses this radius around the player. | 1 to 64 | `12` |
+| `sunShelterSearchTicks` | How many server ticks pass between two runs of the sun shelter check. 20 ticks are one second. | 4 to 400 | `40` |
+| `sunShelterSpeed` | Navigation speed multiplier while moving to shelter. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `sunShelterLevels` | The lowest pressure level of each active step, in order: the base shelter behaviour, then the wider `sunShelterRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `sunShelterCooldownTicks` | How long after a shelter run ends the same mob must wait before it searches for shelter again, in server ticks. 0 means no cooldown. | 0 to 1200 | `60` |
+| `maxAffectedSunMobs` | Cap on the nearest sun-burning undead evaluated around one player in one check. Active shelter runs are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never seeks shelter. A list of its own is not added.
 
 ### Danger-aware pathing
 

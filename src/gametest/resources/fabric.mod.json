@@ -22,6 +22,7 @@
       "io.github.zbvirus.smartmobs.gametest.PatrolGameTest",
       "io.github.zbvirus.smartmobs.gametest.NumbersGameTest",
       "io.github.zbvirus.smartmobs.gametest.VillageShelterGameTest",
+      "io.github.zbvirus.smartmobs.gametest.SunShelterGameTest",
       "io.github.zbvirus.smartmobs.gametest.DangerAwarePathingGameTest"
     ]
   },
