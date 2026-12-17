@@ -193,6 +193,21 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_VILLAGERS = new ConfigOption.Int("villageShelter",
 			"maxAffectedVillagers", 16, 1, 128);
 
+	public static final ConfigOption.Bool SUN_SHELTER_ENABLED = new ConfigOption.Bool("sunShelter", "enabled", true);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS = new ConfigOption.Int("sunShelter", "sunShelterRadius", 8, 1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_RADIUS_HIGH = new ConfigOption.Int("sunShelter", "sunShelterRadiusHigh", 12,
+			1, 64);
+	public static final ConfigOption.Int SUN_SHELTER_SEARCH_TICKS = new ConfigOption.Int("sunShelter", "sunShelterSearchTicks",
+			40, 4, 400);
+	public static final ConfigOption.Decimal SUN_SHELTER_SPEED = new ConfigOption.Decimal("sunShelter", "sunShelterSpeed",
+			1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList SUN_SHELTER_LEVELS = new ConfigOption.IntList("sunShelter", "sunShelterLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int SUN_SHELTER_COOLDOWN_TICKS = new ConfigOption.Int("sunShelter",
+			"sunShelterCooldownTicks", 60, 0, 1200);
+	public static final ConfigOption.Int MAX_AFFECTED_SUN_MOBS = new ConfigOption.Int("sunShelter", "maxAffectedSunMobs", 16, 1,
+			128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -234,6 +249,9 @@ public final class ConfigOptions {
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
 					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
+			.group("sunShelter")
+			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
+					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
 			.build();
 
 	private ConfigOptions() {
