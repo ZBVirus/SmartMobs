@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 
+import io.github.zbvirus.smartmobs.ambush.AmbushManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
@@ -230,7 +231,8 @@ public final class RevengeManager {
 			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || PatrolManager.isPatrolling(mob)
 					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)
 					|| PlaceMemoryManager.isDetouring(mob) || ThreatManager.isHesitating(mob)
-					|| ThreatManager.isBackingOff(mob) || CoverManager.isCoverSteering(mob)) {
+					|| ThreatManager.isBackingOff(mob) || AmbushManager.isStalking(mob)
+					|| CoverManager.isCoverSteering(mob)) {
 				continue;
 			}
 
