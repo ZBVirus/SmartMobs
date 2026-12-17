@@ -1,28 +1,16 @@
 package io.github.zbvirus.smartmobs.gametest;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.commands.CommandSource;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -44,7 +32,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import io.github.zbvirus.smartmobs.breach.BreachManager;
-import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 
@@ -71,7 +58,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 500)
 	public void withLeaderAndGroupCreeperBreachesWoodenWallAtLevelTwo(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true), done -> {
+		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -103,7 +90,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 320)
 	public void withoutALeaderNothingBreachesAndTheWallStands(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true), done -> {
+		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -137,7 +124,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 320)
 	public void levelOneNothingBreachesAndTheWallStands(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true), done -> {
+		withBreachTest(context, done -> {
 			setClock(context, NOON_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
@@ -169,7 +156,7 @@ public class BreachGameTest {
 
 	@GameTest(environment = OBSIDIAN, skyAccess = true, maxTicks = 320)
 	public void anObsidianWallIsNotAttacked(GameTestHelper context) {
-		withBreachConfig(context, Map.of("enabled", true), done -> {
+		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OBSIDIAN);
 			Creeper creeper = spawnCreeper(context);
@@ -283,49 +270,19 @@ public class BreachGameTest {
 		void run(Runnable done) throws Exception;
 	}
 
-	private static void withBreachConfig(GameTestHelper context, Map<String, Object> options, Scenario scenario) {
-		ConfigTestLock.acquire(context, () -> {
-			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
-			String original = null;
-			String[] originalRef = new String[1];
-			AtomicBoolean restored = new AtomicBoolean();
-			Runnable done = () -> {
-				if (restored.compareAndSet(false, true)) {
-					try {
-						cleanupPlayers(context);
-						restoreConfig(context, file, originalRef[0]);
-					} finally {
-						ConfigTestLock.release();
-					}
-				}
-			};
-			try {
-				original = Files.readString(file, StandardCharsets.UTF_8);
-				originalRef[0] = original;
-				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
-				JsonObject breach = root.getAsJsonObject("breach");
-				for (Map.Entry<String, Object> entry : options.entrySet()) {
-					if (entry.getValue() instanceof Boolean bool) {
-						breach.addProperty(entry.getKey(), bool);
-					} else {
-						breach.addProperty(entry.getKey(), (Number) entry.getValue());
-					}
-				}
-				Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
-				reloadConfig(context);
-				scenario.run(done);
-			} catch (Throwable e) {
-				try {
-					if (original != null && !restored.get()) {
-						cleanupPlayers(context);
-						restoreConfigQuietly(file, original);
-					}
-				} finally {
-					ConfigTestLock.release();
-				}
-				rethrow(e);
+	private static void withBreachTest(GameTestHelper context, Scenario scenario) {
+		AtomicBoolean cleaned = new AtomicBoolean();
+		Runnable done = () -> {
+			if (cleaned.compareAndSet(false, true)) {
+				cleanupPlayers(context);
 			}
-		});
+		};
+		try {
+			scenario.run(done);
+		} catch (Throwable e) {
+			done.run();
+			rethrow(e);
+		}
 	}
 
 	private static void cleanupPlayers(GameTestHelper context) {
@@ -335,53 +292,6 @@ public class BreachGameTest {
 				server.getPlayerList().remove(player);
 			}
 		}
-	}
-
-	private static void restoreConfigQuietly(Path file, String original) {
-		try {
-			Files.writeString(file, original, StandardCharsets.UTF_8);
-		} catch (IOException e) {
-			throw new IllegalStateException("The config file could not be restored", e);
-		}
-	}
-
-	private static void restoreConfig(GameTestHelper context, Path file, String original) {
-		try {
-			Files.writeString(file, original, StandardCharsets.UTF_8);
-			reloadConfig(context);
-		} catch (IOException e) {
-			throw new IllegalStateException("The config file could not be restored", e);
-		}
-	}
-
-	private static void reloadConfig(GameTestHelper context) {
-		MinecraftServer server = context.getLevel().getServer();
-		List<String> feedback = new ArrayList<>();
-		CommandSourceStack source = server.createCommandSourceStack().withSource(new CommandSource() {
-			@Override
-			public void sendSystemMessage(Component message) {
-				feedback.add(message.getString());
-			}
-
-			@Override
-			public boolean acceptsSuccess() {
-				return true;
-			}
-
-			@Override
-			public boolean acceptsFailure() {
-				return true;
-			}
-
-			@Override
-			public boolean shouldInformAdmins() {
-				return false;
-			}
-		});
-
-		server.getCommands().performPrefixedCommand(source, "smartmobs reload");
-		context.assertTrue(feedback.stream().anyMatch(message -> message.equals("Smart Mobs config reloaded: 0 corrections")),
-				"The reload did not read a valid file. Feedback: " + feedback);
 	}
 
 	private static void setClock(GameTestHelper context, long clockTicks) {
