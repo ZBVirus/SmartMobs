@@ -28,7 +28,15 @@ The file as it is created:
     "enabled": true
   },
   "retreat": {
-    "enabled": true
+    "enabled": true,
+    "retreatHealthFraction": 0.35,
+    "retreatDurationTicks": 50,
+    "retreatCooldownTicks": 220,
+    "retreatCooldownTicksHigh": 140,
+    "retreatLevels": [3, 4],
+    "retreatDistance": 14,
+    "retreatSpeed": 1.3,
+    "retreatGiveUpDistance": 28
   },
   "flee": {
     "enabled": true,
@@ -140,11 +148,21 @@ The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHA
 
 ### Retreat
 
-The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md#33-retreat). It is not implemented yet, so `enabled` has no effect.
+The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md#33-retreat). It is implemented in this build: a monster that takes damage from a living attacker while strictly below `retreatHealthFraction` of its health, at the base pressure level or higher and past its retreat cooldown, turns away from that attacker. The attacker is the entity that landed the hit, or the shooter of a projectile; the monster's current target is cleared and is not used as the threat. The retreat runs for up to `retreatDurationTicks`, moves the monster through its own navigation to a point `retreatDistance` blocks from the threat on the ray from the threat through the monster at the `retreatSpeed` multiplier, and clears the target again on each check so another behaviour that sets a target does not cancel it. No attribute is changed and no sound is played. The retreat ends after its duration, when the threat is farther than `retreatGiveUpDistance`, when the monster or the threat dies, when the monster leaves the level, or when the mechanic is switched off. After it ends the cooldown applies from the time it ended: `retreatCooldownTicks` at the base level, `retreatCooldownTicksHigh` at the stronger level. A retreat starts only from a hit; a monster does not start one later without a new hit. The Wither and the Warden are left alone. Nothing runs at pressure levels 1 and 2; level 3 and up is the base behaviour and `retreatLevels` gives the lowest level of each step. The level is taken when the retreat starts and kept for its duration and cooldown. Its in-world reason is the surroundings and the world's age, as described in MECHANICS.md: caves, the Nether and the End are home ground with somewhere to go, and on the daylight surface it is the hardened monsters of an old world. The retreat runs from the damage event and from a small per-server set of retreating monsters checked every `general.tickIntervalTicks`; it adds no goals to mobs and makes no entity query.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the retreat mechanic runs. | `true` or `false` | `true` |
+| `retreatHealthFraction` | Health fraction below which a hurt monster starts a retreat. The fraction must be strictly below this value. | 0.05 to 1.0 | `0.35` |
+| `retreatDurationTicks` | How long a retreat lasts, in server ticks. 20 ticks are one second. | 1 to 1200 | `50` |
+| `retreatCooldownTicks` | How long after a retreat at the base level the monster must wait before it can retreat again, in server ticks. | 1 to 1200 | `220` |
+| `retreatCooldownTicksHigh` | The cooldown after a retreat at the stronger level (`retreatLevels`' second entry), in server ticks. | 1 to 1200 | `140` |
+| `retreatLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the shorter `retreatCooldownTicksHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[3, 4]` |
+| `retreatDistance` | How many blocks of distance the monster tries to put between itself and the threat: the escape point lies this far from the threat on the ray from the threat through the monster. When the monster is already at least this far away, the escape point is one block further from the threat than the monster. | 1 to 64 | `14` |
+| `retreatSpeed` | Navigation speed multiplier while retreating. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.3` |
+| `retreatGiveUpDistance` | Distance in blocks beyond which the threat no longer holds the retreat. | 1 to 64 | `28` |
+
+The Wither and the Warden never retreat; the list of skipped types is a constant in the retreat package for now, with a config option planned as a follow-up. There is no hazard check on the escape point, so the straight-line point can lie over lava, a cliff or cactus; that is a separate backlog mechanic.
 
 ### Flee
 
@@ -190,6 +208,8 @@ The file is read twice at most per server session: once when the server has star
 `levelRefreshTicks` bounds the cost of the pressure level. The level of one mob is computed when a mechanic asks for it and at most once per `levelRefreshTicks`: four small reads at the mob's position and one lookup of the structure references of the mob's chunk. No mob has its level computed unless a mechanic asks for it.
 
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
+
+`tickIntervalTicks` bounds the cost of retreat. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. The cost grows with the number of monsters that take damage and the number that are retreating, not with the number of loaded monsters, and there are no goals added to mobs.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates. It never runs from an alarm start (an alarmed animal does not chain), and alarmed animals are not evaluated again in the same pass. In one pass at most `maxAffectedAnimals` per player can start a flee, so the worst case is one such query per new flee start, at most `maxAffectedAnimals` queries per player per `fleeCheckTicks`, each affecting at most `herdAlarmMax` animals. There is no per-tick work.
 

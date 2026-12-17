@@ -23,7 +23,13 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, runs flee and lets a fleeing animal alarm its herd. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, retreat, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, runs retreat for wounded monsters, runs flee and lets a fleeing animal alarm its herd. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+
+### Retreat
+
+The `retreat` package runs the mechanic described in [MECHANICS.md 3.3](docs/MECHANICS.md#33-retreat). A monster (`Monster`) that takes damage from a living attacker (directly or by a projectile they shot) while strictly below `retreatHealthFraction` of its health, at pressure level 3 or higher (the first entry of `retreatLevels`) and past its retreat cooldown, retreats from that attacker. The attacker that landed the hit is used as the threat, not the monster's current target; the current target is cleared when the retreat starts and cleared again on each check. The monster moves through its own navigation to a point `retreatDistance` blocks from the threat on the ray from the threat through it, at the `retreatSpeed` multiplier; no attribute is changed and no sound is played. The retreat ends after `retreatDurationTicks`, when the threat is farther than `retreatGiveUpDistance`, when the monster or the threat dies, when the monster leaves the level, or when the mechanic is switched off. After it ends, the cooldown is `retreatCooldownTicks` at the base level and `retreatCooldownTicksHigh` at the second `retreatLevels` entry; the level is taken when the retreat starts and kept until it ends. Nothing happens at pressure levels 1 and 2. The Wither and the Warden are skipped by a constant in the retreat package for now, with a config list option planned as a follow-up. Its reason is the surroundings and the world's age: caves, the Nether and the End give a wounded monster somewhere to go, and on the daylight surface only hardened monsters of an old world break off. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#retreat).
+
+Retreat is event-driven and adds no goals to mobs. It starts from the damage event and keeps a per-server set of the monsters that are retreating, checked every `general.tickIntervalTicks`: each check clears the target again, resolves the stored threat by UUID and updates the navigation path. The package also exposes `RetreatManager.isRetreating(LivingEntity)`, a single map lookup that revenge can use once both mechanics are merged so revenge does not re-target a retreating monster. Cost, worst case: no entity query at all; one map lookup and one record write per damage event to a monster, at most one pressure-level read per damaging monster per `levelRefreshTicks`, and one check per retreating monster per `tickIntervalTicks` that only updates its path and looks up its threat by UUID. The cost grows with hits and retreating monsters, not with loaded monsters. The escape point has no hazard check, so it can lie over lava, a cliff or cactus; that is a separate backlog mechanic.
 
 ### Flee
 
@@ -112,7 +118,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config, the memory store and flee
+                                 registers the config, the memory store, flee and retreat
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -132,6 +138,12 @@ src/main/java/io/github/zbvirus/smartmobs/
         Dimension.java            The dimension of a mob, reduced to the four cases of the rule
         MobDifficulty.java        Reads the facts for a mob on the server and keeps the mob's
                                   stored level up to date
+    retreat/
+        RetreatManager.java       The server-side event and tick hooks, active retreats, state and
+                                  isRetreating for revenge
+        RetreatRules.java         The pure start, end, escape-point and cooldown rules
+        RetreatTuning.java        The retreat options, without Minecraft classes
+        RetreatState.java         One monster's active retreat and the level it started with
     flee/
         FleeManager.java          The server-side pass: player queries, active flee states and
                                   navigation; yields to vanilla panic and avoid goals
@@ -147,10 +159,11 @@ src/main/java/io/github/zbvirus/smartmobs/
         AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
-                                  flee rules in flee/FleeRulesTest and the herd alarm rules in
+                                  retreat rules in retreat/RetreatRulesTest, the flee rules in
+                                  flee/FleeRulesTest and the herd alarm rules in
                                   flee/HerdAlarmRulesTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
-                                  FleeGameTest and HerdAlarmGameTest
+                                  RetreatGameTest, FleeGameTest and HerdAlarmGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
