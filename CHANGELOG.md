@@ -24,6 +24,7 @@ The first pre-release feature set; nothing has been playtested yet.
 - Leaders are the game's own leader zombies recognised by the vanilla `leader_zombie_bonus` attribute modifier; the mod no longer names mobs and a custom name never makes a leader.
 - Flee runs from pressure level 1 and prefers hidden escape points; flee and retreat share the hiding and danger-aware candidate choice, the herd alarm chains along line of sight, and alarm sounds share one cooldown and master switch.
 - The game tests remove config files left by earlier runs before the server starts.
+- The advancing-under-cover mechanic now calls place memory and threat assessment directly instead of through reflection.
 
 ### Removed
 
