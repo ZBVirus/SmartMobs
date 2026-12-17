@@ -553,6 +553,17 @@ class ConfigLoaderTest {
 				    "numbersCooldownTicks": 100,
 				    "numbersCheckTicks": 20,
 				    "maxAffectedMobs": 16
+				  },
+				  "villageShelter": {
+				    "enabled": true,
+				    "golemSearchRadius": 24,
+				    "golemSearchRadiusHigh": 32,
+				    "villagerShelterDuration": 200,
+				    "villagerShelterCooldownTicks": 100,
+				    "villagerRunSpeed": 1.2,
+				    "villageShelterLevels": [2, 3],
+				    "villageShelterCheckTicks": 20,
+				    "maxAffectedVillagers": 16
 				  }
 				}
 				""", text);
@@ -567,7 +578,7 @@ class ConfigLoaderTest {
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "numbers"),
+				"search", "numbers", "villageShelter"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
