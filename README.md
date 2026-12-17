@@ -23,7 +23,15 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, runs flee and lets a fleeing animal alarm its herd. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, revenge, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, remembers who hurt each mob, runs revenge, runs flee and lets a fleeing animal alarm its herd. Reinforcements and retreat are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+
+### Revenge
+
+The `revenge` package implements the mechanic described in [MECHANICS.md 3.1](docs/MECHANICS.md#31-revenge). When a living mob takes damage from a living attacker (the direct attacker or the shooter of a projectile), its memory stores the attacker, the game time and the last position where it saw the attacker if it can see it. This recording happens for every living mob, animals included, because flee uses the remembered attacker and reinforcements will alert animals. Only monsters take a grudge, and only at pressure level 2 or higher; `skippedTypes` leaves the Wither and the Warden alone, and a listed mob never takes a grudge. The level is taken when the mob is hit and kept until the grudge ends: levels below the second entry of `revengeLevels` use `grudgeMemorySeconds` and `revengeRadius`, and the second entry and up use `grudgeMemorySecondsHigh` and `revengeRadiusHigh`. A second attacker replaces the first.
+
+On the hit the mob sets the attacker as its target at once if it has no target, the attacker is a valid target (alive, present in the same level, allowed by vanilla's `canAttack` check, and not a creative or spectator player; in Minecraft 26.3 `canAttack` rejects spectators and a normal creative player through the player's invulnerable ability, and the mod also checks the player's game mode explicitly so the rule does not depend on that ability) and the mob can see the attacker. Re-acquiring uses the same validity, requires line of sight, and runs only when the mob has no target and the attacker is within the radius; vanilla's hurt-by-target goal keeps working and a mob that already has a target is not re-targeted. Revenge checks line of sight before every re-target, so it does not track a player through walls, and it changes behaviour only: no attributes, sounds or abilities.
+
+To avoid a scan of loaded mobs, the damage event records the mob in a per-server set of grudge holders and the interval pass checks only that set every `general.tickIntervalTicks`. A mob leaves the set when the grudge expires at exactly its memory time, when a later hit does not qualify, when it leaves the level or when the server stops. Cost, worst case: the set is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default), and each interval checks those entries with at most one entity lookup and one line-of-sight check each. A damaging hit costs one memory lookup and one line-of-sight check. The revenge options are documented in [docs/CONFIG.md](docs/CONFIG.md#revenge).
 
 ### Flee
 
@@ -41,7 +49,7 @@ Cost, worst case: one bounded entity query of `herdAlarmRadius` per flee start, 
 
 Every mechanic builds on two packages, `memory` and `difficulty`:
 
-- **The memory record** (`MobMemory`) holds what a mob remembers: who last hurt it and when, where it last saw its target and when, the pressure level and place tier it last had and when they were computed, the earliest time of its next retreat, and whether it is a leader. Each entry that expires stores the game time at which it was set. The reading method takes the current game time and the lifetime from the config, so no pass over the loaded mobs is needed to expire an entry.
+- **The memory record** (`MobMemory`) holds what a mob remembers: who last hurt it and when, where it last saw its attacker and when, the pressure level of its current grudge, the pressure level and place tier it last had and when they were computed, the earliest time of its next retreat, and whether it is a leader. Each entry that expires stores the game time at which it was set. The reading method takes the current game time and the lifetime from the config, so no pass over the loaded mobs is needed to expire an entry.
 - **The memory store** (`MemoryStore`) holds the records of the running server, by the mob's UUID. A record is created the first time a mechanic asks for the mob and removed when the entity leaves its level. Nothing is kept from one server to the next.
 - **The pressure level** (`MobDifficulty`) follows rule 5 of the design principles: world stage + (place tier - 1), capped at 4. The rule itself is plain code in `Difficulty`, covered by unit tests for every tier and every stage, including the Nether and the End. `MobDifficulty` reads the facts for a mob on the server: the dimension, whether it is day, whether the sky light reaches the mob, whether it is in a late-game structure, and the game day. How each fact is read is in [`docs/CONFIG.md`](docs/CONFIG.md#how-the-place-tier-is-read).
 
@@ -112,7 +120,7 @@ src/main/java/io/github/zbvirus/smartmobs/
     SmartMobs.java               Mod id, logger and version helper
     VersionInfo.java             Parses the mod version
     Startup.java                 Server entrypoint; logs "Smart Mobs <version> loaded" and
-                                 registers the config, the memory store and flee
+                                 registers the config, the memory store, revenge and flee
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -122,6 +130,12 @@ src/main/java/io/github/zbvirus/smartmobs/
         ConfigManager.java       Loads the file at server start, holds the values, reloads
         ReloadCommand.java       The "smartmobs reload" console command
         Correction.java          One value the file got wrong and what is used instead
+    revenge/
+        RevengeManager.java       The server-side hooks: damage event recording and the
+                                  per-server grudge set checked on an interval
+        RevengeRules.java         The pure revenge rules: grudge level, target validity, hit
+                                  targeting, expiry and re-acquire
+        RevengeTuning.java        The revenge options of one hit or pass, without Minecraft classes
     memory/
         MobMemory.java            What one mob remembers, with the game time of each entry
         MemoryStore.java          The records of the running server, by mob UUID; creates and
@@ -147,10 +161,11 @@ src/main/java/io/github/zbvirus/smartmobs/
         AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
-                                  flee rules in flee/FleeRulesTest and the herd alarm rules in
+                                  revenge rules in revenge/RevengeRulesTest, the flee rules in
+                                  flee/FleeRulesTest and the herd alarm rules in
                                   flee/HerdAlarmRulesTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
-                                  FleeGameTest and HerdAlarmGameTest
+                                  RevengeGameTest, FleeGameTest and HerdAlarmGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents
