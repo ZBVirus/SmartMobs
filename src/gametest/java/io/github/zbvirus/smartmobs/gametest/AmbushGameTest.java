@@ -319,6 +319,7 @@ public class AmbushGameTest {
 			Runnable done = () -> {
 				if (restored.compareAndSet(false, true)) {
 					try {
+						cleanupPlayers(context);
 						restoreConfig(context, file, originalRef[0]);
 					} finally {
 						ConfigTestLock.release();
@@ -343,6 +344,7 @@ public class AmbushGameTest {
 			} catch (Throwable e) {
 				try {
 					if (original != null && !restored.get()) {
+						cleanupPlayers(context);
 						restoreConfigQuietly(file, original);
 					}
 				} finally {
@@ -357,6 +359,15 @@ public class AmbushGameTest {
 				throw new RuntimeException(e);
 			}
 		});
+	}
+
+	private static void cleanupPlayers(GameTestHelper context) {
+		MinecraftServer server = context.getLevel().getServer();
+		for (ServerPlayer player : new ArrayList<>(server.getPlayerList().getPlayers())) {
+			if ("ambush-test-player".equals(player.getGameProfile().name())) {
+				server.getPlayerList().remove(player);
+			}
+		}
 	}
 
 	private static void restoreConfigQuietly(Path file, String original) {
