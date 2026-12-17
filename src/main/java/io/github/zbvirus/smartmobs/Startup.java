@@ -10,6 +10,7 @@ import net.fabricmc.api.DedicatedServerModInitializer;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
+import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 
@@ -28,6 +29,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		ConfigManager.init();
 		MemoryStore.init();
 		RevengeManager.init();
+		LeaderManager.init();
 		FleeManager.init();
 		RetreatManager.init();
 	}

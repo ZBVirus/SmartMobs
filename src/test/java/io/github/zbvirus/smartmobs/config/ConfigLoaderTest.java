@@ -455,7 +455,15 @@ class ConfigLoaderTest {
 				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
 				  },
 				  "reinforcements": {
-				    "enabled": true
+				    "enabled": true,
+				    "reinforcementRadius": 16,
+				    "reinforcementChance": 0.75,
+				    "maxReinforcements": 6,
+				    "reinforcementsLevels": [2, 3],
+				    "reinforcementChanceHigh": 0.9,
+				    "maxReinforcementsHigh": 8,
+				    "leaderChance": 0.1,
+				    "reinforcementAlertSoundCooldownTicks": 40
 				  },
 				  "retreat": {
 				    "enabled": true,
@@ -515,6 +523,91 @@ class ConfigLoaderTest {
 		assertEquals(1200, ConfigOptions.LEVEL_REFRESH_TICKS.max());
 		assertEquals("general", ConfigOptions.LEVEL_REFRESH_TICKS.group());
 		assertEquals("levelRefreshTicks", ConfigOptions.LEVEL_REFRESH_TICKS.key());
+	}
+
+	@Test
+	void theReinforcementsOptionsHaveTheDocumentedDefaultsAndRanges() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertTrue(defaults.get(ConfigOptions.REINFORCEMENTS_ENABLED));
+		assertEquals(16, defaults.get(ConfigOptions.REINFORCEMENT_RADIUS));
+		assertEquals(0.75, defaults.get(ConfigOptions.REINFORCEMENT_CHANCE));
+		assertEquals(6, defaults.get(ConfigOptions.MAX_REINFORCEMENTS));
+		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.REINFORCEMENTS_LEVELS));
+		assertEquals(0.9, defaults.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH));
+		assertEquals(8, defaults.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH));
+		assertEquals(0.1, defaults.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(40, defaults.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
+
+		assertEquals("reinforcements", ConfigOptions.REINFORCEMENT_RADIUS.group());
+		assertEquals("reinforcementRadius", ConfigOptions.REINFORCEMENT_RADIUS.key());
+		assertEquals(1, ConfigOptions.REINFORCEMENT_RADIUS.min());
+		assertEquals(64, ConfigOptions.REINFORCEMENT_RADIUS.max());
+		assertEquals("reinforcementChance", ConfigOptions.REINFORCEMENT_CHANCE.key());
+		assertEquals("maxReinforcements", ConfigOptions.MAX_REINFORCEMENTS.key());
+		assertEquals("reinforcementsLevels", ConfigOptions.REINFORCEMENTS_LEVELS.key());
+		assertEquals("reinforcementChanceHigh", ConfigOptions.REINFORCEMENT_CHANCE_HIGH.key());
+		assertEquals("maxReinforcementsHigh", ConfigOptions.MAX_REINFORCEMENTS_HIGH.key());
+		assertEquals("leaderChance", ConfigOptions.LEADER_CHANCE.key());
+		assertEquals("reinforcementAlertSoundCooldownTicks", ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.key());
+		assertEquals(0, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.min());
+		assertEquals(1200, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.max());
+	}
+
+	@Test
+	void reinforcementOptionsThatAreOutOfRangeOrBreakTheirRuleAreCorrected() throws Exception {
+		writeDefaultsChanged(
+				"reinforcements.enabled", "false",
+				"reinforcements.reinforcementRadius", "65",
+				"reinforcements.reinforcementChance", "1.5",
+				"reinforcements.maxReinforcements", "0",
+				"reinforcements.reinforcementsLevels", "[3, 3]",
+				"reinforcements.reinforcementChanceHigh", "-0.1",
+				"reinforcements.maxReinforcementsHigh", "129",
+				"reinforcements.leaderChance", "2.0",
+				"reinforcements.reinforcementAlertSoundCooldownTicks", "5000");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		SmartMobsConfig config = result.config();
+		assertEquals(8, config.correctionCount());
+		assertFalse(config.get(ConfigOptions.REINFORCEMENTS_ENABLED));
+		assertEquals(64, config.get(ConfigOptions.REINFORCEMENT_RADIUS), "clamped to the maximum");
+		assertEquals(1.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE), "clamped to the maximum");
+		assertEquals(1, config.get(ConfigOptions.MAX_REINFORCEMENTS), "clamped to the minimum");
+		assertEquals(List.of(2, 3), config.get(ConfigOptions.REINFORCEMENTS_LEVELS), "equal entries use the default");
+		assertEquals(0.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH), "clamped to the minimum");
+		assertEquals(128, config.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH), "clamped to the maximum");
+		assertEquals(1.0, config.get(ConfigOptions.LEADER_CHANCE), "clamped to the maximum");
+		assertEquals(1200, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS), "clamped to the maximum");
+	}
+
+	@Test
+	void validReinforcementOptionsAreRead() throws Exception {
+		writeDefaultsChanged(
+				"reinforcements.enabled", "false",
+				"reinforcements.reinforcementRadius", "20",
+				"reinforcements.reinforcementChance", "0.5",
+				"reinforcements.maxReinforcements", "4",
+				"reinforcements.reinforcementsLevels", "[3, 4]",
+				"reinforcements.reinforcementChanceHigh", "0.8",
+				"reinforcements.maxReinforcementsHigh", "10",
+				"reinforcements.leaderChance", "0.25",
+				"reinforcements.reinforcementAlertSoundCooldownTicks", "80");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		SmartMobsConfig config = result.config();
+		assertFalse(config.get(ConfigOptions.REINFORCEMENTS_ENABLED));
+		assertEquals(20, config.get(ConfigOptions.REINFORCEMENT_RADIUS));
+		assertEquals(0.5, config.get(ConfigOptions.REINFORCEMENT_CHANCE));
+		assertEquals(4, config.get(ConfigOptions.MAX_REINFORCEMENTS));
+		assertEquals(List.of(3, 4), config.get(ConfigOptions.REINFORCEMENTS_LEVELS));
+		assertEquals(0.8, config.get(ConfigOptions.REINFORCEMENT_CHANCE_HIGH));
+		assertEquals(10, config.get(ConfigOptions.MAX_REINFORCEMENTS_HIGH));
+		assertEquals(0.25, config.get(ConfigOptions.LEADER_CHANCE));
+		assertEquals(80, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
 	}
 
 	@Test

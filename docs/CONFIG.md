@@ -31,7 +31,15 @@ The file as it is created:
     "skippedTypes": ["minecraft:wither", "minecraft:warden"]
   },
   "reinforcements": {
-    "enabled": true
+    "enabled": true,
+    "reinforcementRadius": 16,
+    "reinforcementChance": 0.75,
+    "maxReinforcements": 6,
+    "reinforcementsLevels": [2, 3],
+    "reinforcementChanceHigh": 0.9,
+    "maxReinforcementsHigh": 8,
+    "leaderChance": 0.1,
+    "reinforcementAlertSoundCooldownTicks": 40
   },
   "retreat": {
     "enabled": true,
@@ -138,7 +146,7 @@ The tier, the game day and the resulting pressure level are read only when a mec
 
 ### Revenge
 
-The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md#31-revenge). It is implemented in this build: every living mob remembers the living attacker that hurt it, the game time and the last position where it saw the attacker, and a monster at pressure level 2 or higher keeps a grudge that sets its target at once if it has none and re-acquires the attacker when it has no target, can see it and it is within the radius. Level 1 does nothing, and bosses and brain-based mobs listed in `skippedTypes` never take a grudge.
+The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md#31-revenge). It is implemented in this build: every living mob remembers the living attacker that hurt it, the game time and the last position where it saw the attacker, and a monster at pressure level 2 or higher keeps a grudge that sets its target at once if it has none and re-acquires the attacker when it has no target, can see it and it is within the radius. A monster that is retreating is not targeted by the hit and is not re-acquired while the retreat runs. Level 1 does nothing, and bosses and brain-based mobs listed in `skippedTypes` never take a grudge.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
@@ -152,11 +160,25 @@ The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 
 ### Reinforcements
 
-The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is not implemented yet, so `enabled` has no effect.
+The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, mobs of the same entity type within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit. Monsters alert only at the first entry of `reinforcementsLevels` (2 by default) and above, and only when a living leader of the same type is within the radius; the victim itself may be the leader. Animals alert at the second entry of `fleeLevels` (3 by default) and above and need no leader. Each candidate is shuffled and gets its own roll against `reinforcementChance` (`reinforcementChanceHigh` at the second entry of `reinforcementsLevels` and above), up to `maxReinforcements` (`maxReinforcementsHigh` at the higher step). Nothing runs at level 1, and a type listed in `revenge.skippedTypes` is never alerted, never alerts others and is never made a leader.
+
+A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, a leader of the victim's type within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
+
+A leader is an ordinary monster with no stat or ability change. A share `leaderChance` of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above are made leaders: their custom name is set to their own vanilla display name (a zombie leader is named "Zombie") and the name tag is shown. The decision is made once, from the entity load event's fresh-spawn flag, and is never rolled again when a chunk loads; a loaded monster whose custom name equals its own type's display name counts as a leader. A leader is given only a custom name and no persistence flag, so it despawns like the other mobs of its kind; vanilla's name tag item is what normally sets persistence on a named mob. Animals never have leaders. A player can name a monster the same way and make it a leader; that only makes it a named mob and does not change its stats.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
-| `enabled` | Whether the reinforcements mechanic runs. | `true` or `false` | `true` |
+| `enabled` | Whether the reinforcements mechanic runs. When false, nothing is alerted and no new leaders are made. | `true` or `false` | `true` |
+| `reinforcementRadius` | Radius in blocks around the mob that was hit in which same-type mobs are candidates and a same-type leader enables a monster alert. | 1 to 64 | `16` |
+| `reinforcementChance` | Chance for each candidate at the base step (the first entry of `reinforcementsLevels` up to the step before the second entry). | 0.0 to 1.0 | `0.75` |
+| `maxReinforcements` | Cap on responders at the base step. | 1 to 128 | `6` |
+| `reinforcementsLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the higher chance and cap. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `reinforcementChanceHigh` | Chance for each candidate at the stronger step (the second entry of `reinforcementsLevels` and up). | 0.0 to 1.0 | `0.9` |
+| `maxReinforcementsHigh` | Cap on responders at the stronger step. | 1 to 128 | `8` |
+| `leaderChance` | Share of monsters that freshly spawn at the first entry of `reinforcementsLevels` or above that become leaders. | 0.0 to 1.0 | `0.1` |
+| `reinforcementAlertSoundCooldownTicks` | Minimum time between two alert sounds played by one leader, in server ticks. 20 ticks are one second. | 0 to 1200 | `40` |
+
+Reinforcements also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never alerted and never alerts others, and is never made a leader. A list of its own is not added.
 
 ### Retreat
 
@@ -226,6 +248,8 @@ The file is read twice at most per server session: once when the server has star
 `tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` or `grudgeMemorySeconds` as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates. It never runs from an alarm start (an alarmed animal does not chain), and alarmed animals are not evaluated again in the same pass. In one pass at most `maxAffectedAnimals` per player can start a flee, so the worst case is one such query per new flee start, at most `maxAffectedAnimals` queries per player per `fleeCheckTicks`, each affecting at most `herdAlarmMax` animals. There is no per-tick work.
+
+Reinforcements makes one bounded entity query per damaging hit from a living attacker: a box of `reinforcementRadius` around the victim's bounding box, filtered to living mobs of the same entity type. The leader check is folded into that same query, so there is no second query. At most `maxReinforcements` responders (or `maxReinforcementsHigh` at the stronger step) are chosen and alerted, each with one memory store update and, for monsters, one line-of-sight check and one attacker-validity check. There is no per-tick work. The worst case is one box query of side `2 * reinforcementRadius + victim width` per damaging hit, bounded by the same-type mobs loaded inside that box, affecting at most the cap; in a dense farm every hit can pay one such query. A leader sound adds no query.
 
 ## Code
 

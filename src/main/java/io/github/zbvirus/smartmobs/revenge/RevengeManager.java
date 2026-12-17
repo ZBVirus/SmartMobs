@@ -27,6 +27,8 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
+import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 
 /**
  * Runs the revenge mechanic on the server: records the attacker in each damaged mob's
@@ -106,19 +108,47 @@ public final class RevengeManager {
 		memory.setGrudgeLevel(grudgeLevel);
 		if (grudgeLevel <= 0) {
 			state.grudges.remove(id);
+		} else {
+			state.grudges.put(id, mob);
+			boolean attackerValid = attackerValid(mob, attacker);
+			boolean hasTarget = mob.getTarget() != null;
+			if (!RetreatManager.isRetreating(mob) && RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
+				mob.setTarget(attacker);
+			}
+		}
+
+		// The same hit drives reinforcements; the event is registered only once.
+		ReinforcementsManager.onHit(mob, attacker, now);
+	}
+
+	/**
+	 * Registers a monster that reinforcements alerted for its grudge, so revenge can
+	 * re-acquire the remembered attacker when it next sees it. The level is the alert level
+	 * taken from the mob that was hit.
+	 */
+	public static void registerAlertedGrudge(Mob mob, int level) {
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return;
+		}
+
+		RevengeTuning tuning = RevengeTuning.from(ConfigManager.config());
+		String typeId = EntityType.getKey(mob.getType()).toString();
+		int grudgeLevel = RevengeRules.grudgeLevelForHit(level, typeId, tuning);
+		MemoryStore.memory(mob).setGrudgeLevel(grudgeLevel);
+
+		ServerState state = BINDING.state(server);
+		UUID id = mob.getUUID();
+		if (grudgeLevel <= 0) {
+			state.grudges.remove(id);
 			return;
 		}
 
 		state.grudges.put(id, mob);
-		boolean attackerValid = attackerValid(mob, attacker);
-		boolean hasTarget = mob.getTarget() != null;
-		if (RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
-			mob.setTarget(attacker);
-		}
 	}
 
 	/** Whether the vanilla can-attack check and the explicit player-mode check allow this attacker. */
-	private static boolean attackerValid(Mob mob, LivingEntity attacker) {
+	public static boolean attackerValid(Mob mob, LivingEntity attacker) {
 		boolean creativeOrSpectator = attacker.isSpectator()
 				|| attacker instanceof Player player && (player.isCreative() || player.isSpectator());
 		return RevengeRules.attackerValid(attacker.isAlive(), attacker.isRemoved(), attacker.level() == mob.level(),
@@ -170,8 +200,9 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target is left alone; revenge only re-acquires when there is none.
-			if (mob.getTarget() != null) {
+			// A mob that already has a target or is retreating is left alone; revenge only
+			// re-acquires when there is no target and the mob is not retreating.
+			if (mob.getTarget() != null || RetreatManager.isRetreating(mob)) {
 				continue;
 			}
 

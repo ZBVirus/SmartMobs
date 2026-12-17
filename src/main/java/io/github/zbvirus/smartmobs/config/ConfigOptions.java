@@ -44,6 +44,20 @@ public final class ConfigOptions {
 	public static final ConfigOption.StringList REVENGE_SKIPPED_TYPES = new ConfigOption.StringList("revenge", "skippedTypes",
 			List.of("minecraft:wither", "minecraft:warden"));
 	public static final ConfigOption.Bool REINFORCEMENTS_ENABLED = new ConfigOption.Bool("reinforcements", "enabled", true);
+	public static final ConfigOption.Int REINFORCEMENT_RADIUS = new ConfigOption.Int("reinforcements", "reinforcementRadius", 16, 1, 64);
+	public static final ConfigOption.Decimal REINFORCEMENT_CHANCE = new ConfigOption.Decimal("reinforcements",
+			"reinforcementChance", 0.75, 0.0, 1.0);
+	public static final ConfigOption.Int MAX_REINFORCEMENTS = new ConfigOption.Int("reinforcements", "maxReinforcements", 6, 1, 128);
+	public static final ConfigOption.IntList REINFORCEMENTS_LEVELS = new ConfigOption.IntList("reinforcements",
+			"reinforcementsLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Decimal REINFORCEMENT_CHANCE_HIGH = new ConfigOption.Decimal("reinforcements",
+			"reinforcementChanceHigh", 0.9, 0.0, 1.0);
+	public static final ConfigOption.Int MAX_REINFORCEMENTS_HIGH = new ConfigOption.Int("reinforcements",
+			"maxReinforcementsHigh", 8, 1, 128);
+	public static final ConfigOption.Decimal LEADER_CHANCE = new ConfigOption.Decimal("reinforcements", "leaderChance", 0.1, 0.0,
+			1.0);
+	public static final ConfigOption.Int REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
+			"reinforcementAlertSoundCooldownTicks", 40, 0, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
 			0.35, 0.05, 1.0);
@@ -87,7 +101,9 @@ public final class ConfigOptions {
 			.add(REVENGE_ENABLED, REVENGE_GRUDGE_MEMORY_SECONDS, REVENGE_RADIUS, REVENGE_GRUDGE_MEMORY_SECONDS_HIGH,
 					REVENGE_RADIUS_HIGH, REVENGE_LEVELS, REVENGE_SKIPPED_TYPES)
 			.group("reinforcements")
-			.add(REINFORCEMENTS_ENABLED)
+			.add(REINFORCEMENTS_ENABLED, REINFORCEMENT_RADIUS, REINFORCEMENT_CHANCE, MAX_REINFORCEMENTS,
+					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, LEADER_CHANCE,
+					REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
 			.group("retreat")
 			.add(RETREAT_ENABLED, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE)
