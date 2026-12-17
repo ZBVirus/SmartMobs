@@ -204,19 +204,53 @@ class FleeRulesTest {
 		FleeAction action = FleeRules.decide(state, 130, 2, List.of(monster(5, true)), 5, 0, TUNING);
 
 		assertEquals(FleeAction.Kind.CONTINUE, action.kind());
-		// Monster candidate is at x=0; the animal at x=5 runs to x=15.
-		assertEquals(15.0, action.state().targetX(), 1.0e-9);
+		// Monster candidate is at x=0; the animal at x=5 runs to the ring 10 blocks from x=0.
+		assertEquals(10.0, action.state().targetX(), 1.0e-9);
 		assertEquals(0.0, action.state().targetZ(), 1.0e-9);
 	}
 
 	@Test
-	void theDestinationIsFleeDistanceAwayFromTheThreat() {
+	void anAnimalCloserThanFleeDistanceRunsToTheRingAroundTheThreat() {
 		FleeRules.Destination destination = FleeRules.destination(10, 5, 7, 9, 10);
 
 		// Direction away from (7, 9) at (10, 5) is the unit vector (3, -4) / 5.
-		assertEquals(16.0, destination.x(), 1.0e-9);
-		assertEquals(-3.0, destination.z(), 1.0e-9);
-		assertEquals(10.0, Math.hypot(destination.x() - 10, destination.z() - 5), 1.0e-9);
+		assertEquals(13.0, destination.x(), 1.0e-9);
+		assertEquals(1.0, destination.z(), 1.0e-9);
+		assertEquals(10.0, Math.hypot(destination.x() - 7, destination.z() - 9), 1.0e-9,
+				"the escape point lies on the ring fleeDistance from the threat");
+	}
+
+	@Test
+	void anAnimalAlreadyOnTheRingMovesOneBlockFurtherFromTheThreat() {
+		FleeRules.Destination destination = FleeRules.destination(10, 5, 7, 9, 5);
+
+		// The animal is exactly fleeDistance from (7, 9) in the direction (3, -4) / 5.
+		assertEquals(10.6, destination.x(), 1.0e-9);
+		assertEquals(4.2, destination.z(), 1.0e-9);
+		assertEquals(1.0, Math.hypot(destination.x() - 10, destination.z() - 5), 1.0e-9,
+				"the escape point is one block further from the threat than the animal");
+	}
+
+	@Test
+	void anAnimalBeyondFleeDistanceMovesOneBlockFurtherFromTheThreat() {
+		FleeRules.Destination destination = FleeRules.destination(22, -1, 7, 9, 10);
+
+		// Direction away from (7, 9) is the unit vector (15, -10) / sqrt(325).
+		double unitX = 15.0 / Math.sqrt(325.0);
+		double unitZ = -10.0 / Math.sqrt(325.0);
+		assertEquals(22.0 + unitX, destination.x(), 1.0e-9);
+		assertEquals(-1.0 + unitZ, destination.z(), 1.0e-9);
+		assertEquals(1.0, Math.hypot(destination.x() - 22, destination.z() - -1), 1.0e-9);
+	}
+
+	@Test
+	void theDestinationFollowsTheLineFromTheThreatThroughTheAnimalNotTheOldTarget() {
+		FleeState state = new FleeState(2, 100, 130, -10, 0);
+		FleeAction action = FleeRules.decide(state, 130, 2, List.of(monster(5, true)), 5, 0, TUNING);
+
+		assertEquals(FleeAction.Kind.CONTINUE, action.kind());
+		assertEquals(10.0, action.state().targetX(), 1.0e-9);
+		assertEquals(0.0, action.state().targetZ(), 1.0e-9);
 	}
 
 	@Test

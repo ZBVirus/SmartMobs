@@ -71,8 +71,10 @@ public final class FleeRules {
 	}
 
 	/**
-	 * A point {@code distance} blocks from the animal, directly away from the threat. When
-	 * the animal and the threat share a horizontal position the direction falls back to +X.
+	 * The escape point on the ray from the threat through the animal: {@code distance} blocks
+	 * from the threat when the animal is closer than that, otherwise one block further from
+	 * the threat than the animal is now. When the animal and the threat share a horizontal
+	 * position the direction falls back to +X.
 	 */
 	public static Destination destination(double animalX, double animalZ, double threatX, double threatZ,
 			double distance) {
@@ -85,7 +87,13 @@ public final class FleeRules {
 			length = 1.0;
 		}
 
-		return new Destination(animalX + dx / length * distance, animalZ + dz / length * distance);
+		double unitX = dx / length;
+		double unitZ = dz / length;
+		if (length >= distance) {
+			return new Destination(animalX + unitX, animalZ + unitZ);
+		}
+
+		return new Destination(threatX + unitX * distance, threatZ + unitZ * distance);
 	}
 
 	/**
