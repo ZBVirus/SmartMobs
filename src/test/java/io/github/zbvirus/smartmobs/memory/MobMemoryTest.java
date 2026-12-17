@@ -43,7 +43,6 @@ class MobMemoryTest {
 		assertTrue(memory.alarmAllowed(0));
 		assertEquals(0, memory.nextAlertSoundTime());
 		assertTrue(memory.alertSoundAllowed(0));
-		assertFalse(memory.leader());
 		assertEquals(MobMemory.NO_LEVEL, memory.grudgeLevel());
 	}
 
@@ -127,6 +126,7 @@ class MobMemoryTest {
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextRetreatStart(bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextAlarmTime(bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextAlertSoundTime(bad));
+		assertThrows(IllegalArgumentException.class, () -> memory.setGrudgeAgeStep(bad));
 	}
 
 	@Test
@@ -239,12 +239,13 @@ class MobMemoryTest {
 	}
 
 	@Test
-	void theLeaderFlagIsOffByDefaultAndCanBeSet() {
+	void theGrudgeAgeStepIsOffByDefaultAndCanBeSet() {
 		MobMemory memory = new MobMemory();
-		memory.setLeader(true);
-		assertTrue(memory.leader());
-		memory.setLeader(false);
-		assertFalse(memory.leader());
+		assertEquals(0, memory.grudgeAgeStep());
+		memory.setGrudgeAgeStep(11);
+		assertEquals(11, memory.grudgeAgeStep());
+
+		assertThrows(IllegalArgumentException.class, () -> memory.setGrudgeAgeStep(-1));
 	}
 
 	@ParameterizedTest(name = "expired({0}, {1}, {2}) is {3}")

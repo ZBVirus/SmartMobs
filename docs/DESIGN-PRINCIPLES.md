@@ -8,7 +8,7 @@ This file states rules. It does not change any grade, score or rank in MECHANICS
 
 The mod is about behaviour, and every other rule depends on this one.
 
-- It never changes a mob's stats. Health, damage, armour, movement speed attribute, follow range, knock back resistance and every other attribute stay at their vanilla value, permanently or temporarily.
+- It never changes a mob's stats. Health, damage, armour, movement speed attribute, follow range, knock back resistance and every other attribute stay at their vanilla value, permanently or temporarily. There is one explicit exception: the mod may make a freshly spawned zombie (including a husk, drowned or zombie villager) a leader more often in older worlds. It applies the same two permanent attribute modifiers with the id `minecraft:leader_zombie_bonus` that the game itself applies to a leader zombie (the reinforcement chance and max health modifiers, with the same random ranges), sets it to break doors and sets its health to its new maximum. No other stat is altered, and no other mob is given a stat change. This creates a vanilla variant more often; it does not invent a stronger zombie.
 - It never gives a mob a new ability. There is no use of tools or items, no breaking or placing of blocks beyond what the mob does in vanilla, no new attack or projectile, no potion effect, no immunity, and no new drop or experience.
 - A goal may still ask a mob to walk or run to a place at a speed multiplier, which is how vanilla goals such as panic and avoid move a mob. That is a movement choice and not a change to an attribute: the mob's speed attribute is left as it is.
 
@@ -65,6 +65,29 @@ Pressure level = world stage + (place tier - 1), capped at 4.
 
 A new world on the daylight surface is level 1 and feels like vanilla. The same surface is at a higher level in an older world. The Nether is high from the start, and the End is at level 4 from the first day.
 
+### The age step
+
+The pressure level stops at 4, but the world's age does not. A second number, the age step, keeps rising without an upper limit:
+
+`ageStep = max(0, worldStage - 1) + floor(max(0, gameDay - lastStageDay) / worldAgeStepDays)`
+
+`lastStageDay` is the last entry of `worldStageDays`, and `worldAgeStepDays` is an option in the `general` group (default 24, range 1 to 1000). With the default stage days 8, 24 and 48, stage 2 has age step 1, stage 3 has age step 2, stage 4 has age step 3, and every further 24 days past day 48 adds one. A negative day is age step 0.
+
+The age step raises only numbers that are already options, up to a maximum, and only behaviour (rule 1). The pressure level stays from 1 to 4.
+
+- The extra chance for the mod to make a fresh zombie spawn a leader is `min(leaderChanceMax, leaderChance * ageStep)`.
+- Between the high value and a new maximum, with `g = min(1, max(0, ageStep - 3) / 8)`, a value is `high + (max - high) * g`. This applies to `grudgeMemorySeconds` (maximum `grudgeMemorySecondsMax`, 180), `revengeRadius` (maximum `revengeRadiusMax`, 64), `reinforcementChance` (maximum `reinforcementChanceMax`, 1.0) and `maxReinforcements` (maximum `maxReinforcementsMax`, 12). At age step 3, the start of stage 4 with the defaults, nothing has grown yet; the maxima are reached at age step 11, day 240 with the defaults, and after that the world stops getting harder through numbers.
+
+The level and the age step of a hit are taken at the same moment and decide the behaviour of that hit, as the pressure level does.
+
+### Leaders
+
+A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPiglin` and whose `SPAWN_REINFORCEMENTS_CHANCE` attribute has the `minecraft:leader_zombie_bonus` modifier. The game adds that modifier, with a max health modifier of the same id, when its own roll makes a leader; the modifier is saved with the mob. The mod recognises a leader only by that modifier. It never names a mob, and a custom name, such as a player naming a zombie "Zombie", never makes a leader. A mob named by an earlier build is an ordinary named mob.
+
+The game never makes a leader on Easy, because its chance is 0 below effective difficulty 2. The mod keeps that rule: its extra leader chance runs only on Normal and Hard, at pressure level 2 or higher, on a fresh spawn and only when the game did not already make the mob a leader. A mob loaded from disk is never rolled again. The chance is `min(leaderChanceMax, leaderChance * ageStep)` with `leaderChance` 0.05 and `leaderChanceMax` 0.30, so a new world gets only the leaders the game makes. Only zombies can be leaders, so a zombie leader counts for any monster within the reinforcement radius.
+
+Kinds of mechanic that need a leader (leader-only): coordinated group movement such as flanking, a front and a back line, and pack hunting. Kinds of mechanic that never need a leader: revenge, retreat, flee and the herd alarm. Same-type reinforcement alerts work without a leader, with weaker numbers; a leader strengthens them and, from the configured world stage, lets them reach every type as mixed groups.
+
 ### What a mechanic must specify
 
 - Its steps: the base behaviour, a stronger set of numbers, or a part that switches on. The mechanic states what it does at each level and the lowest level of each step. Below its first step it does nothing.
@@ -79,7 +102,7 @@ Every mechanic must make sense for the place and the time, and its description m
 
 The kinds of reason a writer can choose from:
 
-- **A leader.** One mob that the others of its kind follow. Leaders exist only in some places and at some world stages, so group behaviour that needs a leader happens only there and then. The player can see or hear the leader, and killing it ends the group behaviour it enabled. A leader follows rule 1: it is not stronger and has no ability the others lack. It is recognised by how the mobs around it behave and by signals vanilla shows already, such as a vanilla sound or a name tag with a vanilla name.
+- **A leader.** The game's own leader zombie, recognised by its `leader_zombie_bonus` attribute modifier. The mod never names mobs. Leaders exist only where the game makes them, and in older worlds the mod makes them more often by the exception to rule 1. The player can see or hear the leader by vanilla signals (the leader's own ambient sound when it alerts its group), and killing it ends the group behaviour it enabled. See [Leaders](#leaders).
 - **Experience.** A mob that has survived fights behaves differently from a fresh one. The state belongs to that mob and is earned in play.
 - **The surroundings.** Darkness, the dimension, the terrain.
 - **The world's age.** Something in the world itself has changed, and the description says what. For monsters there is a change vanilla makes: the longer a world has been played, the more monsters spawn with armour, weapons and enchantments.

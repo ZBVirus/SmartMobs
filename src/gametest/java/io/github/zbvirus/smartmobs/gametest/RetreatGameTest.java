@@ -24,11 +24,15 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  */
 public class RetreatGameTest {
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
+	private static final String WOUNDED = "smartmobs-gametest:midnight_retreat_wounded";
+	private static final String LEVEL_TWO = "smartmobs-gametest:midnight_retreat_level2";
+	private static final String FULL_HEALTH = "smartmobs-gametest:midnight_retreat_full";
+	private static final String COOLDOWN = "smartmobs-gametest:midnight_retreat_cooldown";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = WOUNDED, skyAccess = true, maxTicks = 200)
 	public void woundedMonsterRetreatsFromThePlayerAtLevelThree(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -52,7 +56,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 120)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 120)
 	public void woundedMonsterDoesNotRetreatAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -77,7 +81,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 140)
+	@GameTest(environment = FULL_HEALTH, skyAccess = true, maxTicks = 140)
 	public void fullHealthMonsterDoesNotRetreat(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -101,7 +105,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 500)
 	public void monsterRetreatsAgainOnlyAfterTheCooldown(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -145,37 +149,31 @@ public class RetreatGameTest {
 
 	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
 	public void retreatingMonsterRunsBehindCoverInsteadOfStraightAway(GameTestHelper context) {
-		GameTestConfig.with(context, root -> {
-		}, (file, original) -> {
-					setClock(context, LEVEL_THREE_MIDNIGHT);
-					Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
-					context.assertTrue(MobDifficulty.level(zombie) == 3, "Midnight of day 8 should be level 3, not "
-							+ MobDifficulty.level(zombie));
-					ServerPlayer player = spawnPlayerNear(context, zombie, 0, -2);
-					buildPillarAt(context, zombie, 1, -1);
-					zombie.setHealth(8.0F);
-					double startX = zombie.getX();
-					double startZ = zombie.getZ();
-					hitByPlayer(context, zombie, player, 2.0F);
-					context.assertTrue(zombie.getHealth() / zombie.getMaxHealth() < 0.35,
-							"The hit should leave the monster below the health fraction, at " + zombie.getHealth());
-					context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster hit at level 3 should retreat");
-					context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
+		setClock(context, LEVEL_THREE_MIDNIGHT);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
+		context.assertTrue(MobDifficulty.level(zombie) == 3, "Midnight of day 8 should be level 3, not "
+				+ MobDifficulty.level(zombie));
+		ServerPlayer player = spawnPlayerNear(context, zombie, 0, -2);
+		buildPillarAt(context, zombie, 1, -1);
+		zombie.setHealth(8.0F);
+		double startX = zombie.getX();
+		double startZ = zombie.getZ();
+		hitByPlayer(context, zombie, player, 2.0F);
+		context.assertTrue(zombie.getHealth() / zombie.getMaxHealth() < 0.35,
+				"The hit should leave the monster below the health fraction, at " + zombie.getHealth());
+		context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster hit at level 3 should retreat");
+		context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
 
-					waitFor(context, "the monster to reach cover the player cannot see through",
-							() -> !player.hasLineOfSight(zombie) && zombie.getX() > startX + 0.5, 160,
-							() -> GameTestConfig.finish(context, file, original, () -> {
-								context.assertFalse(player.hasLineOfSight(zombie),
-										"The retreating monster should end up behind cover, hidden from the player");
-								context.assertTrue(zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5,
-										"The monster should have retreated sideways to the hidden point, not straight away. Moved from ("
-												+ startX + ", " + startZ + ") to (" + zombie.getX() + ", " + zombie.getZ() + ")");
-								context.assertTrue(zombie.getTarget() == null, "The target must stay cleared while the retreat runs");
-							}),
-							() -> GameTestConfig.fail(context, file, original,
-									"The monster did not reach cover in time. Start (" + startX + ", " + startZ + "), at ("
-											+ zombie.getX() + ", " + zombie.getZ() + "), visible: "
-											+ player.hasLineOfSight(zombie)));
+		waitFor(context, "the monster to reach cover the player cannot see through",
+				() -> !player.hasLineOfSight(zombie) && zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5, 160,
+				() -> {
+					context.assertFalse(player.hasLineOfSight(zombie),
+							"The retreating monster should end up behind cover, hidden from the player");
+					context.assertTrue(zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5,
+							"The monster should have retreated sideways to the hidden point, not straight away. Moved from ("
+									+ startX + ", " + startZ + ") to (" + zombie.getX() + ", " + zombie.getZ() + ")");
+					context.assertTrue(zombie.getTarget() == null, "The target must stay cleared while the retreat runs");
+					context.succeed();
 				});
 	}
 

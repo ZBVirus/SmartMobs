@@ -25,6 +25,9 @@ public final class ConfigOptions {
 	public static final ConfigOption.IntList WORLD_STAGE_DAYS = new ConfigOption.IntList("general", "worldStageDays",
 			List.of(8, 24, 48), 0, 100000, 3, true);
 
+	/** How many game days past the last stage day add one age step. */
+	public static final ConfigOption.Int WORLD_AGE_STEP_DAYS = new ConfigOption.Int("general", "worldAgeStepDays", 24, 1, 1000);
+
 	/**
 	 * How old a mob's cached pressure level may be, in server ticks, before a mechanic that
 	 * asks for it has it computed again from the mob's surroundings.
@@ -39,10 +42,13 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int REVENGE_GRUDGE_MEMORY_SECONDS_HIGH = new ConfigOption.Int("revenge",
 			"grudgeMemorySecondsHigh", 90, 1, 300);
 	public static final ConfigOption.Int REVENGE_RADIUS_HIGH = new ConfigOption.Int("revenge", "revengeRadiusHigh", 48, 1, 64);
+	public static final ConfigOption.Int REVENGE_GRUDGE_MEMORY_SECONDS_MAX = new ConfigOption.Int("revenge",
+			"grudgeMemorySecondsMax", 180, 1, 300);
+	public static final ConfigOption.Int REVENGE_RADIUS_MAX = new ConfigOption.Int("revenge", "revengeRadiusMax", 64, 1, 64);
 	public static final ConfigOption.IntList REVENGE_LEVELS = new ConfigOption.IntList("revenge", "revengeLevels", List.of(2, 3), 1,
 			4, 2, true);
 	public static final ConfigOption.StringList REVENGE_SKIPPED_TYPES = new ConfigOption.StringList("revenge", "skippedTypes",
-			List.of("minecraft:wither", "minecraft:warden"));
+			List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"));
 	public static final ConfigOption.Bool REINFORCEMENTS_ENABLED = new ConfigOption.Bool("reinforcements", "enabled", true);
 	public static final ConfigOption.Int REINFORCEMENT_RADIUS = new ConfigOption.Int("reinforcements", "reinforcementRadius", 16, 1, 64);
 	public static final ConfigOption.Decimal REINFORCEMENT_CHANCE = new ConfigOption.Decimal("reinforcements",
@@ -54,8 +60,20 @@ public final class ConfigOptions {
 			"reinforcementChanceHigh", 0.9, 0.0, 1.0);
 	public static final ConfigOption.Int MAX_REINFORCEMENTS_HIGH = new ConfigOption.Int("reinforcements",
 			"maxReinforcementsHigh", 8, 1, 128);
-	public static final ConfigOption.Decimal LEADER_CHANCE = new ConfigOption.Decimal("reinforcements", "leaderChance", 0.1, 0.0,
-			1.0);
+	public static final ConfigOption.Decimal REINFORCEMENT_CHANCE_MAX = new ConfigOption.Decimal("reinforcements",
+			"reinforcementChanceMax", 1.0, 0.0, 1.0);
+	public static final ConfigOption.Int MAX_REINFORCEMENTS_MAX = new ConfigOption.Int("reinforcements",
+			"maxReinforcementsMax", 12, 1, 128);
+	public static final ConfigOption.Decimal REINFORCEMENT_CHANCE_NO_LEADER = new ConfigOption.Decimal("reinforcements",
+			"reinforcementChanceNoLeader", 0.5, 0.0, 1.0);
+	public static final ConfigOption.Int MAX_REINFORCEMENTS_NO_LEADER = new ConfigOption.Int("reinforcements",
+			"maxReinforcementsNoLeader", 2, 1, 128);
+	public static final ConfigOption.Decimal LEADER_CHANCE = new ConfigOption.Decimal("reinforcements", "leaderChance", 0.05,
+			0.0, 1.0);
+	public static final ConfigOption.Decimal LEADER_CHANCE_MAX = new ConfigOption.Decimal("reinforcements", "leaderChanceMax",
+			0.30, 0.0, 1.0);
+	public static final ConfigOption.Int MIXED_GROUPS_FROM_STAGE = new ConfigOption.Int("reinforcements",
+			"mixedGroupsFromStage", 3, 1, 4);
 	public static final ConfigOption.Int REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
 			"reinforcementAlertSoundCooldownTicks", 40, 0, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
@@ -103,15 +121,17 @@ public final class ConfigOptions {
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
-			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, LEVEL_REFRESH_TICKS)
+			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
 			.schemaVersion(SCHEMA_VERSION_OPTION)
 			.group("revenge")
 			.add(REVENGE_ENABLED, REVENGE_GRUDGE_MEMORY_SECONDS, REVENGE_RADIUS, REVENGE_GRUDGE_MEMORY_SECONDS_HIGH,
-					REVENGE_RADIUS_HIGH, REVENGE_LEVELS, REVENGE_SKIPPED_TYPES)
+					REVENGE_RADIUS_HIGH, REVENGE_GRUDGE_MEMORY_SECONDS_MAX, REVENGE_RADIUS_MAX, REVENGE_LEVELS,
+					REVENGE_SKIPPED_TYPES)
 			.group("reinforcements")
 			.add(REINFORCEMENTS_ENABLED, REINFORCEMENT_RADIUS, REINFORCEMENT_CHANCE, MAX_REINFORCEMENTS,
-					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, LEADER_CHANCE,
-					REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
+					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, REINFORCEMENT_CHANCE_MAX,
+					MAX_REINFORCEMENTS_MAX, REINFORCEMENT_CHANCE_NO_LEADER, MAX_REINFORCEMENTS_NO_LEADER, LEADER_CHANCE,
+					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE, REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
 			.group("retreat")
 			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,

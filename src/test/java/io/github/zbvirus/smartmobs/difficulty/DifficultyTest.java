@@ -230,4 +230,81 @@ class DifficultyTest {
 
 		return combinations.stream();
 	}
+
+	@ParameterizedTest(name = "day {0} is age step {1}")
+	@CsvSource({
+			"0, 0",
+			"7, 0",
+			"8, 1",
+			"23, 1",
+			"24, 2",
+			"47, 2",
+			"48, 3",
+			"71, 3",
+			"72, 4",
+			"96, 5",
+			"240, 11",
+			"241, 11",
+			"264, 12",
+			"100000, 4167"
+	})
+	void theAgeStepFollowsTheStageAndTheDaysPastTheLastStageDay(long gameDay, long expected) {
+		assertEquals(expected, Difficulty.ageStep(gameDay, DEFAULT_DAYS, 24));
+	}
+
+	@Test
+	void theAgeStepHandlesTheBoundariesAndConfiguredDays() {
+		assertEquals(0, Difficulty.ageStep(-1, DEFAULT_DAYS, 24), "a negative day is age step 0");
+		assertEquals(0, Difficulty.ageStep(Long.MIN_VALUE, DEFAULT_DAYS, 24));
+		assertEquals(3, Difficulty.ageStep(48, DEFAULT_DAYS, 24), "the last stage day starts at age step 3");
+		assertEquals(3, Difficulty.ageStep(48 + 23, DEFAULT_DAYS, 24), "the day before the first multiple");
+		assertEquals(4, Difficulty.ageStep(48 + 24, DEFAULT_DAYS, 24), "the first multiple of the step days");
+		assertEquals(3, Difficulty.ageStep(30, List.of(10, 20, 30), 5));
+		assertEquals(3, Difficulty.ageStep(34, List.of(10, 20, 30), 5));
+		assertEquals(4, Difficulty.ageStep(35, List.of(10, 20, 30), 5));
+		assertEquals(2, Difficulty.ageStep(29, List.of(10, 20, 30), 5),
+				"before the last stage day the day part does not count");
+		assertEquals(20, Difficulty.ageStep(48 + 17 * 12, DEFAULT_DAYS, 12), "a different step length");
+		assertThrows(IllegalArgumentException.class, () -> Difficulty.ageStep(0, DEFAULT_DAYS, 0));
+		assertThrows(IllegalArgumentException.class, () -> Difficulty.ageStep(0, DEFAULT_DAYS, -1));
+		assertThrows(IllegalArgumentException.class, () -> Difficulty.ageStep(0, List.of(8), 24));
+	}
+
+	@Test
+	void theScaledValuesStayAtTheHighValueUntilAgeStepThree() {
+		for (long ageStep = 0; ageStep <= 3; ageStep++) {
+			assertEquals(90.0, Difficulty.scaled(90, 180, ageStep), 1.0e-9, "memory at age step " + ageStep);
+			assertEquals(48.0, Difficulty.scaled(48, 64, ageStep), 1.0e-9, "radius at age step " + ageStep);
+			assertEquals(0.9, Difficulty.scaled(0.9, 1.0, ageStep), 1.0e-9, "chance at age step " + ageStep);
+			assertEquals(8.0, Difficulty.scaled(8, 12, ageStep), 1.0e-9, "cap at age step " + ageStep);
+		}
+	}
+
+	@Test
+	void theScaledValuesReachTheirMaximumAtAgeStepElevenAndHold() {
+		assertEquals(135.0, Difficulty.scaled(90, 180, 7), 1.0e-9);
+		assertEquals(180.0, Difficulty.scaled(90, 180, 11), 1.0e-9);
+		assertEquals(180.0, Difficulty.scaled(90, 180, 50), 1.0e-9);
+
+		assertEquals(56.0, Difficulty.scaled(48, 64, 7), 1.0e-9);
+		assertEquals(64.0, Difficulty.scaled(48, 64, 11), 1.0e-9);
+		assertEquals(64.0, Difficulty.scaled(48, 64, 50), 1.0e-9);
+
+		assertEquals(0.95, Difficulty.scaled(0.9, 1.0, 7), 1.0e-9);
+		assertEquals(1.0, Difficulty.scaled(0.9, 1.0, 11), 1.0e-9);
+		assertEquals(1.0, Difficulty.scaled(0.9, 1.0, 50), 1.0e-9);
+
+		assertEquals(10, Difficulty.scaledInt(8, 12, 7));
+		assertEquals(12, Difficulty.scaledInt(8, 12, 11));
+		assertEquals(12, Difficulty.scaledInt(8, 12, 50));
+	}
+
+	@Test
+	void theExtraLeaderChanceRisesLinearlyUpToItsCap() {
+		assertEquals(0.0, Difficulty.extraLeaderChance(0, 0.05, 0.30), 1.0e-9);
+		assertEquals(0.05, Difficulty.extraLeaderChance(1, 0.05, 0.30), 1.0e-9);
+		assertEquals(0.15, Difficulty.extraLeaderChance(3, 0.05, 0.30), 1.0e-9);
+		assertEquals(0.30, Difficulty.extraLeaderChance(6, 0.05, 0.30), 1.0e-9);
+		assertEquals(0.30, Difficulty.extraLeaderChance(11, 0.05, 0.30), 1.0e-9);
+	}
 }
