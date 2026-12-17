@@ -17,6 +17,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.villagers.VillageShelterManager;
 
 /**
  * Server entrypoint. Runs once when a dedicated server starts, before any world is
@@ -40,6 +41,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		RetreatManager.init();
 		SearchManager.init();
 		NumbersManager.init();
+		VillageShelterManager.init();
 	}
 
 	/**

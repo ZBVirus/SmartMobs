@@ -129,6 +129,17 @@ The file as it is created:
     "numbersCooldownTicks": 100,
     "numbersCheckTicks": 20,
     "maxAffectedMobs": 16
+  },
+  "villageShelter": {
+    "enabled": true,
+    "golemSearchRadius": 24,
+    "golemSearchRadiusHigh": 32,
+    "villagerShelterDuration": 200,
+    "villagerShelterCooldownTicks": 100,
+    "villagerRunSpeed": 1.2,
+    "villageShelterLevels": [2, 3],
+    "villageShelterCheckTicks": 20,
+    "maxAffectedVillagers": 16
   }
 }
 ```
@@ -371,6 +382,24 @@ The group is `numbers`. The mechanic is described in [MECHANICS.md 4.6](MECHANIC
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never backs off and never counts as an ally. A list of its own is not added.
 
+### Villagers run to the nearest iron golem
+
+The group is `villageShelter`. The mechanic is described in [MECHANICS.md 4.7](MECHANICS.md#47-villagers-run-to-the-nearest-iron-golem). It is implemented in this build: every `villageShelterCheckTicks`, each player has the villagers within `golemSearchRadiusHigh` queried in one bounded box and at most the `maxAffectedVillagers` nearest are evaluated, with active shelter runs re-checked from a small per-server set on the same pass. A villager is panicking when the game's own villager panic trigger sees it as recently hurt or near a hostile mob (`VillagerPanicTrigger.isHurt` or `VillagerPanicTrigger.hasHostile`); the mod does not run at level 1 and does nothing when no living iron golem is within the radius for the level. From the first entry of `villageShelterLevels` (2) and up, a panicking villager with a golem within `golemSearchRadius` runs to a standing point about two blocks from the nearest golem on the ray toward the villager (with a +X fallback when they share a position). The level is taken at the start and kept until the run ends; at the second entry and up the search radius is `golemSearchRadiusHigh` instead.
+
+Villagers are brain-based mobs, so the mod sets the villager's brain `WALK_TARGET` memory at the `villagerRunSpeed` multiplier on each pass rather than calling navigation directly: the vanilla panic activity sets a walk target only when none is present, and the brain's own movement then drives the villager's navigation without any attribute change. The run lasts at most `villagerShelterDuration` and ends early when the panic ends or the villager leaves the panic activity, when the golem is gone or dies, when the villager dies or leaves the level, or when the mechanic is switched off. After a run that timed out, the same villager waits `villagerShelterCooldownTicks` before it runs to a golem again. The golem is not changed, no combat code is added and the villager's stats are untouched. Already-running vanilla panic movement is not fought between passes, and the destination is re-issued toward the golem on each pass.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the village shelter mechanic runs. When false any running shelter run ends and its movement is cleared. | `true` or `false` | `true` |
+| `golemSearchRadius` | Radius in blocks around a villager in which the nearest living iron golem is found at the base step (below the second `villageShelterLevels` entry). | 1 to 64 | `24` |
+| `golemSearchRadiusHigh` | The golem search radius at the second `villageShelterLevels` entry and up. The per-player query that finds villagers to evaluate also uses this radius around the player. | 1 to 64 | `32` |
+| `villagerShelterDuration` | How long a shelter run lasts at most, in server ticks. 20 ticks are one second. | 1 to 1200 | `200` |
+| `villagerShelterCooldownTicks` | How long after a shelter run that timed out the same villager must wait before it runs to a golem again, in server ticks. 0 means no cooldown. | 0 to 1200 | `100` |
+| `villagerRunSpeed` | Brain walk speed multiplier while running to the golem. The villager's movement speed attribute is not changed. | 0.5 to 3.0 | `1.2` |
+| `villageShelterLevels` | The lowest pressure level of each active step, in order: the start of the base shelter run, then the wider `golemSearchRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `villageShelterCheckTicks` | How many server ticks pass between two runs of the village shelter check. | 2 to 200 | `20` |
+| `maxAffectedVillagers` | Cap on the nearest villagers evaluated around one player in one check. Active shelter runs are re-checked separately on the same pass. | 1 to 128 | `16` |
+
 ## Adding an option
 
 1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal, a list of integers or a list of entity identifier strings, each with its default and, for numbers, its range. A string list is used only if every entry is an identifier in `namespace:path` form with lowercase letters, digits and `_-.` in the namespace and `/_.-` in the path; otherwise the default is used with a warning.
@@ -386,6 +415,8 @@ The file is read twice at most per server session: once when the server has star
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. A flee start adds at most seven block-collider raycasts when `flee.tryToHide` is on, and none when it is off or on later checks while the flee runs. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
 
 `tickIntervalTicks` bounds the cost of retreat. It makes no entity query at all: the damage event only updates the retreat record of the monster and, if the hit starts a retreat, reads its pressure level (at most once per `levelRefreshTicks` per monster) and sets a navigation path. A retreat start adds at most seven block-collider raycasts when `retreat.tryToHide` is on, and none when it is off or on later ticks while the retreat runs. On each tick interval a per-server set of monsters that are actually retreating is checked; each entry clears the target, looks up the stored threat by UUID in its level, and updates the navigation path. The cost grows with the number of monsters that take damage and the number that are retreating, not with the number of loaded monsters, and there are no goals added to mobs.
+
+`villageShelterCheckTicks` bounds the cost of the village shelter check. On each check, for each player one bounded entity query looks for villagers within `golemSearchRadiusHigh` (32 by default) blocks of the player and evaluates at most the `maxAffectedVillagers` (16) nearest per player. Each evaluated villager that is panicking makes one bounded entity query for iron golems within the radius for its pressure level (at most `golemSearchRadiusHigh`, 32 by default), and only a panicking villager at an active level makes that query. Active shelter runs are re-checked from the per-server active set on the same pass: each does one entity lookup of its golem by UUID and re-issues the brain walk target, with no entity query. The active set is bounded by the villagers that started in the last `villagerShelterDuration` ticks, at most `maxAffectedVillagers` per player per pass over `ceil(villagerShelterDuration / villageShelterCheckTicks)` passes (16 per player over 10 passes with the defaults, 160 per player). There is no per-tick work and no scan of loaded mobs, and no goals are added to mobs.
 
 `tickIntervalTicks` bounds the cost of revenge's re-acquire pass. The pass holds a per-server set of the monsters that have a valid grudge and checks only those, every `tickIntervalTicks`: at most one map lookup, one entity lookup and one line-of-sight check per mob in the set, with no entity query or scan of the loaded mobs. A mob enters the set when a monster is hit at an active pressure level and leaves it when the grudge expires, when a later hit does not qualify, when it leaves its level or when the server stops. The worst case is bounded by the number of monsters damaged in the last grudge memory time (90 seconds by default, up to `grudgeMemorySecondsHigh` growing toward `grudgeMemorySecondsMax`, or `grudgeMemorySeconds`, as configured); there is no per-tick work. Recording on damage is one memory store lookup and one line-of-sight check per damaging hit.
 

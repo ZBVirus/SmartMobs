@@ -345,6 +345,7 @@ public class ChaseGameTest {
 	private static void setClock(GameTestHelper context, long clockTicks) {
 		ServerLevel level = context.getLevel();
 		level.getServer().clockManager().setTotalTicks(level.registryAccess().getOrThrow(WorldClocks.OVERWORLD), clockTicks);
+		level.environmentAttributes().invalidateTickCache();
 		level.updateSkyBrightness();
 		context.assertTrue(level.getOverworldClockTime() == clockTicks, "The clock should be at " + clockTicks + ", not "
 				+ level.getOverworldClockTime());

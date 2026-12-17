@@ -424,13 +424,15 @@ An outnumbered monster backs off: it clears its target, stops its current naviga
 
 **Description.** When a villager is threatened, it runs toward the nearest iron golem instead of only panicking in place. If no golem is nearby, it uses the normal flee behaviour. This makes villages feel like they have a plan.
 
+**Difficulty.** At pressure level 1 nothing changes, so a fresh surface village in a new world panics as in vanilla. Level 2 and up is the base behaviour: a panicking villager runs to the nearest iron golem within `golemSearchRadius` (24) blocks. From the second step at level 3 and up the search radius is `golemSearchRadiusHigh` (32) instead. `villageShelterLevels` ([2, 3]) holds the lowest level of each step; the level is taken when the shelter run starts and kept until it ends. Its reason is the people and their defender: villagers run to their golems, and a village learns to depend on its golems at night and in harder places, and in older worlds in daylight too, looking for them sooner and from farther away. The options are `villageShelter.enabled` (true), `golemSearchRadius` (24), `golemSearchRadiusHigh` (32), `villagerShelterDuration` (200), `villagerShelterCooldownTicks` (100), `villagerRunSpeed` (1.2), `villageShelterLevels` ([2, 3]), `villageShelterCheckTicks` (20) and `maxAffectedVillagers` (16).
+
 **How the player notices it.** During a raid or a zombie attack, villagers cluster around the golem. It is easy to see and easy to understand.
 
 **Implementation sketch.** A `Goal` for `Villager` that finds the nearest `IronGolem` within a radius and moves to it. Villagers already have panic and avoid goals, so this can be a higher-priority goal while a threat is near. The golem already targets hostile mobs, so no new combat code is needed.
 
 **Main risks.** Villagers may bunch up and block each other. They may run past a closer safe house. Golems can be kited away, leaving the villagers exposed.
 
-**Suggested config.** `villageShelterEnabled` (true), `golemSearchRadius` (24), `villagerShelterDuration` (200).
+**Suggested config.** `villageShelter.enabled` (true), `golemSearchRadius` (24), `golemSearchRadiusHigh` (32), `villagerShelterDuration` (200), `villagerShelterCooldownTicks` (100), `villagerRunSpeed` (1.2), `villageShelterLevels` ([2, 3]), `villageShelterCheckTicks` (20), `maxAffectedVillagers` (16).
 
 **Grades.**
 

@@ -252,6 +252,7 @@ public class DifficultyGameTest {
 	private static void setClock(GameTestHelper context, Mob mob, long clockTicks) {
 		ServerLevel level = (ServerLevel) mob.level();
 		level.getServer().clockManager().setTotalTicks(level.registryAccess().getOrThrow(WorldClocks.OVERWORLD), clockTicks);
+		level.environmentAttributes().invalidateTickCache();
 		level.updateSkyBrightness();
 		context.assertTrue(level.getOverworldClockTime() == clockTicks, "The clock should be at " + clockTicks + ", not "
 				+ level.getOverworldClockTime());

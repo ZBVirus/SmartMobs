@@ -175,6 +175,24 @@ public final class ConfigOptions {
 			200);
 	public static final ConfigOption.Int MAX_AFFECTED_MOBS = new ConfigOption.Int("numbers", "maxAffectedMobs", 16, 1, 128);
 
+	public static final ConfigOption.Bool VILLAGE_SHELTER_ENABLED = new ConfigOption.Bool("villageShelter", "enabled", true);
+	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS = new ConfigOption.Int("villageShelter", "golemSearchRadius", 24, 1,
+			64);
+	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS_HIGH = new ConfigOption.Int("villageShelter",
+			"golemSearchRadiusHigh", 32, 1, 64);
+	public static final ConfigOption.Int VILLAGER_SHELTER_DURATION = new ConfigOption.Int("villageShelter",
+			"villagerShelterDuration", 200, 1, 1200);
+	public static final ConfigOption.Int VILLAGER_SHELTER_COOLDOWN_TICKS = new ConfigOption.Int("villageShelter",
+			"villagerShelterCooldownTicks", 100, 0, 1200);
+	public static final ConfigOption.Decimal VILLAGER_RUN_SPEED = new ConfigOption.Decimal("villageShelter",
+			"villagerRunSpeed", 1.2, 0.5, 3.0);
+	public static final ConfigOption.IntList VILLAGE_SHELTER_LEVELS = new ConfigOption.IntList("villageShelter",
+			"villageShelterLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int VILLAGE_SHELTER_CHECK_TICKS = new ConfigOption.Int("villageShelter",
+			"villageShelterCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_VILLAGERS = new ConfigOption.Int("villageShelter",
+			"maxAffectedVillagers", 16, 1, 128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -212,6 +230,10 @@ public final class ConfigOptions {
 			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
 					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
 					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS)
+			.group("villageShelter")
+			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
+					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
+					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
 			.build();
 
 	private ConfigOptions() {
