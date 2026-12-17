@@ -411,7 +411,6 @@ src/main/java/io/github/zbvirus/smartmobs/
         CoverTuning.java          The cover approach options, without Minecraft classes
         CoverEnd.java             Why cover steering ended
         CoverSight.java           The server-side cover raycast helper for the feet-height test
-        CoverBridges.java         Optional reflection links to place memory and threat assessment
     dodge/
         DodgeManager.java         The server-side pass from the players: projectile query, straight-line
                                   prediction, capped monster query, roll, side choice with safe-path,
