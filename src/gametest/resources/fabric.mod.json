@@ -27,7 +27,8 @@
       "io.github.zbvirus.smartmobs.gametest.SunShelterGameTest",
       "io.github.zbvirus.smartmobs.gametest.DangerAwarePathingGameTest",
       "io.github.zbvirus.smartmobs.gametest.ThreatGameTest",
-      "io.github.zbvirus.smartmobs.gametest.KitingGameTest"
+      "io.github.zbvirus.smartmobs.gametest.KitingGameTest",
+      "io.github.zbvirus.smartmobs.gametest.FlankGameTest"
     ]
   },
   "depends": {
