@@ -33,6 +33,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.ambush.AmbushManager;
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
@@ -572,7 +573,7 @@ public final class NumbersManager {
 				|| ThreatManager.isBackingOff(mob) || KitingManager.isKiting(mob)
 				|| CoverManager.isCoverSteering(mob) || SunShelterManager.isSheltering(mob)
 				|| AmbushManager.isStalking(mob) || PackHuntManager.isCuttingOff(mob)
-				|| hasVanillaEscapeGoal(mob);
+				|| BreachManager.isBreaching(mob) || hasVanillaEscapeGoal(mob);
 	}
 
 	private static void restoreTarget(MinecraftServer server, Mob mob, UUID targetId) {
@@ -608,7 +609,7 @@ public final class NumbersManager {
 			return;
 		}
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 

@@ -41,6 +41,7 @@ import io.github.zbvirus.smartmobs.cover.CoverEnd;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.cover.CoverRules;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 
 /**
  * Advancing under cover on a real server. Each test sets its own clock and pressure level
@@ -95,6 +96,53 @@ public class CoverGameTest {
 								});
 					});
 		});
+	}
+
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 360)
+	public void zombieSkipsAHiddenWaypointInsideAnActiveDangerSpot(GameTestHelper context) {
+		withConfig(context, Map.of("coverApproach", Map.of("enabled", true), "placeMemory",
+				Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2)), done -> {
+					setClock(context, MIDNIGHT_OF_DAY);
+					Mob zombie = spawnZombie(context, MOB_POS);
+					context.assertTrue(MobDifficulty.level(zombie) == 2,
+							"Midnight of the first day should be level 2, not " + MobDifficulty.level(zombie));
+					BlockPos origin = zombie.blockPosition();
+					prepareArea(context, zombie, SEARCH_RADIUS);
+					CoverRules.Point blockedHidden = new CoverRules.Point(origin.getX() - 4, origin.getY(),
+							origin.getZ());
+					killThreeZombiesNear(context, MOB_POS.offset(-4, 0, 0));
+					buildPillar(context, origin.getX() + 3, origin.getY(), origin.getZ());
+					ServerPlayer target = spawnTarget(context, zombie, 6, 0);
+					zombie.setTarget(target);
+					long now = context.getLevel().getServer().overworld().getGameTime();
+					context.assertTrue(
+							PlaceMemoryManager.isBlockedFor(zombie, 2, blockedHidden.x() + 0.5, blockedHidden.z() + 0.5,
+									now),
+							"An active zombie danger spot should cover the nearest hidden waypoint");
+					CoverRules.Point expectedHidden = new CoverRules.Point(origin.getX() - 8, origin.getY(),
+							origin.getZ());
+
+					waitFor(context, done, "the zombie to start cover steering",
+							() -> CoverManager.isCoverSteering(zombie), 100, () -> {
+								CoverRules.Point waypoint = CoverManager.currentWaypoint(zombie);
+								context.assertFalse(blockedHidden.equals(waypoint),
+										"Cover steering must skip the waypoint inside the danger spot");
+								context.assertTrue(expectedHidden.equals(waypoint),
+										"The zombie should choose the next hidden point. Expected " + expectedHidden
+												+ " but was " + waypoint);
+								done.run();
+								context.succeed();
+							});
+				});
+	}
+
+	private static void killThreeZombiesNear(GameTestHelper context, BlockPos spotPos) {
+		Mob first = spawnZombie(context, spotPos);
+		context.kill(first);
+		Mob second = spawnZombie(context, spotPos.east());
+		context.kill(second);
+		Mob third = spawnZombie(context, spotPos.west());
+		context.kill(third);
 	}
 
 	@GameTest(environment = OFF, skyAccess = true, maxTicks = 240)
@@ -295,6 +343,11 @@ public class CoverGameTest {
 	}
 
 	private static void withCoverConfig(GameTestHelper context, Map<String, Object> options, Scenario scenario) {
+		withConfig(context, Map.of("coverApproach", options), scenario);
+	}
+
+	private static void withConfig(GameTestHelper context, Map<String, Map<String, Object>> groups,
+			Scenario scenario) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
 			String original = null;
@@ -313,12 +366,18 @@ public class CoverGameTest {
 				original = Files.readString(file, StandardCharsets.UTF_8);
 				originalRef[0] = original;
 				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
-				JsonObject cover = root.getAsJsonObject("coverApproach");
-				for (Map.Entry<String, Object> entry : options.entrySet()) {
-					if (entry.getValue() instanceof Boolean bool) {
-						cover.addProperty(entry.getKey(), bool);
-					} else {
-						cover.addProperty(entry.getKey(), (Number) entry.getValue());
+				for (Map.Entry<String, Map<String, Object>> group : groups.entrySet()) {
+					JsonObject target = root.getAsJsonObject(group.getKey());
+					if (target == null) {
+						target = new JsonObject();
+						root.add(group.getKey(), target);
+					}
+					for (Map.Entry<String, Object> entry : group.getValue().entrySet()) {
+						if (entry.getValue() instanceof Boolean bool) {
+							target.addProperty(entry.getKey(), bool);
+						} else {
+							target.addProperty(entry.getKey(), (Number) entry.getValue());
+						}
 					}
 				}
 				Files.writeString(file, root.toString(), StandardCharsets.UTF_8);

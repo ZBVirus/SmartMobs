@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -33,6 +34,20 @@ public final class MemoryStore {
 	static final ServerBinding BINDING = new ServerBinding();
 
 	private final Map<UUID, MobMemory> records = new HashMap<>();
+	private final Map<UUID, IndexedLastSeen> lastSeenByTarget = new HashMap<>();
+
+	/** The most recent last-seen position stored for a target, with the game time it was seen. */
+	public record LastSeen(BlockPos position, long time) {
+		public LastSeen {
+			Objects.requireNonNull(position, "position");
+			if (time < 0) {
+				throw new IllegalArgumentException("The game time must not be negative: " + time);
+			}
+		}
+	}
+
+	private record IndexedLastSeen(UUID mob, BlockPos position, long time) {
+	}
 
 	/**
 	 * Registers the entity unload and server stop hooks. Called once per server start from
@@ -78,7 +93,16 @@ public final class MemoryStore {
 
 	/** The record of the mob, created on the first call for it. */
 	public MobMemory getOrCreate(UUID mob) {
-		return records.computeIfAbsent(mob, id -> new MobMemory());
+		return records.computeIfAbsent(mob, id -> new MobMemory(id, new LastSeenSink()));
+	}
+
+	/**
+	 * The most recent last-seen position stored in any record for the target, or null if no
+	 * record has seen it. Cheap: one map lookup by the target's UUID.
+	 */
+	public LastSeen lastSeen(UUID target) {
+		IndexedLastSeen seen = lastSeenByTarget.get(target);
+		return seen == null ? null : new LastSeen(seen.position(), seen.time());
 	}
 
 	/**
@@ -87,17 +111,42 @@ public final class MemoryStore {
 	 * @return whether there was a record to remove
 	 */
 	public boolean remove(UUID mob) {
-		return records.remove(mob) != null;
+		MobMemory record = records.remove(mob);
+		if (record == null) {
+			return false;
+		}
+		record.forgetLastSeen();
+		return true;
 	}
 
 	/** Removes every record. */
 	public void clear() {
 		records.clear();
+		lastSeenByTarget.clear();
 	}
 
 	/** How many records the store holds. */
 	public int size() {
 		return records.size();
+	}
+
+	/** Keeps the per-target newest last-seen index up to date as the records change. */
+	private final class LastSeenSink implements MobMemory.LastSeenSink {
+		@Override
+		public void lastSeenRemembered(UUID mob, UUID target, BlockPos position, long now) {
+			IndexedLastSeen existing = lastSeenByTarget.get(target);
+			if (existing == null || now >= existing.time()) {
+				lastSeenByTarget.put(target, new IndexedLastSeen(mob, position, now));
+			}
+		}
+
+		@Override
+		public void lastSeenForgotten(UUID mob, UUID target, long time) {
+			IndexedLastSeen existing = lastSeenByTarget.get(target);
+			if (existing != null && existing.mob().equals(mob) && existing.time() == time) {
+				lastSeenByTarget.remove(target);
+			}
+		}
 	}
 
 	/**

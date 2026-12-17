@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
@@ -172,7 +173,7 @@ public final class RetreatManager {
 		RetreatTuning tuning = RetreatTuning.from(config);
 		RecoverTuning recoverTuning = RecoverTuning.from(config);
 		String typeId = EntityType.getKey(mob.getType()).toString();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(mob)) {
 			return;
 		}
 

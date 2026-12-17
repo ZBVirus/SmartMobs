@@ -32,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -294,7 +295,8 @@ public final class ThreatManager {
 	private static void evaluate(ServerLevel level, Mob monster, ServerState state, ThreatTuning tuning,
 			SafePathingTuning safeTuning, long now) {
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id) || NumbersManager.isWaiting(monster)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)
+				|| NumbersManager.isWaiting(monster)) {
 			return;
 		}
 

@@ -21,6 +21,15 @@ public final class MobMemory {
 	/** The place tier and the pressure level before they were computed for the first time. */
 	public static final int NO_LEVEL = 0;
 
+	/** Receives the last-seen writes of a record so the store can index them by target. */
+	interface LastSeenSink {
+		void lastSeenRemembered(UUID mob, UUID target, BlockPos position, long now);
+
+		void lastSeenForgotten(UUID mob, UUID target, long time);
+	}
+
+	private final UUID owner;
+	private final LastSeenSink lastSeenSink;
 	private UUID attacker;
 	private long attackerTime;
 	private BlockPos lastSeenPosition;
@@ -33,6 +42,16 @@ public final class MobMemory {
 	private long nextAlarmTime;
 	private int grudgeLevel;
 	private long grudgeAgeStep;
+
+	/** A record that is not owned by a store and has no last-seen index. */
+	public MobMemory() {
+		this(null, null);
+	}
+
+	MobMemory(UUID owner, LastSeenSink lastSeenSink) {
+		this.owner = owner;
+		this.lastSeenSink = lastSeenSink;
+	}
 
 	/**
 	 * Remembers the attacker that last hurt the mob.
@@ -86,16 +105,31 @@ public final class MobMemory {
 	 * @param now      the current game time
 	 */
 	public void rememberLastSeen(BlockPos position, UUID target, long now) {
+		UUID oldTarget = this.lastSeenTarget;
+		long oldTime = this.lastSeenTime;
 		this.lastSeenPosition = Objects.requireNonNull(position, "position");
 		this.lastSeenTarget = target;
 		this.lastSeenTime = checkTime(now);
+		if (lastSeenSink != null && owner != null) {
+			if (oldTarget != null && (target == null || !oldTarget.equals(target))) {
+				lastSeenSink.lastSeenForgotten(owner, oldTarget, oldTime);
+			}
+			if (target != null) {
+				lastSeenSink.lastSeenRemembered(owner, target, position, now);
+			}
+		}
 	}
 
 	/** Forgets the last position at which the target was seen. */
 	public void forgetLastSeen() {
+		UUID oldTarget = this.lastSeenTarget;
+		long oldTime = this.lastSeenTime;
 		this.lastSeenPosition = null;
 		this.lastSeenTarget = null;
 		this.lastSeenTime = 0;
+		if (lastSeenSink != null && owner != null && oldTarget != null) {
+			lastSeenSink.lastSeenForgotten(owner, oldTarget, oldTime);
+		}
 	}
 
 	/**

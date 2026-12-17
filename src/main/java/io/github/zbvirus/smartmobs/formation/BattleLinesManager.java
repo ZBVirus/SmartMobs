@@ -26,6 +26,7 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Member;
@@ -138,6 +139,11 @@ public final class BattleLinesManager {
 
 			boolean inLevel = mob.level().getServer() == server && mob.level() instanceof ServerLevel;
 			boolean alive = mob.isAlive() && !mob.isRemoved();
+			if (alive && inLevel && BreachManager.isBreaching(mob)) {
+				state.active.remove(id);
+				handled.add(id);
+				continue;
+			}
 			boolean hasTarget = alive && inLevel && hasValidTarget(mob);
 			boolean hasLeader = false;
 			Point point = null;
@@ -257,7 +263,7 @@ public final class BattleLinesManager {
 			long now) {
 		UUID id = monster.getUUID();
 		int entityId = monster.getId();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 		String typeId = EntityType.getKey(monster.getType()).toString();

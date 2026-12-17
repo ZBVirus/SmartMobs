@@ -33,6 +33,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.cover.CoverRules.Candidate;
@@ -45,9 +46,11 @@ import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
+import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
+import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
 /**
  * Runs the "advancing under cover" mechanic on the server without adding goals to mobs.
@@ -194,7 +197,7 @@ public final class CoverManager {
 			boolean searching = alive && SearchManager.isSearching(mob);
 			boolean patrolling = alive && PatrolManager.isPatrolling(mob);
 			boolean backingOff = alive && NumbersManager.isBackingOff(mob);
-			boolean hesitating = alive && CoverBridges.isHesitating(mob);
+			boolean hesitating = alive && ThreatManager.isHesitating(mob);
 			boolean sheltering = alive && SunShelterManager.isSheltering(mob);
 			boolean kiting = alive && KitingManager.isKiting(mob);
 			boolean givingUp = alive && ChaseManager.isGivingUp(mob, now);
@@ -298,7 +301,7 @@ public final class CoverManager {
 			return;
 		}
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 		String typeId = EntityType.getKey(monster.getType()).toString();
@@ -312,7 +315,7 @@ public final class CoverManager {
 		boolean searching = SearchManager.isSearching(monster);
 		boolean patrolling = PatrolManager.isPatrolling(monster);
 		boolean backingOff = NumbersManager.isBackingOff(monster);
-		boolean hesitating = CoverBridges.isHesitating(monster);
+		boolean hesitating = ThreatManager.isHesitating(monster);
 		boolean sheltering = SunShelterManager.isSheltering(monster);
 		boolean kiting = KitingManager.isKiting(monster);
 		boolean givingUp = ChaseManager.isGivingUp(monster, now);
@@ -363,7 +366,7 @@ public final class CoverManager {
 			double cz = point.z() + 0.5;
 			boolean safe = !safeTuning.enabled() || !SafePathCheck.isDangerous(level, new HidePoint.Point(cx, cz),
 					mob.getY(), safeTuning.maxDrop());
-			boolean dangerSpot = CoverBridges.inRememberedDangerSpot(mob, levelValue, cx, cz, now);
+			boolean dangerSpot = PlaceMemoryManager.isBlockedFor(mob, levelValue, cx, cz, now);
 			double targetDistance = horizontalDistance(cx, cz, target.getX(), target.getZ());
 			boolean hiddenAtEye = false;
 			boolean hiddenFully = false;

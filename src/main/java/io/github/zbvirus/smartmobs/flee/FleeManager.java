@@ -36,6 +36,7 @@ import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.alarm.AlarmSoundRules;
 import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
@@ -214,6 +215,11 @@ public final class FleeManager {
 		UUID id = animal.getUUID();
 		evaluated.add(id);
 		Active active = state.active.get(id);
+
+		if (BreachManager.isBreaching(animal)) {
+			state.active.remove(id);
+			return;
+		}
 
 		if (!animal.isAlive() || animal.isRemoved()) {
 			if (active != null) {
