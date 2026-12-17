@@ -153,6 +153,21 @@ The file as it is created:
     "villageShelterCheckTicks": 20,
     "maxAffectedVillagers": 16
   },
+  "battleLines": {
+    "enabled": true,
+    "leaderRadius": 16,
+    "leaderRadiusHigh": 24,
+    "rangedStandoffDistance": 8,
+    "rangedStandoffDistanceHigh": 12,
+    "maxLineAllies": 4,
+    "meleeCohesionEnabled": true,
+    "cohesionRadius": 6,
+    "battleLinesRadius": 24,
+    "battleLinesSpeed": 1.1,
+    "battleLinesLevels": [2, 3],
+    "battleLinesCheckTicks": 20,
+    "maxAffectedMonsters": 16
+  },
   "sunShelter": {
     "enabled": true,
     "sunShelterRadius": 8,
@@ -427,6 +442,30 @@ The group is `numbers`. The mechanic is described in [MECHANICS.md 4.6](MECHANIC
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never backs off and never counts as an ally. A list of its own is not added.
 
+### Front and back line
+
+The group is `battleLines`. The mechanic is described in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line). It is implemented in this build: a formation belongs to a living leader zombie (the game's own `leader_zombie_bonus` leader) within `leaderRadius` (16 blocks) at the base step, or `leaderRadiusHigh` (24 blocks) from the second `battleLinesLevels` entry. Nothing happens at pressure level 1; the level is taken when a monster joins the formation and kept until it leaves. Every `battleLinesCheckTicks`, each player has the monsters within `battleLinesRadius` queried in one bounded box and at most the `maxAffectedMonsters` nearest are evaluated, with active formation members re-checked from a small per-server set on the same pass. The formation splits monsters sharing the same target into ranged monsters (`RangedAttackMob`, such as skeletons, strays, bogged and pillagers) and melee monsters (`Monster` that is not a `RangedAttackMob`), taking up to `maxLineAllies` nearest the target of each kind. Types in `revenge.skippedTypes` are left out.
+
+A ranged monster with a target and at least one melee ally sharing that target moves through its own navigation at the `battleLinesSpeed` multiplier (no attribute change) to a standing point about two blocks behind the nearest melee ally on the line from the target through the ally, at most `rangedStandoffDistance` from the target (`rangedStandoffDistanceHigh` from the second `battleLinesLevels` entry). When the nearest melee ally is at or beyond the standoff distance from the target, it stays with the line and lets the vanilla ranged attack goal work. While the vanilla ranged attack goal is busy (`isUsingItem`, drawing a bow or charging a crossbow) the mod does not call navigation and issues its move only between shots. If the target pushes past the melee line, the standing point is recomputed on the next pass. A melee monster whose target is farther than 2.5 blocks (outside its vanilla attack range) and that has at least one other melee ally sharing the target within `cohesionRadius` steers, when `meleeCohesionEnabled` is true, toward the group's centre: the average position of the selected melee members, nudged 0.5 blocks toward the target, with a distinct lateral offset of 0.4 blocks per slot so members do not stack on one block. Both destinations are re-issued on each pass. Steering ends when the monster loses its target or leader, has no ally sharing the target, is capped out of `maxLineAllies`, loses cohesion, is in melee attack range, the ranged goal is busy, the nearest ally is at or beyond the standoff, it dies or leaves the level, or `battleLines.enabled` is false. No goal, mixin, attribute, sound or attack is added.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the front-and-back-line mechanic runs. When false any running formation ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `leaderRadius` | Radius in blocks around a monster for the living leader check at the base step (below the second `battleLinesLevels` entry). | 1 to 64 | `16` |
+| `leaderRadiusHigh` | The leader check radius at the second `battleLinesLevels` entry and up. | 1 to 64 | `24` |
+| `rangedStandoffDistance` | Distance in blocks from the target of the standing point behind the nearest melee ally at the base step. Also the radius around a ranged monster for finding allies sharing its target. | 1 to 64 | `8` |
+| `rangedStandoffDistanceHigh` | The standoff distance and ranged ally query radius at the second `battleLinesLevels` entry and up. | 1 to 64 | `12` |
+| `maxLineAllies` | Cap on the number of selected members of each kind nearest the target; a monster outside the cap is not steered. | 1 to 16 | `4` |
+| `meleeCohesionEnabled` | Whether melee monsters steer toward their group's centre. When false the melee monsters are not grouped (ranged monsters can still hold behind them). | `true` or `false` | `true` |
+| `cohesionRadius` | Radius in blocks around a melee monster for finding melee allies sharing its target and forming the group centre. | 1 to 64 | `6` |
+| `battleLinesRadius` | Radius in blocks around a player in which monsters are considered on each pass. | 1 to 64 | `24` |
+| `battleLinesSpeed` | Navigation speed multiplier while moving in formation. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `battleLinesLevels` | The lowest pressure level of each active step, in order: the base formation, then the wider high leader radius and standoff distance. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `battleLinesCheckTicks` | How many server ticks pass between two runs of the formation check. 20 ticks are one second. | 2 to 200 | `20` |
+| `maxAffectedMonsters` | Cap on the nearest monsters evaluated around one player in one pass. Active formation members are re-checked separately on the same pass. | 1 to 128 | `16` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never joins a formation, never counts as an ally and is never a leader for it. A list of its own is not added.
+
 ### Villagers run to the nearest iron golem
 
 The group is `villageShelter`. The mechanic is described in [MECHANICS.md 4.7](MECHANICS.md#47-villagers-run-to-the-nearest-iron-golem). It is implemented in this build: every `villageShelterCheckTicks`, each player has the villagers within `golemSearchRadiusHigh` queried in one bounded box and at most the `maxAffectedVillagers` nearest are evaluated, with active shelter runs re-checked from a small per-server set on the same pass. A villager is panicking when the game's own villager panic trigger sees it as recently hurt or near a hostile mob (`VillagerPanicTrigger.isHurt` or `VillagerPanicTrigger.hasHostile`); the mod does not run at level 1 and does nothing when no living iron golem is within the radius for the level. From the first entry of `villageShelterLevels` (2) and up, a panicking villager with a golem within `golemSearchRadius` runs to a standing point about two blocks from the nearest golem on the ray toward the villager (with a +X fallback when they share a position). The level is taken at the start and kept until the run ends; at the second entry and up the search radius is `golemSearchRadiusHigh` instead.
@@ -498,6 +537,8 @@ The file is read twice at most per server session: once when the server has star
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates by distance only. It also adds one bounded entity query per animal that was alarmed in the previous pass: a box of `herdAlarmHopDistance` around that animal, with at most `herdAlarmMax` line-of-sight raycasts from its eyes to the nearest eligible candidates, alarming at most `herdAlarmMax` visible same-type animals. Animals alarmed in the same pass do not pass the alarm on until the next pass, so the chain advances one hop per `fleeCheckTicks`. In one pass at most `maxAffectedAnimals` per player can start a flee; the worst case is at most `maxAffectedAnimals` first-ring queries per player plus one query and `herdAlarmMax` raycasts for each animal that was alarmed in the previous pass (in a large herd, at most `maxAffectedAnimals` new alarms per player per pass, plus the chain from the previous pass), each query affecting at most `herdAlarmMax` animals. Each animal alarmed by the first ring or the chain gets its escape point with at most seven block-collider raycasts when `flee.tryToHide` is on, for the same per-start bound as a normal flee. There is no per-tick work.
 
 `numbersCheckTicks` bounds the cost of strength in numbers. Each pass, for each player, one entity query looks for monsters in a box of `numbersRadius` around the player, and at most the `maxAffectedMobs` nearest are evaluated. Each evaluated monster makes one bounded player query and one bounded monster query of radius `numbersRadius` around itself, with at most one eye-to-eye line-of-sight check per player and per counted ally; the ally checks stop once the ally count rules out being outnumbered. Monsters already backing off are re-evaluated from the active set on the same pass, each with the same two bounded queries. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player and per evaluated monster. The worst case is one monster query per player plus up to `maxAffectedMobs` evaluated monsters per player (plus the active backoffs), each doing one player query and one monster query of side `2 * numbersRadius + mob width`, affecting at most one monster by starting or continuing a backoff. The options are documented above and in [MECHANICS.md 4.6](MECHANICS.md#46-strength-in-numbers).
+
+`battleLinesCheckTicks` bounds the cost of the front and back line. Each pass, for each player, one bounded entity query looks for monsters in a box of `battleLinesRadius` around the player, and at most `maxAffectedMonsters` nearest are evaluated. Each considered monster (each new one from the cap and each monster already in the active set) makes one bounded query for monsters sharing its target around itself (radius `rangedStandoffDistanceHigh` for ranged, `cohesionRadius` for melee) and one bounded query for living leaders in `leaderRadiusHigh` around itself. There are no line-of-sight raycasts, no per-tick work and no scan of loaded mobs beyond those bounded queries. The worst case per pass is one query per player plus up to `maxAffectedMonsters` considered monsters per player plus the active set, each with at most two bounded box queries of those radii; the active set holds only monsters that joined from earlier capped queries and still have a target, a leader and an ally sharing it. The options are documented above and in [MECHANICS.md 4.2](MECHANICS.md#42-front-and-back-line).
 
 The patrol is event-driven from the clean search end, with no entity query and no per-tick work. A per-server active set holds only mobs actually patrolling; each interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call. A patrol start builds at most four waypoints and issues one navigation move with no raycast. Its cost grows with the mobs that are patrolling, not with loaded mobs.
 

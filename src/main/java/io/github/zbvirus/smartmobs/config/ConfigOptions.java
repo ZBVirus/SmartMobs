@@ -209,6 +209,29 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_VILLAGERS = new ConfigOption.Int("villageShelter",
 			"maxAffectedVillagers", 16, 1, 128);
 
+	public static final ConfigOption.Bool BATTLE_LINES_ENABLED = new ConfigOption.Bool("battleLines", "enabled", true);
+	public static final ConfigOption.Int LEADER_RADIUS = new ConfigOption.Int("battleLines", "leaderRadius", 16, 1, 64);
+	public static final ConfigOption.Int LEADER_RADIUS_HIGH = new ConfigOption.Int("battleLines", "leaderRadiusHigh", 24, 1,
+			64);
+	public static final ConfigOption.Int RANGED_STANDOFF_DISTANCE = new ConfigOption.Int("battleLines",
+			"rangedStandoffDistance", 8, 1, 64);
+	public static final ConfigOption.Int RANGED_STANDOFF_DISTANCE_HIGH = new ConfigOption.Int("battleLines",
+			"rangedStandoffDistanceHigh", 12, 1, 64);
+	public static final ConfigOption.Int MAX_LINE_ALLIES = new ConfigOption.Int("battleLines", "maxLineAllies", 4, 1, 16);
+	public static final ConfigOption.Bool MELEE_COHESION_ENABLED = new ConfigOption.Bool("battleLines",
+			"meleeCohesionEnabled", true);
+	public static final ConfigOption.Int COHESION_RADIUS = new ConfigOption.Int("battleLines", "cohesionRadius", 6, 1, 64);
+	public static final ConfigOption.Int BATTLE_LINES_RADIUS = new ConfigOption.Int("battleLines", "battleLinesRadius", 24,
+			1, 64);
+	public static final ConfigOption.Decimal BATTLE_LINES_SPEED = new ConfigOption.Decimal("battleLines",
+			"battleLinesSpeed", 1.1, 0.5, 3.0);
+	public static final ConfigOption.IntList BATTLE_LINES_LEVELS = new ConfigOption.IntList("battleLines",
+			"battleLinesLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int BATTLE_LINES_CHECK_TICKS = new ConfigOption.Int("battleLines",
+			"battleLinesCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_MONSTERS = new ConfigOption.Int("battleLines",
+			"maxAffectedMonsters", 16, 1, 128);
+
 	public static final ConfigOption.Bool SUN_SHELTER_ENABLED = new ConfigOption.Bool("sunShelter", "enabled", true);
 	public static final ConfigOption.Int SUN_SHELTER_RADIUS = new ConfigOption.Int("sunShelter", "sunShelterRadius", 8, 1, 64);
 	public static final ConfigOption.Int SUN_SHELTER_RADIUS_HIGH = new ConfigOption.Int("sunShelter", "sunShelterRadiusHigh", 12,
@@ -272,6 +295,11 @@ public final class ConfigOptions {
 			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
 					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
 					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
+			.group("battleLines")
+			.add(BATTLE_LINES_ENABLED, LEADER_RADIUS, LEADER_RADIUS_HIGH, RANGED_STANDOFF_DISTANCE,
+					RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED, COHESION_RADIUS,
+					BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS, BATTLE_LINES_CHECK_TICKS,
+					MAX_AFFECTED_MONSTERS)
 			.group("sunShelter")
 			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
 					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
