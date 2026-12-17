@@ -623,6 +623,20 @@ class ConfigLoaderTest {
 				    "kitingLevels": [2, 3],
 				    "kitingCheckTicks": 20,
 				    "maxAffectedArchers": 16
+				  },
+				  "coverApproach": {
+				    "enabled": false,
+				    "coverSearchRadius": 8,
+				    "coverSearchRadiusHigh": 12,
+				    "coverMinDistance": 4,
+				    "coverMaxDetour": 12,
+				    "coverSpeed": 1.1,
+				    "coverLevels": [2, 4],
+				    "coverCheckTicks": 20,
+				    "coverQueryRadius": 24,
+				    "coverStallTicks": 40,
+				    "coverCooldownTicks": 100,
+				    "maxAffectedMonsters": 16
 				  }
 				}
 				""", text);
@@ -638,7 +652,7 @@ class ConfigLoaderTest {
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "villageShelter", "battleLines", "sunShelter",
-				"safePathing", "kiting"),
+				"safePathing", "kiting", "coverApproach"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
