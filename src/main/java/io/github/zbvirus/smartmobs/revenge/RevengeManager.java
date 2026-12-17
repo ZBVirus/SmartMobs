@@ -124,7 +124,10 @@ public final class RevengeManager {
 			state.grudges.put(id, mob);
 			boolean attackerValid = attackerValid(mob, attacker);
 			boolean hasTarget = mob.getTarget() != null;
-			if (!RetreatManager.isRetreating(mob) && !ChaseManager.isGivingUp(mob, now)
+			// A retreat keeps the target cleared, but a new hit during recovery restarts the normal
+			// reaction at once, including setting the attacker as a target when no new retreat starts.
+			boolean heldByRetreat = RetreatManager.isRetreating(mob) && !RetreatManager.isRecovering(mob);
+			if (!heldByRetreat && !ChaseManager.isGivingUp(mob, now)
 					&& RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
 				mob.setTarget(attacker);
 			}
@@ -217,8 +220,9 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target, is retreating, is patrolling, is backing off or is still in the
-			// cooldown of a chase it gave up is left alone; revenge only re-acquires when there is no target.
+			// A mob that already has a target, is retreating or recovering, is patrolling, is backing off or is
+			// still in the cooldown of a chase it gave up is left alone; revenge only re-acquires when there is
+			// no target. isRetreating covers the recovery state too.
 			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || PatrolManager.isPatrolling(mob)
 					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)) {
 				continue;

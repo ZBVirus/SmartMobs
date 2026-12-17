@@ -92,6 +92,17 @@ public final class ConfigOptions {
 			1, 64);
 	public static final ConfigOption.StringList RETREAT_SKIPPED_TYPES = new ConfigOption.StringList("retreat", "skippedTypes",
 			List.of("minecraft:wither", "minecraft:warden"));
+	public static final ConfigOption.Bool RECOVER_ENABLED = new ConfigOption.Bool("recover", "enabled", true);
+	public static final ConfigOption.Decimal RECOVER_HEALTH_FRACTION = new ConfigOption.Decimal("recover",
+			"recoverHealthFraction", 0.6, 0.05, 1.0);
+	public static final ConfigOption.Int RECOVER_MAX_TICKS = new ConfigOption.Int("recover", "recoverMaxTicks", 200, 20,
+			1200);
+	public static final ConfigOption.Int RECOVER_SAFE_DISTANCE = new ConfigOption.Int("recover", "recoverSafeDistance",
+			16, 1, 64);
+	public static final ConfigOption.Decimal RECOVER_SPEED = new ConfigOption.Decimal("recover", "recoverSpeed", 1.0, 0.5,
+			3.0);
+	public static final ConfigOption.IntList RECOVER_LEVELS = new ConfigOption.IntList("recover", "recoverLevels",
+			List.of(4), 1, 4, 1, true);
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
 	public static final ConfigOption.Bool FLEE_TRY_TO_HIDE = new ConfigOption.Bool("flee", "tryToHide", true);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
@@ -244,6 +255,9 @@ public final class ConfigOptions {
 			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
 					RETREAT_SKIPPED_TYPES)
+			.group("recover")
+			.add(RECOVER_ENABLED, RECOVER_HEALTH_FRACTION, RECOVER_MAX_TICKS, RECOVER_SAFE_DISTANCE, RECOVER_SPEED,
+					RECOVER_LEVELS)
 			.group("flee")
 			.add(FLEE_ENABLED, FLEE_TRY_TO_HIDE, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,

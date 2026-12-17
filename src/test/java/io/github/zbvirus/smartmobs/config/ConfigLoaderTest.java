@@ -486,6 +486,14 @@ class ConfigLoaderTest {
 				    "retreatGiveUpDistance": 28,
 				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
 				  },
+				  "recover": {
+				    "enabled": true,
+				    "recoverHealthFraction": 0.6,
+				    "recoverMaxTicks": 200,
+				    "recoverSafeDistance": 16,
+				    "recoverSpeed": 1.0,
+				    "recoverLevels": [4]
+				  },
 				  "flee": {
 				    "enabled": true,
 				    "tryToHide": true,
@@ -603,8 +611,8 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds",
-				"search", "patrol", "numbers", "villageShelter", "sunShelter", "safePathing"),
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm", "giveUp",
+				"alarmSounds", "search", "patrol", "numbers", "villageShelter", "sunShelter", "safePathing"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

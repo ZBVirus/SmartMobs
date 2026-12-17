@@ -23,6 +23,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.HideSight;
@@ -30,17 +31,33 @@ import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 
 /**
- * Runs the retreat mechanic on the server without adding goals to mobs. A retreat starts
- * from the damage event: a monster that takes damage from a living attacker while below
- * the health fraction, at the base pressure level or higher and past its cooldown is added
- * to a per-server set of retreating monsters. On every {@code general.tickIntervalTicks}
- * that set is checked: the target is cleared, the monster is moved away from the threat
- * through its own navigation, and the retreat ends on its duration, when the threat is too
- * far away, when the monster dies or leaves the level, or when the mechanic is off.
+ * Runs the retreat mechanic and its recovery extension (MECHANICS.md 3.3 and 4.5) on the
+ * server without adding goals to mobs. A retreat starts from the damage event: a monster
+ * that takes damage from a living attacker while below the health fraction, at the base
+ * pressure level or higher and past its cooldown is added to a per-server set of retreating
+ * monsters. On every {@code general.tickIntervalTicks} that set is checked: the target is
+ * cleared, the monster is moved away from the threat through its own navigation, and the
+ * retreat ends on its duration, when the threat is too far away, when the monster dies or
+ * leaves the level, or when the mechanic is off.
+ *
+ * <p>When a retreat ends by its duration, the monster is still below
+ * {@code recoverHealthFraction} and the pressure level kept from the retreat start is at
+ * the recover base level or higher, the monster enters recovery instead of returning at
+ * once. The target stays cleared. If the threat can see the monster at that moment, it
+ * moves once through its own navigation to the best safe hiding candidate around the
+ * threat at {@code retreatDistance}; otherwise it holds position. The recovery runs for at
+ * most {@code recoverMaxTicks} and ends early when the threat is farther than
+ * {@code recoverSafeDistance} or gone, when a new hit from a living attacker lands (which
+ * restarts the normal reaction), when the monster dies or leaves the level, or when the
+ * mechanic is off. The retreat cooldown starts when the recovery ends. While recovering the
+ * monster is treated as retreating by revenge's re-acquire pass and the other movement
+ * mechanics, and a new hit still reacts at once.
  *
  * <p>Cost: no entity query is made. The damage event does one map lookup and at most one
  * pressure-level read per monster hit, and the periodic check touches only the monsters
- * that are actually retreating.
+ * that are actually retreating or recovering. Recovery costs one map lookup, at most one
+ * line-of-sight check and a few destination block reads once at the start, then one map
+ * lookup and one entity lookup per recovering monster per interval, with no per-tick work.
  */
 public final class RetreatManager {
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
@@ -71,8 +88,9 @@ public final class RetreatManager {
 	}
 
 	/**
-	 * Whether the monster is in the middle of a retreat. Cheap: one map lookup, no entity
-	 * query and no config read. Revenge calls this before re-targeting a monster.
+	 * Whether the monster is in the middle of a retreat or its recovery. Cheap: one map
+	 * lookup, no entity query and no config read. Revenge, search, patrol and numbers call
+	 * this before re-targeting or moving a monster.
 	 */
 	public static boolean isRetreating(LivingEntity mob) {
 		if (mob == null) {
@@ -82,7 +100,34 @@ public final class RetreatManager {
 		if (server == null) {
 			return false;
 		}
-		return BINDING.state(server).active.containsKey(mob.getUUID());
+		ServerState state = BINDING.state(server);
+		UUID id = mob.getUUID();
+		return state.active.containsKey(id) || state.recovering.containsKey(id);
+	}
+
+	/** Whether the monster is recovering after a retreat. Cheap: one map lookup. */
+	public static boolean isRecovering(LivingEntity mob) {
+		if (mob == null) {
+			return false;
+		}
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return false;
+		}
+		return BINDING.state(server).recovering.containsKey(mob.getUUID());
+	}
+
+	/** The game time at which the active recovery ends, or 0 when the monster is not recovering. */
+	public static long recoveryEndTime(LivingEntity mob) {
+		if (mob == null) {
+			return 0;
+		}
+		MinecraftServer server = mob.level().getServer();
+		if (server == null) {
+			return 0;
+		}
+		Recovering recovering = BINDING.state(server).recovering.get(mob.getUUID());
+		return recovering == null ? 0 : recovering.endTime();
 	}
 
 	/**
@@ -122,16 +167,36 @@ public final class RetreatManager {
 		record.lastHurtTime = now;
 		record.lastAttacker = attacker == null ? null : attacker.getUUID();
 
-		RetreatTuning tuning = RetreatTuning.from(ConfigManager.config());
+		SmartMobsConfig config = ConfigManager.config();
+		RetreatTuning tuning = RetreatTuning.from(config);
+		RecoverTuning recoverTuning = RecoverTuning.from(config);
 		String typeId = EntityType.getKey(mob.getType()).toString();
 		if (state.active.containsKey(id)) {
 			return;
+		}
+
+		Recovering recovering = state.recovering.get(id);
+		boolean endedRecovery = false;
+		if (recovering != null) {
+			RecoverEnd hitEnd = RecoverRules.hitEnd(recoverTuning, attacker != null);
+			if (hitEnd == RecoverEnd.NONE) {
+				// Environmental damage does not disturb the recovery and does not start a retreat.
+				return;
+			}
+			state.recovering.remove(id);
+			endedRecovery = true;
+			mob.getNavigation().stop();
 		}
 
 		int levelValue = MobDifficulty.level(mob);
 		double healthFraction = mob.getHealth() / mob.getMaxHealth();
 		if (!RetreatRules.canStart(tuning, false, attacker != null, typeId, healthFraction, levelValue, now,
 				record.nextRetreatStart)) {
+			if (endedRecovery) {
+				// The recovery ended and no new retreat starts, so the retreat cooldown starts now.
+				record.nextRetreatStart = RecoverRules.nextRetreatStart(
+						new RecoverState(recovering.threatId(), recovering.level(), recovering.endTime()), now, tuning);
+			}
 			return;
 		}
 
@@ -140,7 +205,7 @@ public final class RetreatManager {
 				? HideSight.hiddenAngles(level, attacker.getEyePosition(), mob, attacker.getX(), attacker.getZ(),
 						tuning.distance())
 				: new boolean[HidePoint.CANDIDATE_COUNT];
-		SafePathingTuning safeTuning = SafePathingTuning.from(ConfigManager.config());
+		SafePathingTuning safeTuning = SafePathingTuning.from(config);
 		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, attacker.getX(), attacker.getZ(),
 				tuning.distance(), safeTuning);
 		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), attacker.getX(),
@@ -183,13 +248,25 @@ public final class RetreatManager {
 			return;
 		}
 
-		int interval = ConfigManager.config().get(ConfigOptions.TICK_INTERVAL_TICKS);
+		SmartMobsConfig config = ConfigManager.config();
+		int interval = config.get(ConfigOptions.TICK_INTERVAL_TICKS);
 		state.nextCheckTime = now + interval;
+		if (state.active.isEmpty() && state.recovering.isEmpty()) {
+			return;
+		}
+
+		RetreatTuning tuning = RetreatTuning.from(config);
+		RecoverTuning recoverTuning = RecoverTuning.from(config);
+		updateRetreats(server, state, config, tuning, recoverTuning, now);
+		updateRecoveries(server, state, tuning, recoverTuning, now);
+	}
+
+	private static void updateRetreats(MinecraftServer server, ServerState state, SmartMobsConfig config,
+			RetreatTuning tuning, RecoverTuning recoverTuning, long now) {
 		if (state.active.isEmpty()) {
 			return;
 		}
 
-		RetreatTuning tuning = RetreatTuning.from(ConfigManager.config());
 		Iterator<Map.Entry<UUID, Active>> iterator = state.active.entrySet().iterator();
 		while (iterator.hasNext()) {
 			Map.Entry<UUID, Active> entry = iterator.next();
@@ -205,7 +282,8 @@ public final class RetreatManager {
 			double threatDistance = threatAlive ? mob.distanceTo(threat) : Double.POSITIVE_INFINITY;
 			boolean mobAlive = mob.isAlive() && !mob.isRemoved();
 
-			if (RetreatRules.ends(tuning, active.endTime(), now, mobAlive, threatAlive, threatDistance)) {
+			RetreatEnd end = RetreatRules.endReason(tuning, active.endTime(), now, mobAlive, threatAlive, threatDistance);
+			if (end != RetreatEnd.NONE) {
 				iterator.remove();
 				if (mobAlive) {
 					mob.getNavigation().stop();
@@ -213,10 +291,22 @@ public final class RetreatManager {
 				Record record = state.records.get(id);
 				if (record != null) {
 					record.retreatEndTime = 0;
-					if (tuning.enabled() && mobAlive) {
-						record.nextRetreatStart = RetreatRules.nextRetreatStart(
-								new RetreatState(active.threatId(), active.level(), active.endTime()), now, tuning);
+				}
+
+				boolean startedRecovery = false;
+				if (end == RetreatEnd.DURATION && mobAlive && threat instanceof LivingEntity livingThreat
+						&& mob.level() instanceof ServerLevel level) {
+					String typeId = EntityType.getKey(mob.getType()).toString();
+					double healthFraction = mob.getHealth() / mob.getMaxHealth();
+					if (RecoverRules.canStart(recoverTuning, tuning, end, typeId, healthFraction, active.level())) {
+						startRecovery(state, config, tuning, recoverTuning, active, mob, livingThreat, level, now);
+						startedRecovery = true;
 					}
+				}
+
+				if (!startedRecovery && record != null && tuning.enabled() && mobAlive) {
+					record.nextRetreatStart = RetreatRules.nextRetreatStart(
+							new RetreatState(active.threatId(), active.level(), active.endTime()), now, tuning);
 				}
 				continue;
 			}
@@ -225,6 +315,68 @@ public final class RetreatManager {
 			// escape point chosen when the retreat started is kept, with no new raycasts.
 			mob.setTarget(null);
 			mob.getNavigation().moveTo(active.targetX(), mob.getY(), active.targetZ(), tuning.speed());
+		}
+	}
+
+	private static void startRecovery(ServerState state, SmartMobsConfig config, RetreatTuning tuning,
+			RecoverTuning recoverTuning, Active retreat, Mob mob, LivingEntity threat, ServerLevel level, long now) {
+		Recovering recovering = new Recovering(mob, retreat.threatId(), retreat.level(), now + recoverTuning.maxTicks());
+		state.recovering.put(mob.getUUID(), recovering);
+		mob.setTarget(null);
+		mob.getNavigation().stop();
+		if (!threat.hasLineOfSight(mob)) {
+			return;
+		}
+
+		boolean[] hidden = HideSight.hiddenAngles(level, threat.getEyePosition(), mob, threat.getX(), threat.getZ(),
+				tuning.distance());
+		SafePathingTuning safeTuning = SafePathingTuning.from(config);
+		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mob, threat.getX(), threat.getZ(), tuning.distance(),
+				safeTuning);
+		RetreatRules.Destination destination = RetreatRules.destination(mob.getX(), mob.getZ(), threat.getX(),
+				threat.getZ(), tuning.distance(), true, hidden, safeTuning.enabled(), dangerous);
+		mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), recoverTuning.speed());
+	}
+
+	private static void updateRecoveries(MinecraftServer server, ServerState state, RetreatTuning tuning,
+			RecoverTuning recoverTuning, long now) {
+		if (state.recovering.isEmpty()) {
+			return;
+		}
+
+		Iterator<Map.Entry<UUID, Recovering>> iterator = state.recovering.entrySet().iterator();
+		while (iterator.hasNext()) {
+			Map.Entry<UUID, Recovering> entry = iterator.next();
+			UUID id = entry.getKey();
+			Recovering recovering = entry.getValue();
+			Mob mob = recovering.mob();
+
+			Entity threat = null;
+			if (!mob.isRemoved() && mob.isAlive() && mob.level() instanceof ServerLevel level) {
+				threat = level.getEntity(recovering.threatId());
+			}
+			boolean threatAlive = threat instanceof LivingEntity living && living.isAlive() && !living.isRemoved();
+			double threatDistance = threatAlive ? mob.distanceTo(threat) : Double.POSITIVE_INFINITY;
+			boolean mobAlive = mob.isAlive() && !mob.isRemoved();
+
+			RecoverEnd end = RecoverRules.endReason(recoverTuning, tuning, recovering.endTime(), now, mobAlive,
+					threatAlive, threatDistance);
+			if (end != RecoverEnd.NONE) {
+				iterator.remove();
+				if (mobAlive) {
+					mob.getNavigation().stop();
+				}
+				Record record = state.records.get(id);
+				if (record != null && mobAlive) {
+					record.nextRetreatStart = RecoverRules.nextRetreatStart(
+							new RecoverState(recovering.threatId(), recovering.level(), recovering.endTime()), now, tuning);
+				}
+				continue;
+			}
+
+			// Another behaviour may set a target while the recovery runs; clear it again. The
+			// hiding move was issued once at the start, so no navigation call is made here.
+			mob.setTarget(null);
 		}
 	}
 
@@ -271,6 +423,37 @@ public final class RetreatManager {
 		}
 	}
 
+	/** A recovery that is currently running. */
+	private static final class Recovering {
+		private final Mob mob;
+		private final UUID threatId;
+		private final int level;
+		private final long endTime;
+
+		private Recovering(Mob mob, UUID threatId, int level, long endTime) {
+			this.mob = Objects.requireNonNull(mob, "mob");
+			this.threatId = Objects.requireNonNull(threatId, "threatId");
+			this.level = level;
+			this.endTime = endTime;
+		}
+
+		Mob mob() {
+			return mob;
+		}
+
+		UUID threatId() {
+			return threatId;
+		}
+
+		int level() {
+			return level;
+		}
+
+		long endTime() {
+			return endTime;
+		}
+	}
+
 	/** What the retreat package remembers about one mob for the server. */
 	private static final class Record {
 		private long lastHurtTime;
@@ -282,6 +465,7 @@ public final class RetreatManager {
 
 	private static final class ServerState {
 		private final Map<UUID, Active> active = new HashMap<>();
+		private final Map<UUID, Recovering> recovering = new HashMap<>();
 		private final Map<UUID, Record> records = new HashMap<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
@@ -301,6 +485,7 @@ public final class RetreatManager {
 		void remove(MinecraftServer server, UUID id) {
 			if (server == this.server) {
 				state.active.remove(id);
+				state.recovering.remove(id);
 				state.records.remove(id);
 			}
 		}
