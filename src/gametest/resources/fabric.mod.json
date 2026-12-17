@@ -14,7 +14,8 @@
       "io.github.zbvirus.smartmobs.gametest.MemoryGameTest",
       "io.github.zbvirus.smartmobs.gametest.FleeGameTest",
       "io.github.zbvirus.smartmobs.gametest.RevengeGameTest",
-      "io.github.zbvirus.smartmobs.gametest.HerdAlarmGameTest"
+      "io.github.zbvirus.smartmobs.gametest.HerdAlarmGameTest",
+      "io.github.zbvirus.smartmobs.gametest.ReinforcementsGameTest"
     ]
   },
   "depends": {
