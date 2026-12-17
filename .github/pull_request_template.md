@@ -17,6 +17,7 @@ Tick what applies. Leave the rest unticked and say why in a line, for example "d
 ## Checklist
 
 - [ ] Docs updated: the mechanic's section, the README or the design principles.
+- [ ] `docs/BEHAVIOUR.md` updated
 - [ ] Config option documented with its default, if the change adds a mechanic or a number it depends on.
 - [ ] Changes behaviour only: no mob stat or attribute is modified and no new ability is added.
 - [ ] Changelog entry added under `Unreleased` in `CHANGELOG.md`.
