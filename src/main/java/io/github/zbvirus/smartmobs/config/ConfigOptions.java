@@ -142,6 +142,20 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int ALARM_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("alarmSounds",
 			"alarmSoundCooldownTicks", 40, 1, 400);
 
+	public static final ConfigOption.Bool SEARCH_ENABLED = new ConfigOption.Bool("search", "enabled", true);
+	public static final ConfigOption.Int SEARCH_MEMORY_SECONDS = new ConfigOption.Int("search", "searchMemorySeconds", 30, 1, 300);
+	public static final ConfigOption.Int SEARCH_DURATION_TICKS = new ConfigOption.Int("search", "searchDurationTicks", 100, 1, 1200);
+	public static final ConfigOption.Int SEARCH_DURATION_TICKS_HIGH = new ConfigOption.Int("search",
+			"searchDurationTicksHigh", 200, 1, 1200);
+	public static final ConfigOption.Int SEARCH_RADIUS = new ConfigOption.Int("search", "searchRadius", 8, 1, 64);
+	public static final ConfigOption.Int SEARCH_RADIUS_HIGH = new ConfigOption.Int("search", "searchRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Decimal SEARCH_SPEED = new ConfigOption.Decimal("search", "searchSpeed", 1.0, 0.5, 3.0);
+	public static final ConfigOption.IntList SEARCH_LEVELS = new ConfigOption.IntList("search", "searchLevels",
+			List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Bool SEARCH_REQUIRES_LINE_OF_SIGHT = new ConfigOption.Bool("search",
+			"searchRequiresLineOfSight", true);
+	public static final ConfigOption.Bool SEARCH_ATTACK_POSITION = new ConfigOption.Bool("search", "searchAttackPosition", true);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -172,6 +186,9 @@ public final class ConfigOptions {
 					GIVE_UP_CHECK_TICKS, GIVE_UP_TRACKING_RADIUS, MAX_TRACKED_MOBS)
 			.group("alarmSounds")
 			.add(ALARM_SOUNDS_ENABLED, ALARM_SOUND_VOLUME, ALARM_SOUND_COOLDOWN_TICKS)
+			.group("search")
+			.add(SEARCH_ENABLED, SEARCH_MEMORY_SECONDS, SEARCH_DURATION_TICKS, SEARCH_DURATION_TICKS_HIGH, SEARCH_RADIUS,
+					SEARCH_RADIUS_HIGH, SEARCH_SPEED, SEARCH_LEVELS, SEARCH_REQUIRES_LINE_OF_SIGHT, SEARCH_ATTACK_POSITION)
 			.build();
 
 	private ConfigOptions() {

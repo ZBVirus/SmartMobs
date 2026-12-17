@@ -24,6 +24,7 @@ public final class MobMemory {
 	private UUID attacker;
 	private long attackerTime;
 	private BlockPos lastSeenPosition;
+	private UUID lastSeenTarget;
 	private long lastSeenTime;
 	private int pressureLevel = NO_LEVEL;
 	private int placeTier = NO_LEVEL;
@@ -67,19 +68,33 @@ public final class MobMemory {
 	}
 
 	/**
-	 * Remembers the position where the mob last saw its target.
+	 * Remembers the position where the mob last saw its target, without recording which
+	 * entity it was.
 	 *
 	 * @param position the position
 	 * @param now      the current game time
 	 */
 	public void rememberLastSeen(BlockPos position, long now) {
+		rememberLastSeen(position, null, now);
+	}
+
+	/**
+	 * Remembers the position where the mob last saw its target and which target it was.
+	 *
+	 * @param position the position
+	 * @param target   the target's UUID, or null if unknown
+	 * @param now      the current game time
+	 */
+	public void rememberLastSeen(BlockPos position, UUID target, long now) {
 		this.lastSeenPosition = Objects.requireNonNull(position, "position");
+		this.lastSeenTarget = target;
 		this.lastSeenTime = checkTime(now);
 	}
 
 	/** Forgets the last position at which the target was seen. */
 	public void forgetLastSeen() {
 		this.lastSeenPosition = null;
+		this.lastSeenTarget = null;
 		this.lastSeenTime = 0;
 	}
 
@@ -98,6 +113,11 @@ public final class MobMemory {
 	/** The game time at which the last-seen position was remembered, or 0 if there is none. */
 	public long lastSeenTime() {
 		return lastSeenPosition == null ? 0 : lastSeenTime;
+	}
+
+	/** The entity the mob last saw at the remembered position, or null if it is not known. */
+	public UUID lastSeenTarget() {
+		return lastSeenPosition == null ? null : lastSeenTarget;
 	}
 
 	/**

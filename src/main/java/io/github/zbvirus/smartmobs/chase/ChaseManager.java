@@ -26,6 +26,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.search.SearchManager;
 
 /**
  * Runs the giving-up mechanic on the server.
@@ -264,6 +265,8 @@ public final class ChaseManager {
 
 	/** Starts, restarts, continues or ends one tracked chase. */
 	private static void observe(ServerState state, Mob mob, Tracked tracked, Entity target, ChaseTuning tuning, long now) {
+		// The same bounded pass keeps the last-seen position of the target up to date.
+		SearchManager.onTargetSeen(mob, target, now);
 		UUID id = mob.getUUID();
 		UUID targetId = target.getUUID();
 		if (ChaseRules.startsNewChase(tracked.state, targetId, false)) {
