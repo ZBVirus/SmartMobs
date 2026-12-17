@@ -1,10 +1,23 @@
 package io.github.zbvirus.smartmobs.gametest;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.clock.WorldClocks;
@@ -15,14 +28,10 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
-import io.github.zbvirus.smartmobs.flee.HidePoint;
-import io.github.zbvirus.smartmobs.flee.HideSight;
 
 /**
  * The flee mechanic on a real server. Every test sets its own clock: noon of the first day
@@ -34,6 +43,7 @@ import io.github.zbvirus.smartmobs.flee.HideSight;
 public class FleeGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
+	private static final String HIDE_OFF = "smartmobs-gametest:flee_hide_off";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ANIMAL_POS = new BlockPos(4, 0, 4);
@@ -114,65 +124,51 @@ public class FleeGameTest {
 
 	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
 	public void animalFleesBehindCoverInsteadOfStraightAway(GameTestHelper context) {
-		GameTestConfig.with(context, root -> {
-		}, (file, original) -> {
-					setClock(context, NOON_OF_DAY);
-					Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
-					context.assertTrue(MobDifficulty.level(cow) == 1, "Noon of the first day should be level 1");
-					ServerPlayer player = spawnPlayer(context, cow, 0, -2);
-					player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-					buildPillarAt(context, cow, 1, -1);
-					double startX = cow.getX();
-					double startZ = cow.getZ();
+		setClock(context, NOON_OF_DAY);
+		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
+		context.assertTrue(MobDifficulty.level(cow) == 1, "Noon of the first day should be level 1");
+		ServerPlayer player = spawnPlayer(context, cow, 0, -2);
+		player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+		buildPillarAt(context, cow, 1, -1);
+		double startX = cow.getX();
+		double startZ = cow.getZ();
 
-					waitFor(context, "the cow to reach cover the player cannot see through",
-							() -> !player.hasLineOfSight(cow) && cow.getX() > startX + 0.5, 160,
-							() -> GameTestConfig.finish(context, file, original, () -> {
-								context.assertFalse(player.hasLineOfSight(cow),
-										"The fleeing cow should end up behind cover, hidden from the player");
-								context.assertTrue(cow.getX() > startX + 0.5 && cow.getZ() > startZ + 0.5,
-										"The cow should have run sideways to the hidden point, not straight away. Moved from ("
-												+ startX + ", " + startZ + ") to (" + cow.getX() + ", " + cow.getZ() + ")");
-							}),
-							() -> {
-								BlockPos pillar = new BlockPos((int) Math.floor(startX) + 1, (int) Math.floor(cow.getY()),
-										(int) Math.floor(startZ) - 1);
-								var cand = HidePoint.candidates(cow.getX(), cow.getZ(), player.getX(), player.getZ(), 10);
-								Vec3 target0 = new Vec3(cand.get(0).x(), cow.getY() + cow.getEyeHeight(), cand.get(0).z());
-								Vec3 target2 = new Vec3(cand.get(2).x(), cow.getY() + cow.getEyeHeight(), cand.get(2).z());
-								HitResult hit0 = context.getLevel().clip(new ClipContext(player.getEyePosition(), target0,
-										ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, cow));
-								HitResult hit2 = context.getLevel().clip(new ClipContext(player.getEyePosition(), target2,
-										ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, cow));
-								GameTestConfig.fail(context, file, original,
-										"The cow did not reach cover in time. Start (" + startX + ", " + startZ + "), at ("
-												+ cow.getX() + ", " + cow.getZ() + "), visible: "
-												+ player.hasLineOfSight(cow) + ", pillar=" + pillar + " state="
-												+ context.getLevel().getBlockState(pillar) + ", cand0=" + cand.get(0)
-												+ " hit0=" + hit0.getType() + "@" + hit0.getLocation() + " block="
-												+ context.getLevel().getBlockState(BlockPos.containing(hit0.getLocation()))
-												+ ", cand2=" + cand.get(2) + " hit2=" + hit2.getType() + "@"
-												+ hit2.getLocation() + " block="
-												+ context.getLevel().getBlockState(BlockPos.containing(hit2.getLocation())));
-							});
+		waitFor(context, "the cow to reach cover the player cannot see through",
+				() -> !player.hasLineOfSight(cow) && cow.getX() > startX + 0.5 && cow.getZ() > startZ + 0.5, 160,
+				() -> {
+					context.assertFalse(player.hasLineOfSight(cow),
+							"The fleeing cow should end up behind cover, hidden from the player");
+					context.assertTrue(cow.getX() > startX + 0.5 && cow.getZ() > startZ + 0.5,
+							"The cow should have run sideways to the hidden point, not straight away. Moved from ("
+									+ startX + ", " + startZ + ") to (" + cow.getX() + ", " + cow.getZ() + ")");
+					context.succeed();
 				});
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HIDE_OFF, skyAccess = true, maxTicks = 240)
 	public void animalWithHidingOffRunsStraightAway(GameTestHelper context) {
-		GameTestConfig.with(context, root -> root.getAsJsonObject("flee").addProperty("tryToHide", false),
-				(file, original) -> {
-					setClock(context, NOON_OF_DAY);
-					Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
-					context.assertTrue(MobDifficulty.level(cow) == 1, "Noon of the first day should be level 1");
-					ServerPlayer player = spawnPlayer(context, cow, 0, -2);
-					player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-					buildPillarAt(context, cow, 1, -1);
-					double startX = cow.getX();
-					double startZ = cow.getZ();
+		ConfigTestLock.acquire(context, () -> {
+			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
+			String original = null;
+			try {
+				original = Files.readString(file, StandardCharsets.UTF_8);
+				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
+				root.getAsJsonObject("flee").addProperty("tryToHide", false);
+				Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
+				reloadConfig(context);
 
-					waitFor(context, "the cow to run straight away from the player", () -> cow.getZ() > startZ + 0.5, 120,
-							() -> GameTestConfig.finish(context, file, original, () -> {
+				setClock(context, NOON_OF_DAY);
+				Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
+				context.assertTrue(MobDifficulty.level(cow) == 1, "Noon of the first day should be level 1");
+				ServerPlayer player = spawnPlayer(context, cow, 0, -2);
+				player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+				buildPillarAt(context, cow, 1, -1);
+				double startX = cow.getX();
+				double startZ = cow.getZ();
+				String savedOriginal = original;
+				waitFor(context, "the cow to run straight away from the player", () -> cow.getZ() > startZ + 0.5, 120,
+						() -> {
+							try {
 								context.assertTrue(cow.getZ() > startZ + 0.5,
 										"The cow should run straight away from the player. Moved from z=" + startZ + " to z="
 												+ cow.getZ());
@@ -181,10 +177,41 @@ public class FleeGameTest {
 												+ " to x=" + cow.getX());
 								context.assertTrue(player.hasLineOfSight(cow),
 										"Running straight away keeps the cow in the open, visible to the player");
-							}),
-							() -> GameTestConfig.fail(context, file, original,
-									"The cow did not run straight away in time. At (" + cow.getX() + ", " + cow.getZ() + ")"));
-				});
+								context.succeed();
+							} finally {
+								try {
+									restoreConfig(context, file, savedOriginal);
+								} finally {
+									ConfigTestLock.release();
+								}
+							}
+						},
+						() -> {
+							try {
+								restoreConfig(context, file, savedOriginal);
+							} finally {
+								ConfigTestLock.release();
+							}
+							context.assertTrue(false, "The cow did not run straight away in time. At (" + cow.getX() + ", "
+									+ cow.getZ() + ")");
+						});
+			} catch (Throwable e) {
+				try {
+					if (original != null) {
+						restoreConfig(context, file, original);
+					}
+				} finally {
+					ConfigTestLock.release();
+				}
+				if (e instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (e instanceof Error error) {
+					throw error;
+				}
+				throw new RuntimeException(e);
+			}
+		});
 	}
 
 	/**
@@ -198,6 +225,45 @@ public class FleeGameTest {
 		for (int dy = 0; dy <= 2; dy++) {
 			context.getLevel().setBlockAndUpdate(new BlockPos(x, y + dy, z), Blocks.STONE.defaultBlockState());
 		}
+	}
+
+	private static void restoreConfig(GameTestHelper context, Path file, String original) {
+		try {
+			Files.writeString(file, original, StandardCharsets.UTF_8);
+			reloadConfig(context);
+		} catch (IOException e) {
+			throw new IllegalStateException("The config file could not be restored", e);
+		}
+	}
+
+	private static void reloadConfig(GameTestHelper context) {
+		MinecraftServer server = context.getLevel().getServer();
+		List<String> feedback = new ArrayList<>();
+		CommandSourceStack source = server.createCommandSourceStack().withSource(new CommandSource() {
+			@Override
+			public void sendSystemMessage(Component message) {
+				feedback.add(message.getString());
+			}
+
+			@Override
+			public boolean acceptsSuccess() {
+				return true;
+			}
+
+			@Override
+			public boolean acceptsFailure() {
+				return true;
+			}
+
+			@Override
+			public boolean shouldInformAdmins() {
+				return false;
+			}
+		});
+
+		server.getCommands().performPrefixedCommand(source, "smartmobs reload");
+		context.assertTrue(feedback.stream().anyMatch(message -> message.equals("Smart Mobs config reloaded: 0 corrections")),
+				"The reload did not read a valid file. Feedback: " + feedback);
 	}
 
 	private static void fleeAwayFrom(GameTestHelper context, Mob animal, double startX, double targetX, String threat) {
