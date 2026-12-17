@@ -35,11 +35,16 @@ public class RevengeGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String RETREAT_REVENGE = "smartmobs-gametest:retreat_revenge";
+	private static final String MIDNIGHT_HIT = "smartmobs-gametest:midnight_revenge_hit";
+	private static final String MIDNIGHT_WALL = "smartmobs-gametest:midnight_revenge_wall";
+	private static final String MIDNIGHT_RADIUS = "smartmobs-gametest:midnight_revenge_radius";
+	private static final String MIDNIGHT_CREATIVE = "smartmobs-gametest:midnight_revenge_creative";
+	private static final String MIDNIGHT_GRUDGE = "smartmobs-gametest:midnight_revenge_grudge";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_HIT, skyAccess = true, maxTicks = 240)
 	public void monsterHitByPlayerTargetsItAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -68,7 +73,7 @@ public class RevengeGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_WALL, skyAccess = true, maxTicks = 240)
 	public void monsterDoesNotReacquireBehindAWallAndDoesWhenTheWallIsGone(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(2, 0, 4));
@@ -98,7 +103,7 @@ public class RevengeGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_RADIUS, skyAccess = true, maxTicks = 240)
 	public void monsterDoesNotReacquireAPlayerFarBeyondTheRadius(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -120,7 +125,7 @@ public class RevengeGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_CREATIVE, skyAccess = true, maxTicks = 240)
 	public void creativePlayerIsNeverTargeted(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -137,7 +142,7 @@ public class RevengeGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 1200)
+	@GameTest(environment = MIDNIGHT_GRUDGE, skyAccess = true, maxTicks = 1200)
 	public void grudgeEndsAfterItsMemoryTime(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);

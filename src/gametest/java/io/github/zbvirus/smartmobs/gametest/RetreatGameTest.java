@@ -23,11 +23,15 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  */
 public class RetreatGameTest {
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
+	private static final String WOUNDED = "smartmobs-gametest:midnight_retreat_wounded";
+	private static final String LEVEL_TWO = "smartmobs-gametest:midnight_retreat_level2";
+	private static final String FULL_HEALTH = "smartmobs-gametest:midnight_retreat_full";
+	private static final String COOLDOWN = "smartmobs-gametest:midnight_retreat_cooldown";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = WOUNDED, skyAccess = true, maxTicks = 200)
 	public void woundedMonsterRetreatsFromThePlayerAtLevelThree(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -51,7 +55,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 120)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 120)
 	public void woundedMonsterDoesNotRetreatAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -76,7 +80,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 140)
+	@GameTest(environment = FULL_HEALTH, skyAccess = true, maxTicks = 140)
 	public void fullHealthMonsterDoesNotRetreat(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -100,7 +104,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 500)
 	public void monsterRetreatsAgainOnlyAfterTheCooldown(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
