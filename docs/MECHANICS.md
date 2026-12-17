@@ -436,7 +436,7 @@ It builds on retreat, which has a balance grade of 2 and has to share its target
 
 ### 4.8 Animals spread the alarm
 
-**Description.** When one animal starts to flee, other animals of the same type nearby also start to flee, even if they have not seen the threat. Each newly alarmed animal then passes the alarm on to same-type animals it can see within a shorter hop distance, so the alarm can travel along a chain of animals that can see each other, any distance, until there is a gap with no visible herd-mate in range. The herd reacts as a group. The effect fades after a short time and a cooldown stops an animal being alarmed again.
+**Description.** When one animal starts to flee, other animals of the same type nearby also start to flee, even if they have not seen the threat. Each newly alarmed animal then passes the alarm on to same-type animals it can see within a shorter hop distance, so the alarm can travel along a chain of animals that can see each other, any distance, until there is a gap with no visible herd-mate in range. The herd reacts as a group. The effect fades after a short time and a cooldown stops an animal being alarmed again. An alarmed animal uses the same hiding rule as flee when it chooses where to run.
 
 **How the player notices it.** You approach one cow and the whole field bolts. It is one of the most visible changes in the list.
 
