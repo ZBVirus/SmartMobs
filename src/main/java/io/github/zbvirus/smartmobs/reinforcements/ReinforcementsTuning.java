@@ -25,7 +25,6 @@ import io.github.zbvirus.smartmobs.difficulty.Difficulty;
  * @param leaderChance            base extra chance for a fresh zombie spawn to become a leader
  * @param leaderChanceMax         cap on the extra leader chance with age
  * @param mixedGroupsFromStage    world stage from which a leader enables alerts across types
- * @param alertSoundCooldownTicks minimum ticks between two alert sounds of one leader
  * @param skippedTypes            entity ids that are never alerted and never alert others
  * @param fleeLevels              the flee steps; animals alert from its first entry
  * @param ageStep                 the world's age step taken at the hit
@@ -33,7 +32,7 @@ import io.github.zbvirus.smartmobs.difficulty.Difficulty;
  */
 public record ReinforcementsTuning(boolean enabled, int radius, double chance, int max, double chanceHigh, int maxHigh,
 		double chanceMax, int maxMax, double chanceNoLeader, int maxNoLeader, List<Integer> levels, double leaderChance,
-		double leaderChanceMax, int mixedGroupsFromStage, int alertSoundCooldownTicks, List<String> skippedTypes,
+		double leaderChanceMax, int mixedGroupsFromStage, List<String> skippedTypes,
 		List<Integer> fleeLevels, long ageStep, int worldStage) {
 	public ReinforcementsTuning {
 		levels = List.copyOf(levels);
@@ -63,10 +62,6 @@ public record ReinforcementsTuning(boolean enabled, int radius, double chance, i
 		if (mixedGroupsFromStage < 1 || mixedGroupsFromStage > 4) {
 			throw new IllegalArgumentException("mixedGroupsFromStage is from 1 to 4, not " + mixedGroupsFromStage);
 		}
-		if (alertSoundCooldownTicks < 0) {
-			throw new IllegalArgumentException(
-					"The alert sound cooldown must not be negative: " + alertSoundCooldownTicks);
-		}
 		if (ageStep < 0) {
 			throw new IllegalArgumentException("The age step must not be negative: " + ageStep);
 		}
@@ -85,7 +80,6 @@ public record ReinforcementsTuning(boolean enabled, int radius, double chance, i
 				config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER), config.get(ConfigOptions.REINFORCEMENTS_LEVELS),
 				config.get(ConfigOptions.LEADER_CHANCE), config.get(ConfigOptions.LEADER_CHANCE_MAX),
 				config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE),
-				config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS),
 				config.get(ConfigOptions.REVENGE_SKIPPED_TYPES), config.get(ConfigOptions.FLEE_LEVELS), ageStep, worldStage);
 	}
 

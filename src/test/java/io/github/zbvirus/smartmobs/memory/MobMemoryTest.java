@@ -41,8 +41,6 @@ class MobMemoryTest {
 		assertTrue(memory.retreatAllowed(0));
 		assertEquals(0, memory.nextAlarmTime());
 		assertTrue(memory.alarmAllowed(0));
-		assertEquals(0, memory.nextAlertSoundTime());
-		assertTrue(memory.alertSoundAllowed(0));
 		assertEquals(MobMemory.NO_LEVEL, memory.grudgeLevel());
 	}
 
@@ -125,18 +123,7 @@ class MobMemoryTest {
 		assertThrows(IllegalArgumentException.class, () -> memory.storeLevel(1, 1, bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextRetreatStart(bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextAlarmTime(bad));
-		assertThrows(IllegalArgumentException.class, () -> memory.setNextAlertSoundTime(bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setGrudgeAgeStep(bad));
-	}
-
-	@Test
-	void theAlertSoundCooldownIsStored() {
-		MobMemory memory = new MobMemory();
-		memory.setNextAlertSoundTime(140);
-
-		assertEquals(140, memory.nextAlertSoundTime());
-		assertFalse(memory.alertSoundAllowed(139));
-		assertTrue(memory.alertSoundAllowed(140));
 	}
 
 	static Stream<Long> negativeNumbers() {

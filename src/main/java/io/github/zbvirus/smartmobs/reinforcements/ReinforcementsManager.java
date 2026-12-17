@@ -15,6 +15,8 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.alarm.AlarmSoundRules;
+import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
@@ -128,8 +130,8 @@ public final class ReinforcementsManager {
 
 		if (alertedMonsters > 0) {
 			Mob leader = findLeader(victim, victimIsLeader, leaderCandidates, byId, tuning);
-			if (leader != null) {
-				playAlertSound(leader, now, tuning);
+			if (AlarmSoundRules.leaderSpeaks(alertedMonsters > 0, leader != null)) {
+				AlarmSounds.play(leader, now);
 			}
 		}
 	}
@@ -142,17 +144,5 @@ public final class ReinforcementsManager {
 
 		LeaderCandidate nearest = ReinforcementsRules.nearestLeader(leaderCandidates, tuning);
 		return nearest == null ? null : byId.get(nearest.id());
-	}
-
-	private static void playAlertSound(Mob leader, long now, ReinforcementsTuning tuning) {
-		MobMemory memory = MemoryStore.memory(leader);
-		if (!ReinforcementsRules.playsAlertSound(true, true, now, memory.nextAlertSoundTime())) {
-			return;
-		}
-
-		// Mob.playAmbientSound plays the mob's own vanilla ambient sound at normal volume.
-		leader.playAmbientSound();
-		memory.setNextAlertSoundTime(
-				ReinforcementsRules.nextAlertSoundTime(now, tuning.alertSoundCooldownTicks()));
 	}
 }
