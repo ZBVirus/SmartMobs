@@ -474,7 +474,8 @@ class ConfigLoaderTest {
 				    "retreatLevels": [3, 4],
 				    "retreatDistance": 14,
 				    "retreatSpeed": 1.3,
-				    "retreatGiveUpDistance": 28
+				    "retreatGiveUpDistance": 28,
+				    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
 				  },
 				  "flee": {
 				    "enabled": true,
@@ -746,6 +747,30 @@ class ConfigLoaderTest {
 	}
 
 	@Test
+	void retreatSkippedTypesOfTheWrongTypeOrWithANonIdentifierEntryUseTheDefault() throws Exception {
+		writeDefaultsChanged("retreat.skippedTypes", "[\"Zombie\"]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(1, result.config().correctionCount());
+		Correction correction = result.config().corrections().getFirst();
+		assertEquals("retreat.skippedTypes", correction.path());
+		assertEquals(Reason.INVALID, correction.reason());
+		assertEquals(List.of("minecraft:wither", "minecraft:warden"),
+				result.config().get(ConfigOptions.RETREAT_SKIPPED_TYPES));
+	}
+
+	@Test
+	void anEmptyRetreatSkippedTypesListIsAccepted() throws Exception {
+		writeDefaultsChanged("retreat.skippedTypes", "[]");
+
+		LoadResult result = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(0, result.config().correctionCount());
+		assertEquals(List.of(), result.config().get(ConfigOptions.RETREAT_SKIPPED_TYPES));
+	}
+
+	@Test
 	void aStringListOptionRejectsAnInvalidDefault() {
 		assertThrows(IllegalArgumentException.class,
 				() -> new ConfigOption.StringList("test", "ids", List.of("not an id")));
@@ -856,8 +881,10 @@ class ConfigLoaderTest {
 		assertEquals(14, defaults.get(ConfigOptions.RETREAT_DISTANCE));
 		assertEquals(1.3, defaults.get(ConfigOptions.RETREAT_SPEED));
 		assertEquals(28, defaults.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE));
+		assertEquals(List.of("minecraft:wither", "minecraft:warden"), defaults.get(ConfigOptions.RETREAT_SKIPPED_TYPES));
 
 		assertEquals("retreat", ConfigOptions.RETREAT_HEALTH_FRACTION.group());
+		assertEquals("skippedTypes", ConfigOptions.RETREAT_SKIPPED_TYPES.key());
 		assertEquals("retreatHealthFraction", ConfigOptions.RETREAT_HEALTH_FRACTION.key());
 		assertEquals(0.05, ConfigOptions.RETREAT_HEALTH_FRACTION.min());
 		assertEquals(1.0, ConfigOptions.RETREAT_HEALTH_FRACTION.max());
@@ -912,7 +939,8 @@ class ConfigLoaderTest {
 				"retreat.retreatLevels", "[2, 4]",
 				"retreat.retreatDistance", "10",
 				"retreat.retreatSpeed", "1.5",
-				"retreat.retreatGiveUpDistance", "32");
+				"retreat.retreatGiveUpDistance", "32",
+				"retreat.skippedTypes", "[\"minecraft:zombie\", \"mymod:boss/zombie\"]");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
@@ -927,5 +955,6 @@ class ConfigLoaderTest {
 		assertEquals(10, config.get(ConfigOptions.RETREAT_DISTANCE));
 		assertEquals(1.5, config.get(ConfigOptions.RETREAT_SPEED));
 		assertEquals(32, config.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE));
+		assertEquals(List.of("minecraft:zombie", "mymod:boss/zombie"), config.get(ConfigOptions.RETREAT_SKIPPED_TYPES));
 	}
 }

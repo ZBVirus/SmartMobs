@@ -97,6 +97,8 @@ In the development workspace for this repository the JDK lives outside Git under
 ./gradlew gameTest   # game tests only: starts a headless dedicated server with the mod
 ```
 
+A successful GitHub Actions build uploads the built mod jar as a build artifact. On the run's page in the Actions tab, or with `gh run download <run-id> --repo ZBVirus/SmartMobs -n smartmobs-jar`, it is available as `smartmobs-jar` (the sources jar is excluded, and artifacts are kept for 14 days).
+
 ### Windows
 
 ```bat

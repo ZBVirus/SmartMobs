@@ -73,6 +73,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Decimal RETREAT_SPEED = new ConfigOption.Decimal("retreat", "retreatSpeed", 1.3, 0.5, 3.0);
 	public static final ConfigOption.Int RETREAT_GIVE_UP_DISTANCE = new ConfigOption.Int("retreat", "retreatGiveUpDistance", 28,
 			1, 64);
+	public static final ConfigOption.StringList RETREAT_SKIPPED_TYPES = new ConfigOption.StringList("retreat", "skippedTypes",
+			List.of("minecraft:wither", "minecraft:warden"));
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS = new ConfigOption.Int("flee", "waryPlayerRadius", 7, 1, 64);
@@ -106,7 +108,8 @@ public final class ConfigOptions {
 					REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
 			.group("retreat")
 			.add(RETREAT_ENABLED, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
-					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE)
+					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
+					RETREAT_SKIPPED_TYPES)
 			.group("flee")
 			.add(FLEE_ENABLED, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,

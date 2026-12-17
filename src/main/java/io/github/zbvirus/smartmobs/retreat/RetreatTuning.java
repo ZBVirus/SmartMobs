@@ -18,11 +18,14 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * @param distance          how far from the threat the escape point lies, in blocks
  * @param speed             navigation speed multiplier while retreating
  * @param giveUpDistance    distance from the threat beyond which the retreat ends, in blocks
+ * @param skippedTypes      entity ids that never start a retreat
  */
 public record RetreatTuning(boolean enabled, double healthFraction, int durationTicks, int cooldownTicks,
-		int cooldownTicksHigh, List<Integer> levels, int distance, double speed, int giveUpDistance) {
+		int cooldownTicksHigh, List<Integer> levels, int distance, double speed, int giveUpDistance,
+		List<String> skippedTypes) {
 	public RetreatTuning {
 		levels = List.copyOf(levels);
+		skippedTypes = List.copyOf(skippedTypes);
 		if (levels.size() != 2 || levels.get(0) >= levels.get(1)) {
 			throw new IllegalArgumentException("The two retreat levels must be strictly increasing: " + levels);
 		}
@@ -56,7 +59,8 @@ public record RetreatTuning(boolean enabled, double healthFraction, int duration
 				config.get(ConfigOptions.RETREAT_LEVELS),
 				config.get(ConfigOptions.RETREAT_DISTANCE),
 				config.get(ConfigOptions.RETREAT_SPEED),
-				config.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE));
+				config.get(ConfigOptions.RETREAT_GIVE_UP_DISTANCE),
+				config.get(ConfigOptions.RETREAT_SKIPPED_TYPES));
 	}
 
 	/** The lowest pressure level at which the base behaviour runs. */
@@ -67,5 +71,10 @@ public record RetreatTuning(boolean enabled, double healthFraction, int duration
 	/** The lowest pressure level at which the shorter cooldown runs. */
 	public int highLevel() {
 		return levels.get(1);
+	}
+
+	/** Whether the entity id is listed in {@code skippedTypes}. */
+	public boolean isSkipped(String entityId) {
+		return skippedTypes.contains(entityId);
 	}
 }

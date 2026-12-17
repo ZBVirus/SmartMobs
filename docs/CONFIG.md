@@ -50,7 +50,8 @@ The file as it is created:
     "retreatLevels": [3, 4],
     "retreatDistance": 14,
     "retreatSpeed": 1.3,
-    "retreatGiveUpDistance": 28
+    "retreatGiveUpDistance": 28,
+    "skippedTypes": ["minecraft:wither", "minecraft:warden"]
   },
   "flee": {
     "enabled": true,
@@ -182,7 +183,7 @@ Reinforcements also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a typ
 
 ### Retreat
 
-The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md#33-retreat). It is implemented in this build: a monster that takes damage from a living attacker while strictly below `retreatHealthFraction` of its health, at the base pressure level or higher and past its retreat cooldown, turns away from that attacker. The attacker is the entity that landed the hit, or the shooter of a projectile; the monster's current target is cleared and is not used as the threat. The retreat runs for up to `retreatDurationTicks`, moves the monster through its own navigation to a point `retreatDistance` blocks from the threat on the ray from the threat through the monster at the `retreatSpeed` multiplier, and clears the target again on each check so another behaviour that sets a target does not cancel it. No attribute is changed and no sound is played. The retreat ends after its duration, when the threat is farther than `retreatGiveUpDistance`, when the monster or the threat dies, when the monster leaves the level, or when the mechanic is switched off. After it ends the cooldown applies from the time it ended: `retreatCooldownTicks` at the base level, `retreatCooldownTicksHigh` at the stronger level. A retreat starts only from a hit; a monster does not start one later without a new hit. The Wither and the Warden are left alone. Nothing runs at pressure levels 1 and 2; level 3 and up is the base behaviour and `retreatLevels` gives the lowest level of each step. The level is taken when the retreat starts and kept for its duration and cooldown. Its in-world reason is the surroundings and the world's age, as described in MECHANICS.md: caves, the Nether and the End are home ground with somewhere to go, and on the daylight surface it is the hardened monsters of an old world. The retreat runs from the damage event and from a small per-server set of retreating monsters checked every `general.tickIntervalTicks`; it adds no goals to mobs and makes no entity query.
+The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md#33-retreat). It is implemented in this build: a monster that takes damage from a living attacker while strictly below `retreatHealthFraction` of its health, at the base pressure level or higher and past its retreat cooldown, turns away from that attacker. The attacker is the entity that landed the hit, or the shooter of a projectile; the monster's current target is cleared and is not used as the threat. The retreat runs for up to `retreatDurationTicks`, moves the monster through its own navigation to a point `retreatDistance` blocks from the threat on the ray from the threat through the monster at the `retreatSpeed` multiplier, and clears the target again on each check so another behaviour that sets a target does not cancel it. No attribute is changed and no sound is played. The retreat ends after its duration, when the threat is farther than `retreatGiveUpDistance`, when the monster or the threat dies, when the monster leaves the level, or when the mechanic is switched off. After it ends the cooldown applies from the time it ended: `retreatCooldownTicks` at the base level, `retreatCooldownTicksHigh` at the stronger level. A retreat starts only from a hit; a monster does not start one later without a new hit. A type listed in `skippedTypes` is left alone. Nothing runs at pressure levels 1 and 2; level 3 and up is the base behaviour and `retreatLevels` gives the lowest level of each step. The level is taken when the retreat starts and kept for its duration and cooldown. Its in-world reason is the surroundings and the world's age, as described in MECHANICS.md: caves, the Nether and the End are home ground with somewhere to go, and on the daylight surface it is the hardened monsters of an old world. The retreat runs from the damage event and from a small per-server set of retreating monsters checked every `general.tickIntervalTicks`; it adds no goals to mobs and makes no entity query.
 
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
@@ -195,8 +196,9 @@ The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 | `retreatDistance` | How many blocks of distance the monster tries to put between itself and the threat: the escape point lies this far from the threat on the ray from the threat through the monster. When the monster is already at least this far away, the escape point is one block further from the threat than the monster. | 1 to 64 | `14` |
 | `retreatSpeed` | Navigation speed multiplier while retreating. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.3` |
 | `retreatGiveUpDistance` | Distance in blocks beyond which the threat no longer holds the retreat. | 1 to 64 | `28` |
+| `skippedTypes` | Entity ids that never start a retreat. Defaults to the Wither and the Warden, the boss and brain-based mobs of rule 8. | A list of entity ids, each in namespace:path form such as `minecraft:zombie`; an empty list is allowed | `["minecraft:wither", "minecraft:warden"]` |
 
-The Wither and the Warden never retreat; the list of skipped types is a constant in the retreat package for now, with a config option planned as a follow-up. There is no hazard check on the escape point, so the straight-line point can lie over lava, a cliff or cactus; that is a separate backlog mechanic.
+A type listed in `skippedTypes` never starts a retreat. There is no hazard check on the escape point, so the straight-line point can lie over lava, a cliff or cactus; that is a separate backlog mechanic.
 
 ### Flee
 
