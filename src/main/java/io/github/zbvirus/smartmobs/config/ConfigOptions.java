@@ -156,6 +156,22 @@ public final class ConfigOptions {
 			"searchRequiresLineOfSight", true);
 	public static final ConfigOption.Bool SEARCH_ATTACK_POSITION = new ConfigOption.Bool("search", "searchAttackPosition", true);
 
+	public static final ConfigOption.Bool PATROL_ENABLED = new ConfigOption.Bool("patrol", "enabled", true);
+	public static final ConfigOption.Int PATROL_RADIUS = new ConfigOption.Int("patrol", "patrolRadius", 8, 1, 64);
+	public static final ConfigOption.Int PATROL_RADIUS_HIGH = new ConfigOption.Int("patrol", "patrolRadiusHigh", 12, 1, 64);
+	public static final ConfigOption.Int PATROL_POINTS = new ConfigOption.Int("patrol", "patrolPoints", 3, 1, 4);
+	public static final ConfigOption.Int PATROL_DURATION_TICKS = new ConfigOption.Int("patrol", "patrolDurationTicks", 200, 1,
+			1200);
+	public static final ConfigOption.Int PATROL_DURATION_TICKS_HIGH = new ConfigOption.Int("patrol",
+			"patrolDurationTicksHigh", 400, 1, 1200);
+	public static final ConfigOption.Decimal PATROL_SPEED = new ConfigOption.Decimal("patrol", "patrolSpeed", 1.0, 0.5, 3.0);
+	public static final ConfigOption.Int PATROL_WAYPOINT_PAUSE_TICKS = new ConfigOption.Int("patrol",
+			"patrolWaypointPauseTicks", 20, 0, 200);
+	public static final ConfigOption.Int PATROL_COOLDOWN_TICKS = new ConfigOption.Int("patrol", "patrolCooldownTicks", 200,
+			0, 1200);
+	public static final ConfigOption.IntList PATROL_LEVELS = new ConfigOption.IntList("patrol", "patrolLevels",
+			List.of(3, 4), 1, 4, 2, true);
+
 	public static final ConfigOption.Bool NUMBERS_ENABLED = new ConfigOption.Bool("numbers", "enabled", true);
 	public static final ConfigOption.Int NUMBERS_RADIUS = new ConfigOption.Int("numbers", "numbersRadius", 12, 1, 64);
 	public static final ConfigOption.Int NUMBERS_ADVANTAGE = new ConfigOption.Int("numbers", "numbersAdvantage", 2, 0, 16);
@@ -208,6 +224,9 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_SUN_MOBS = new ConfigOption.Int("sunShelter", "maxAffectedSunMobs", 16, 1,
 			128);
 
+	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
+	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -241,6 +260,10 @@ public final class ConfigOptions {
 			.group("search")
 			.add(SEARCH_ENABLED, SEARCH_MEMORY_SECONDS, SEARCH_DURATION_TICKS, SEARCH_DURATION_TICKS_HIGH, SEARCH_RADIUS,
 					SEARCH_RADIUS_HIGH, SEARCH_SPEED, SEARCH_LEVELS, SEARCH_REQUIRES_LINE_OF_SIGHT, SEARCH_ATTACK_POSITION)
+			.group("patrol")
+			.add(PATROL_ENABLED, PATROL_RADIUS, PATROL_RADIUS_HIGH, PATROL_POINTS, PATROL_DURATION_TICKS,
+					PATROL_DURATION_TICKS_HIGH, PATROL_SPEED, PATROL_WAYPOINT_PAUSE_TICKS, PATROL_COOLDOWN_TICKS,
+					PATROL_LEVELS)
 			.group("numbers")
 			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
 					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
@@ -252,6 +275,8 @@ public final class ConfigOptions {
 			.group("sunShelter")
 			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
 					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
+			.group("safePathing")
+			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.build();
 
 	private ConfigOptions() {

@@ -2,6 +2,7 @@ package io.github.zbvirus.smartmobs.search;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -53,6 +54,7 @@ import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 public final class SearchManager {
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
 	private static final Binding BINDING = new Binding();
+	private static final List<SearchEndListener> END_LISTENERS = new ArrayList<>();
 
 	private SearchManager() {
 	}
@@ -68,6 +70,16 @@ public final class SearchManager {
 				}
 			});
 			ServerLifecycleEvents.SERVER_STOPPED.register(BINDING::drop);
+		}
+	}
+
+	/**
+	 * Registers a listener that is told when a search ends. The patrol in package
+	 * {@code patrol} registers through this hook on startup.
+	 */
+	public static void addEndListener(SearchEndListener listener) {
+		if (listener != null) {
+			END_LISTENERS.add(listener);
 		}
 	}
 
@@ -158,7 +170,7 @@ public final class SearchManager {
 		state.nextCheckTime = now + interval;
 		SearchTuning tuning = SearchTuning.from(ConfigManager.config());
 		if (!tuning.enabled()) {
-			endAll(state, SearchEnd.DISABLED);
+			endAll(state, SearchEnd.DISABLED, now);
 			state.watching.clear();
 			return;
 		}
@@ -196,7 +208,7 @@ public final class SearchManager {
 				end = SearchEnd.DISABLED;
 			}
 			if (end != null) {
-				finish(state, id, active, end);
+				finish(state, id, active, end, now);
 				continue;
 			}
 
@@ -287,18 +299,21 @@ public final class SearchManager {
 		mob.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, speed);
 	}
 
-	private static void finish(ServerState state, UUID id, Active active, SearchEnd end) {
+	private static void finish(ServerState state, UUID id, Active active, SearchEnd end, long now) {
 		state.active.remove(id);
 		state.lastEnd.put(id, end);
 		Mob mob = active.mob;
 		if (SearchRules.stopsNavigation(end) && mob.isAlive() && !mob.isRemoved()) {
 			mob.getNavigation().stop();
 		}
+		for (SearchEndListener listener : END_LISTENERS) {
+			listener.onSearchEnded(mob, active.state, end, now);
+		}
 	}
 
-	private static void endAll(ServerState state, SearchEnd end) {
+	private static void endAll(ServerState state, SearchEnd end, long now) {
 		for (Map.Entry<UUID, Active> entry : new ArrayList<>(state.active.entrySet())) {
-			finish(state, entry.getKey(), entry.getValue(), end);
+			finish(state, entry.getKey(), entry.getValue(), end, now);
 		}
 	}
 

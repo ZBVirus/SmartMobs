@@ -39,7 +39,8 @@ final class HerdAlarm {
 	 * alarm is a signal from a herd-mate rather than knowledge of the threat.
 	 */
 	static List<Alarmed> spread(Animal source, FleeState sourceState, ThreatCandidate threat, Vec3 threatEye,
-			HerdAlarmTuning tuning, FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
+			HerdAlarmTuning tuning, FleeTuning fleeTuning, SafePathingTuning safeTuning, long now,
+			Set<UUID> activeIds) {
 		if (!tuning.enabled() || !fleeTuning.enabled() || threat == null || sourceState.level() < tuning.baseLevel()) {
 			return List.of();
 		}
@@ -75,22 +76,27 @@ final class HerdAlarm {
 			MobMemory memory = MemoryStore.memory(mate);
 			memory.setNextAlarmTime(HerdAlarmRules.nextAlarmTime(now, tuning.cooldownTicks()));
 			FleeState state = alarmedState(level, mate, threat.x(), threat.z(), threatEye, sourceState.level(), now,
-					fleeTuning);
+					fleeTuning, safeTuning);
 			alarmed.add(new Alarmed(mate, state));
 		}
 
 		return alarmed;
 	}
 
-	/** The flee state of an alarmed herd-mate, choosing a hidden point when the flee option is on. */
+	/**
+	 * The flee state of an alarmed herd-mate, choosing a hidden point when the flee option
+	 * is on and skipping dangerous destinations when safe pathing is on.
+	 */
 	private static FleeState alarmedState(ServerLevel level, Animal mate, double threatX, double threatZ,
-			Vec3 threatEye, int levelValue, long now, FleeTuning fleeTuning) {
+			Vec3 threatEye, int levelValue, long now, FleeTuning fleeTuning, SafePathingTuning safeTuning) {
 		boolean tryToHide = fleeTuning.tryToHide();
 		boolean[] hidden = tryToHide
 				? HideSight.hiddenAngles(level, threatEye, mate, threatX, threatZ, fleeTuning.fleeDistance())
 				: new boolean[HidePoint.CANDIDATE_COUNT];
+		boolean[] dangerous = SafePathCheck.dangerousAngles(level, mate, threatX, threatZ, fleeTuning.fleeDistance(),
+				safeTuning);
 		return HerdAlarmRules.alarmedState(levelValue, now, fleeTuning.minFleeTicks(), mate.getX(), mate.getZ(),
-				threatX, threatZ, fleeTuning.fleeDistance(), tryToHide, hidden);
+				threatX, threatZ, fleeTuning.fleeDistance(), tryToHide, hidden, safeTuning.enabled(), dangerous);
 	}
 
 	/**
@@ -101,7 +107,7 @@ final class HerdAlarm {
 	 * animals flee from the threat position of the animal that alarmed the source.
 	 */
 	static List<Alarmed> spreadChain(Animal source, FleeState sourceState, Vec3 threatEye, HerdAlarmTuning tuning,
-			FleeTuning fleeTuning, long now, Set<UUID> activeIds) {
+			FleeTuning fleeTuning, SafePathingTuning safeTuning, long now, Set<UUID> activeIds) {
 		if (!tuning.enabled() || !fleeTuning.enabled() || sourceState.level() < tuning.baseLevel()) {
 			return List.of();
 		}
@@ -152,7 +158,7 @@ final class HerdAlarm {
 			MobMemory memory = MemoryStore.memory(mate);
 			memory.setNextAlarmTime(HerdAlarmRules.nextAlarmTime(now, tuning.cooldownTicks()));
 			FleeState state = alarmedState(level, mate, threatEye.x(), threatEye.z(), threatEye, sourceState.level(),
-					now, fleeTuning);
+					now, fleeTuning, safeTuning);
 			alarmed.add(new Alarmed(mate, state));
 		}
 

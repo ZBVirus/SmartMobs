@@ -113,8 +113,19 @@ public final class HerdAlarmRules {
 	 */
 	public static FleeState alarmedState(int level, long now, int minFleeTicks, double animalX, double animalZ,
 			double threatX, double threatZ, double fleeDistance, boolean tryToHide, boolean[] hidden) {
+		return alarmedState(level, now, minFleeTicks, animalX, animalZ, threatX, threatZ, fleeDistance, tryToHide,
+				hidden, false, null);
+	}
+
+	/**
+	 * The flee state of an alarmed animal, using the same hiding and danger-aware choice as
+	 * a normal flee. The state keeps the alarming animal's pressure level.
+	 */
+	public static FleeState alarmedState(int level, long now, int minFleeTicks, double animalX, double animalZ,
+			double threatX, double threatZ, double fleeDistance, boolean tryToHide, boolean[] hidden,
+			boolean safePathing, boolean[] dangerous) {
 		HidePoint.Point destination = HidePoint.choose(animalX, animalZ, threatX, threatZ, fleeDistance, tryToHide,
-				hidden);
+				hidden, safePathing, dangerous);
 		return new FleeState(level, now, now + minFleeTicks, destination.x(), destination.z(), true);
 	}
 
