@@ -29,9 +29,9 @@ Implemented mechanics:
 
 - Core: flee, herd alarm, revenge, reinforcements and leaders, retreat and recovery, giving up, alarm calls.
 - Decision and information: searching, patrolling, strength in numbers, threat assessment, place memory, shelter from sunlight, villagers running to golems.
-- Movement and formation: danger-aware pathing, hiding, keeping distance, advancing under cover, hide and ambush, dodging projectiles, front and back line, flanking, pack hunting.
+- Movement and formation: danger-aware pathing, hiding, keeping distance, advancing under cover, hide and ambush, dodging projectiles, front and back line, flanking, pack hunting, mobbing: breaching obstacles.
 
-Threat assessment, keeping distance, advancing under cover, hide and ambush and dodging projectiles are off by default; every mechanic can be switched off in the config. [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) gives what each mob does, the levels it runs at and its defaults, and [`docs/MECHANICS.md`](docs/MECHANICS.md) holds the design and grades.
+Threat assessment, keeping distance, advancing under cover, hide and ambush and dodging projectiles are off by default; every mechanic can be switched off in the config. Mobbing: breaching obstacles is on by default by the owner's request; it destroys blocks and can be switched off. [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) gives what each mob does, the levels it runs at and its defaults, and [`docs/MECHANICS.md`](docs/MECHANICS.md) holds the design and grades.
 
 ### Revenge
 
@@ -182,6 +182,14 @@ The `dodge` package implements the mechanic described in [MECHANICS.md 4.12](doc
 
 The mechanic adds no goal, mixin, attribute, sound or ability and never alters a projectile. Types in `revenge.skippedTypes` are skipped, and it does not run while the monster is retreating, recovering, searching, patrolling, backing off, hesitating, kiting, sheltering from the sun or in a giving-up cooldown, or while a vanilla attack or panic goal is busy. The dodge ends on arrival or when navigation finishes, when another behaviour or vanilla goal takes over, when the monster dies or leaves the level, or when the mechanic is off; it never sets or clears a target. Its in-world reason is experience and the surroundings: reacting to a projectile is the skill of a creature that has been shot at before, so it belongs to caves and night and to an old world, not to a fresh daylight surface. Cost, worst case: every `dodgeCheckTicks` (5 by default), one bounded projectile query per player, at most `maxProjectiles` predictions and one bounded monster query per projectile capped at `maxDodgingMobs`, with at most two destination-column safety checks per dodge start and at most one navigation call per dodging monster; there is no per-tick work and no scan of loaded mobs beyond those bounded queries. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#dodging-projectiles).
 
+### Mobbing: breaching obstacles
+
+The `breach` package implements the mechanic described in [MECHANICS.md 4.19](docs/MECHANICS.md#419-mobbing-breaching-obstacles). It is on by default (`breach.enabled` true) by the owner's request: **it destroys blocks** it breaches and can be switched off. A creeper (`Creeper`) with a player target breaches only on a living leader zombie's orders within `breachLeaderRadius` (16 blocks, or `breachLeaderRadiusHigh` 24 from the second `breachLevels` entry) and with at least `breachMinGroup` (3, counting the creeper) non-skipped monsters sharing its target within `breachGroupRadius` (8) of it. The target position is where the player is now when at least one monster targeting that player can see them, otherwise the most recent last-seen position of that player in the mod's memory when fresh within `breachLastSeenSeconds` (30); with no fresh last-seen position nothing happens. The obstacle is the first collidable block on a block-collider raycast from the creeper's eyes toward the target position up to `breachRadius` (6, or `breachRadiusHigh` 8 from the second step): it must have blast resistance at most `breachMaxBlastResistance` (3.0, or `breachMaxBlastResistanceHigh` 6.0 from the second step) and must not be air, liquid, bedrock, barrier or a block entity, the block the creeper stands in or the block directly under the target. A clear line or a too-strong first block leaves the creeper alone.
+
+The creeper moves through its own navigation at `breachSpeed` (1.1, no attribute change) toward the obstacle face until within about two blocks, then starts its own vanilla fuse and waits for it; the mod never creates an explosion, changes the fuse length or explosion power, or stops a creeper already swelling. Once the fuse starts the vanilla explosion happens and can kill the creeper and hurt allies. If the leader dies or leaves range, the target is lost, the group drops below the minimum or the obstacle stops qualifying before the fuse starts, the creeper simply stops being steered. While moving to breach or waiting on the fuse it is marked as breaching (`BreachManager.isBreaching`), so the other steering mechanics do not steer it. Level 1 does nothing; the level is taken when an order starts and kept until it ends. Types in `revenge.skippedTypes` never breach and never count in the group or as a leader. The pure rules live in `BreachRules` and `BreachTuning`, separate from the server pass in `BreachManager`; no goal, mixin or access-widener change is needed for the creeper's fuse.
+
+Cost, worst case per pass: every `breachCheckTicks` (20 by default), one bounded query per player within `breachQueryRadius` (24) for monsters targeting that player, used for both the line-of-sight test and to pick the nearest `maxAffectedCreepers` (8) creepers per player, plus active breachers from a small per-server set. Each considered or active creeper makes one bounded group query within `breachGroupRadius` (8), one bounded leader query within `breachLeaderRadiusHigh` (24) and one block-collider raycast of at most `breachRadiusHigh` (8) blocks. There is no per-tick work and no scan of loaded mobs. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#mobbing-breaching-obstacles).
+
 ### Memory and difficulty
 
 Every mechanic builds on two packages, `memory` and `difficulty`:
@@ -263,8 +271,8 @@ src/main/java/io/github/zbvirus/smartmobs/
                                  and leaders, retreat, flee, giving up, the last-seen search, the last-seen patrol,
                                  strength in numbers, place memory, threat assessment, villagers running to the
                                  nearest iron golem, keeping distance, hiding and ambushing, dodging projectiles,
-                                 advancing under cover, the front and back line formation, flanking, pack hunting
-                                 and shelter from sunlight
+                                 advancing under cover, the front and back line formation, flanking, pack hunting,
+                                 shelter from sunlight and mobbing: breaching obstacles
     config/
         ConfigOptions.java       Every option and the schema of the config file
         ConfigOption.java        One option: group, key, type, default and range
@@ -443,6 +451,12 @@ src/main/java/io/github/zbvirus/smartmobs/
         VillageShelterTuning.java  The village shelter options, without Minecraft classes
         VillageShelterState.java   One villager's active shelter run and the level it started with
         VillageShelterEnd.java     Why a shelter run ended
+    breach/
+        BreachManager.java        The server-side pass from the players, player target queries, active
+                                  breachers, order state, vanilla fuse start and isBreaching for other mechanics
+        BreachRules.java          The pure breaching rules: leader and group checks, target position choice,
+                                  block eligibility, order approach/fuse/stop state machine and per-level values
+        BreachTuning.java         The breaching options, without Minecraft classes
     formation/
         BattleLinesManager.java   The server-side pass from the players, leader and ally queries, active
                                   formation members, navigation and the yield to vanilla attack goals
@@ -490,7 +504,9 @@ src/test/java/                   Unit tests (JUnit 5, no server needed), includi
                                   cover/CoverRulesTest with its config options in
                                   cover/CoverConfigTest, the hide-and-ambush rules in
                                   ambush/AmbushRulesTest with its config options in
-                                  ambush/AmbushConfigTest, the flanking rules in
+                                  ambush/AmbushConfigTest, the mobbing-breaching rules in
+                                  breach/BreachRulesTest with its config options in
+                                  breach/BreachConfigTest, the flanking rules in
                                   flank/FlankRulesTest with its config options in
                                   flank/FlankConfigTest, the pack hunting rules in
                                   pack/PackHuntRulesTest with its config options in
@@ -509,7 +525,7 @@ src/gametest/                    Game tests and their own fabric.mod.json, inclu
                                   SearchGameTest, PatrolGameTest, NumbersGameTest, PlaceMemoryGameTest,
                                   VillageShelterGameTest, BattleLinesGameTest, FlankGameTest, PackHuntGameTest,
                                   SunShelterGameTest, ThreatGameTest, DangerAwarePathingGameTest, KitingGameTest,
-                                  CoverGameTest, DodgeGameTest and AmbushGameTest
+                                  CoverGameTest, DodgeGameTest, AmbushGameTest and BreachGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents

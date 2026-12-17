@@ -303,6 +303,23 @@ The file as it is created:
     "dodgeQueryRadius": 16,
     "maxProjectiles": 32,
     "maxDodgingMobs": 8
+  },
+  "breach": {
+    "enabled": true,
+    "breachLeaderRadius": 16,
+    "breachLeaderRadiusHigh": 24,
+    "breachMinGroup": 3,
+    "breachGroupRadius": 8,
+    "breachRadius": 6,
+    "breachRadiusHigh": 8,
+    "breachMaxBlastResistance": 3.0,
+    "breachMaxBlastResistanceHigh": 6.0,
+    "breachSpeed": 1.1,
+    "breachLevels": [2, 3],
+    "breachCheckTicks": 20,
+    "breachQueryRadius": 24,
+    "maxAffectedCreepers": 8,
+    "breachLastSeenSeconds": 30
   }
 }
 ```
@@ -873,6 +890,32 @@ The group is `dodge`. The mechanic is described in [MECHANICS.md 4.12](MECHANICS
 | `maxDodgingMobs` | Cap on the nearest monsters evaluated around the predicted path of one projectile. | 1 to 128 | `8` |
 
 The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never dodges. A list of its own is not added.
+
+### Mobbing: breaching obstacles
+
+The group is `breach`. The mechanic is described in [MECHANICS.md 4.19](MECHANICS.md#419-mobbing-breaching-obstacles). It is implemented in this build and on by default (`breach.enabled` true): **it destroys blocks it breaches and can be switched off.** A creeper (`Creeper`) with a player as its target breaches only on a living leader zombie's orders within `breachLeaderRadius` (16 blocks, or `breachLeaderRadiusHigh` 24 from the second `breachLevels` entry), with at least `breachMinGroup` (3, counting the creeper) non-skipped monsters sharing its target within `breachGroupRadius` (8) of the creeper. The target position is where the player is now when at least one monster targeting that player can see them, otherwise the most recent last-seen position of the player in the mod's memory when fresh within `breachLastSeenSeconds` (30); with no fresh last-seen position nothing happens. The obstacle is the first collidable block on a block-collider raycast from the creeper's eyes toward the target position up to `breachRadius` (6, or `breachRadiusHigh` 8 from the second step): it must have blast resistance at most `breachMaxBlastResistance` (3.0, or `breachMaxBlastResistanceHigh` 6.0 from the second step) and must not be air, liquid, bedrock, barrier or a block entity, the block the creeper is standing in or the block directly under the target. A clear line or a too-strong first block does nothing.
+
+The creeper moves through its own navigation at the `breachSpeed` multiplier (no attribute change) toward the obstacle face until within about two blocks, then starts its own vanilla fuse (`Creeper.ignite()`) and waits for it; the mod never creates an explosion, changes the fuse length or power, or stops a fuse already running. While approaching or waiting on the fuse it is marked breaching (`BreachManager.isBreaching`) so the other steering mechanics do not steer it. If the leader, target, group or obstacle stops holding before the fuse starts, the creeper stops being steered and vanilla behaviour continues. Level 1 does nothing; the level is taken when a breaching order starts and kept until it ends. Types in `revenge.skippedTypes` never breach and never count in a group or as a leader. Work runs every `breachCheckTicks` from the players: one bounded query per player of `breachQueryRadius` for monsters targeting that player, used both for the line-of-sight test and to pick the nearest `maxAffectedCreepers` creepers, plus active breachers; each considered or active creeper makes one bounded group query, one bounded leader query and one block-collider raycast of at most `breachRadiusHigh` blocks. Nothing runs per tick and no scan of loaded mobs is made.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the breaching mechanic runs. On by default at the owner's request: it destroys blocks and can be switched off. When false no new order starts and active ones stop steering (a fuse already started still explodes as vanilla). | `true` or `false` | `true` |
+| `breachLeaderRadius` | Radius in blocks around the creeper for the living leader zombie check at the base step (below the second `breachLevels` entry). | 1 to 64 | `16` |
+| `breachLeaderRadiusHigh` | The leader check radius from the second `breachLevels` entry and up. | 1 to 64 | `24` |
+| `breachMinGroup` | Minimum number of non-skipped monsters sharing the creeper's player target, counting the creeper, within `breachGroupRadius`. | 1 to 12 | `3` |
+| `breachGroupRadius` | Radius in blocks around the creeper in which monsters sharing its target are counted. | 1 to 64 | `8` |
+| `breachRadius` | Maximum length in blocks of the obstacle raycast from the creeper's eyes toward the target position at the base step. | 1 to 64 | `6` |
+| `breachRadiusHigh` | The obstacle raycast length from the second `breachLevels` entry and up. | 1 to 64 | `8` |
+| `breachMaxBlastResistance` | Highest block blast resistance the creeper may breach at the base step. Stone and stronger are above the default 3.0; wooden planks are at it. | 0.0 to 1200.0 | `3.0` |
+| `breachMaxBlastResistanceHigh` | Highest block blast resistance the creeper may breach from the second `breachLevels` entry and up; the default 6.0 includes stone. | 0.0 to 1200.0 | `6.0` |
+| `breachSpeed` | Navigation speed multiplier while moving to the obstacle. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.1` |
+| `breachLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider leader radius and raycast and the higher blast-resistance limit. Level 1 never runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
+| `breachCheckTicks` | How many server ticks pass between two runs of the breaching check. 20 ticks are one second. | 2 to 200 | `20` |
+| `breachQueryRadius` | Radius in blocks around each player in which monsters targeting that player are queried; this also bounds the line-of-sight test for the current target position. | 1 to 64 | `24` |
+| `maxAffectedCreepers` | Cap on the nearest creepers targeting one player evaluated in one pass. Active breachers are re-checked separately on the same pass. | 1 to 128 | `8` |
+| `breachLastSeenSeconds` | How long a last-seen position of the player in the mod's memory stays fresh enough to serve as the target position when no monster targeting the player can see them, in seconds. 20 ticks are one second. | 1 to 300 | `30` |
+
+The mechanic also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a listed type never breaches, never counts in the group and is never a leader for it. A list of its own is not added.
 
 ## Code
 
