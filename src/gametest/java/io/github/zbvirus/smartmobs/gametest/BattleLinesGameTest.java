@@ -94,14 +94,17 @@ public class BattleLinesGameTest {
 							"The formation should keep the level it started with");
 					waitFor(context, done, "the skeleton to move behind the melee line and the zombies to group",
 							() -> skeleton.getZ() < startSkeletonZ - 0.6
+									&& Math.abs(skeleton.getX() - startSkeletonX) < startSkeletonZ - skeleton.getZ()
 									&& Math.hypot(zombieA.getX() - startZombieAX, zombieA.getZ() - startZombieAZ) > 0.3
 									&& Math.hypot(zombieB.getX() - startZombieBX, zombieB.getZ() - startZombieBZ) > 0.3
 									&& Math.hypot(zombieA.getX() - zombieB.getX(), zombieA.getZ() - zombieB.getZ())
 											< startZombieGap - 0.3,
 							120, () -> {
-								context.assertTrue(skeleton.getX() > 5.0,
-										"The skeleton should hold behind the zombie line, not walk straight at the target. Skeleton moved from x="
-												+ startSkeletonX + " to " + skeleton.getX());
+								context.assertTrue(Math.abs(skeleton.getX() - startSkeletonX) < startSkeletonZ
+										- skeleton.getZ(),
+										"The skeleton should hold behind the zombie line, not walk straight at the target. Moves: dx="
+												+ (skeleton.getX() - startSkeletonX) + ", dz="
+												+ (skeleton.getZ() - startSkeletonZ));
 								context.assertTrue(skeleton.getZ() < startSkeletonZ - 0.6,
 										"The skeleton should move toward the standing point behind the nearest zombie. Moved z from "
 												+ startSkeletonZ + " to " + skeleton.getZ());
@@ -211,7 +214,8 @@ public class BattleLinesGameTest {
 				waitFor(context, done, "the skeleton to take a back line", () -> BattleLinesManager.isInFormation(skeleton), 80,
 						() -> {
 							waitFor(context, done, "the skeleton to move behind the zombies",
-									() -> skeleton.getZ() < startSZ - 0.6, 120, () -> {
+									() -> skeleton.getZ() < startSZ - 0.6
+											&& Math.abs(skeleton.getX() - startSX) < startSZ - skeleton.getZ(), 120, () -> {
 										context.assertFalse(BattleLinesManager.isInFormation(zombieA),
 												"With melee cohesion off the zombie must not be grouped");
 										context.assertFalse(BattleLinesManager.isInFormation(zombieB),
@@ -220,7 +224,7 @@ public class BattleLinesGameTest {
 												"With melee cohesion off the zombie must not move");
 										context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
 												"With melee cohesion off the zombie must not move");
-										context.assertTrue(skeleton.getX() > 5.0,
+										context.assertTrue(Math.abs(skeleton.getX() - startSX) < startSZ - skeleton.getZ(),
 												"The skeleton should still hold behind the melee line, not walk straight at the target");
 										done.run();
 										context.succeed();
