@@ -232,6 +232,9 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_MONSTERS = new ConfigOption.Int("battleLines",
 			"maxAffectedMonsters", 16, 1, 128);
 
+	public static final ConfigOption.Bool SAFE_PATHING_ENABLED = new ConfigOption.Bool("safePathing", "enabled", true);
+	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -282,6 +285,8 @@ public final class ConfigOptions {
 					RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED, COHESION_RADIUS,
 					BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS, BATTLE_LINES_CHECK_TICKS,
 					MAX_AFFECTED_MONSTERS)
+			.group("safePathing")
+			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.build();
 
 	private ConfigOptions() {

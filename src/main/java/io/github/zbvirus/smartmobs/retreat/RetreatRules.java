@@ -49,7 +49,17 @@ public final class RetreatRules {
 	 */
 	public static Destination destination(double mobX, double mobZ, double threatX, double threatZ, double distance,
 			boolean tryToHide, boolean[] hidden) {
-		HidePoint.Point point = HidePoint.choose(mobX, mobZ, threatX, threatZ, distance, tryToHide, hidden);
+		return destination(mobX, mobZ, threatX, threatZ, distance, tryToHide, hidden, false, null);
+	}
+
+	/**
+	 * The escape point chosen from the seven candidates around the threat, skipping
+	 * dangerous destinations when {@code safePathing} is on.
+	 */
+	public static Destination destination(double mobX, double mobZ, double threatX, double threatZ, double distance,
+			boolean tryToHide, boolean[] hidden, boolean safePathing, boolean[] dangerous) {
+		HidePoint.Point point = HidePoint.choose(mobX, mobZ, threatX, threatZ, distance, tryToHide, hidden, safePathing,
+				dangerous);
 		return new Destination(point.x(), point.z());
 	}
 
