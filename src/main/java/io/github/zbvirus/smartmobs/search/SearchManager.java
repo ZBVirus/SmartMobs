@@ -25,6 +25,7 @@ import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 
@@ -252,7 +253,7 @@ public final class SearchManager {
 				continue;
 			}
 
-			if (mob.getTarget() != null) {
+			if (mob.getTarget() != null || NumbersManager.isWaiting(mob)) {
 				continue;
 			}
 

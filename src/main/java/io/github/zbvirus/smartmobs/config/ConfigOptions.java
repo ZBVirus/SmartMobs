@@ -201,6 +201,24 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int NUMBERS_CHECK_TICKS = new ConfigOption.Int("numbers", "numbersCheckTicks", 20, 2,
 			200);
 	public static final ConfigOption.Int MAX_AFFECTED_MOBS = new ConfigOption.Int("numbers", "maxAffectedMobs", 16, 1, 128);
+	public static final ConfigOption.Bool NUMBERS_GATHER_ENABLED = new ConfigOption.Bool("numbers", "numbersGatherEnabled",
+			true);
+	public static final ConfigOption.IntList NUMBERS_GATHER_LEVELS = new ConfigOption.IntList("numbers",
+			"numbersGatherLevels", List.of(2, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int NUMBERS_GATHER_RADIUS = new ConfigOption.Int("numbers", "numbersGatherRadius", 12,
+			1, 64);
+	public static final ConfigOption.Int NUMBERS_GATHER_GROUP_SIZE = new ConfigOption.Int("numbers",
+			"numbersGatherGroupSize", 3, 2, 12);
+	public static final ConfigOption.Int NUMBERS_GATHER_GROUP_SIZE_HIGH = new ConfigOption.Int("numbers",
+			"numbersGatherGroupSizeHigh", 4, 2, 12);
+	public static final ConfigOption.Int NUMBERS_GATHER_LEADER_BONUS = new ConfigOption.Int("numbers",
+			"numbersGatherLeaderBonus", 2, 0, 8);
+	public static final ConfigOption.Int NUMBERS_GATHER_WAIT_TICKS = new ConfigOption.Int("numbers",
+			"numbersGatherWaitTicks", 80, 20, 400);
+	public static final ConfigOption.Int NUMBERS_GATHER_WAIT_TICKS_HIGH = new ConfigOption.Int("numbers",
+			"numbersGatherWaitTicksHigh", 120, 20, 400);
+	public static final ConfigOption.Int NUMBERS_HOLD_DISTANCE = new ConfigOption.Int("numbers", "numbersHoldDistance", 6, 3,
+			16);
 
 	public static final ConfigOption.Bool PLACE_MEMORY_ENABLED = new ConfigOption.Bool("placeMemory", "enabled", true);
 	public static final ConfigOption.Int PLACE_MEMORY_RADIUS = new ConfigOption.Int("placeMemory", "placeMemoryRadius", 8, 1,
@@ -499,7 +517,10 @@ public final class ConfigOptions {
 			.group("numbers")
 			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
 					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
-					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS)
+					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS, NUMBERS_GATHER_ENABLED, NUMBERS_GATHER_LEVELS,
+					NUMBERS_GATHER_RADIUS, NUMBERS_GATHER_GROUP_SIZE, NUMBERS_GATHER_GROUP_SIZE_HIGH,
+					NUMBERS_GATHER_LEADER_BONUS, NUMBERS_GATHER_WAIT_TICKS, NUMBERS_GATHER_WAIT_TICKS_HIGH,
+					NUMBERS_HOLD_DISTANCE)
 			.group("placeMemory")
 			.add(PLACE_MEMORY_ENABLED, PLACE_MEMORY_RADIUS, PLACE_MEMORY_RADIUS_HIGH, PLACE_MEMORY_DECAY_SECONDS,
 					PLACE_MEMORY_DECAY_SECONDS_HIGH, PLACE_MEMORY_THRESHOLD, PLACE_MEMORY_CHECK_TICKS,

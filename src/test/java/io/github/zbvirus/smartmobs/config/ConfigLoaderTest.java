@@ -572,7 +572,16 @@ class ConfigLoaderTest {
 				    "numbersBackoffSpeed": 1.1,
 				    "numbersCooldownTicks": 100,
 				    "numbersCheckTicks": 20,
-				    "maxAffectedMobs": 16
+				    "maxAffectedMobs": 16,
+				    "numbersGatherEnabled": true,
+				    "numbersGatherLevels": [2, 4],
+				    "numbersGatherRadius": 12,
+				    "numbersGatherGroupSize": 3,
+				    "numbersGatherGroupSizeHigh": 4,
+				    "numbersGatherLeaderBonus": 2,
+				    "numbersGatherWaitTicks": 80,
+				    "numbersGatherWaitTicksHigh": 120,
+				    "numbersHoldDistance": 6
 				  },
 				  "placeMemory": {
 				    "enabled": true,

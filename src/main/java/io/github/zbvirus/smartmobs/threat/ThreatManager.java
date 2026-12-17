@@ -295,7 +295,8 @@ public final class ThreatManager {
 	private static void evaluate(ServerLevel level, Mob monster, ServerState state, ThreatTuning tuning,
 			SafePathingTuning safeTuning, long now) {
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)
+				|| NumbersManager.isWaiting(monster)) {
 			return;
 		}
 

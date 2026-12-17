@@ -454,8 +454,8 @@ public final class BreachManager {
 	/** Whether another steering mechanic currently owns the creeper. */
 	private static boolean otherSteering(Mob mob, long now) {
 		return RetreatManager.isRetreating(mob) || SearchManager.isSearching(mob) || PatrolManager.isPatrolling(mob)
-				|| NumbersManager.isBackingOff(mob) || ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob)
-				|| KitingManager.isKiting(mob) || CoverManager.isCoverSteering(mob)
+				|| NumbersManager.isBackingOff(mob) || NumbersManager.isWaiting(mob) || ThreatManager.isHesitating(mob)
+				|| ThreatManager.isBackingOff(mob) || KitingManager.isKiting(mob) || CoverManager.isCoverSteering(mob)
 				|| SunShelterManager.isSheltering(mob) || PlaceMemoryManager.isDetouring(mob)
 				|| AmbushManager.isStalking(mob) || ChaseManager.isGivingUp(mob, now);
 	}
