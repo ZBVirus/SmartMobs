@@ -467,6 +467,7 @@ class ConfigLoaderTest {
 				  },
 				  "retreat": {
 				    "enabled": true,
+				    "tryToHide": true,
 				    "retreatHealthFraction": 0.35,
 				    "retreatDurationTicks": 50,
 				    "retreatCooldownTicks": 220,
@@ -479,6 +480,7 @@ class ConfigLoaderTest {
 				  },
 				  "flee": {
 				    "enabled": true,
+				    "tryToHide": true,
 				    "passiveFleeRadius": 10,
 				    "waryPlayerRadius": 7,
 				    "waryPlayerRadiusHigh": 10,
@@ -518,7 +520,9 @@ class ConfigLoaderTest {
 		assertTrue(defaults.get(ConfigOptions.REVENGE_ENABLED));
 		assertTrue(defaults.get(ConfigOptions.REINFORCEMENTS_ENABLED));
 		assertTrue(defaults.get(ConfigOptions.RETREAT_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.RETREAT_TRY_TO_HIDE));
 		assertTrue(defaults.get(ConfigOptions.FLEE_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.FLEE_TRY_TO_HIDE));
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION_OPTION.min());
 		assertEquals(200, ConfigOptions.TICK_INTERVAL_TICKS.max());
 		assertEquals(200, defaults.get(ConfigOptions.LEVEL_REFRESH_TICKS));
@@ -617,6 +621,8 @@ class ConfigLoaderTest {
 	void theFleeOptionsHaveTheDocumentedDefaultsAndRanges() {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
+		assertTrue(defaults.get(ConfigOptions.FLEE_TRY_TO_HIDE));
+		assertEquals("tryToHide", ConfigOptions.FLEE_TRY_TO_HIDE.key());
 		assertEquals(10, defaults.get(ConfigOptions.PASSIVE_FLEE_RADIUS));
 		assertEquals(7, defaults.get(ConfigOptions.WARY_PLAYER_RADIUS));
 		assertEquals(10, defaults.get(ConfigOptions.WARY_PLAYER_RADIUS_HIGH));
@@ -888,6 +894,8 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertTrue(defaults.get(ConfigOptions.RETREAT_ENABLED));
+		assertTrue(defaults.get(ConfigOptions.RETREAT_TRY_TO_HIDE));
+		assertEquals("tryToHide", ConfigOptions.RETREAT_TRY_TO_HIDE.key());
 		assertEquals(0.35, defaults.get(ConfigOptions.RETREAT_HEALTH_FRACTION));
 		assertEquals(50, defaults.get(ConfigOptions.RETREAT_DURATION_TICKS));
 		assertEquals(220, defaults.get(ConfigOptions.RETREAT_COOLDOWN_TICKS));

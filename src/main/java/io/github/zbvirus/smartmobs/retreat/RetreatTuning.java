@@ -10,6 +10,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * config and passed to the pure rules, so unit tests can use any values.
  *
  * @param enabled           whether the mechanic is on
+ * @param tryToHide         whether the escape point prefers a point the threat cannot see
  * @param healthFraction    the health fraction below which a hurt monster retreats
  * @param durationTicks     how long a retreat lasts, in ticks
  * @param cooldownTicks     the cooldown after a retreat at the base level, in ticks
@@ -20,7 +21,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * @param giveUpDistance    distance from the threat beyond which the retreat ends, in blocks
  * @param skippedTypes      entity ids that never start a retreat
  */
-public record RetreatTuning(boolean enabled, double healthFraction, int durationTicks, int cooldownTicks,
+public record RetreatTuning(boolean enabled, boolean tryToHide, double healthFraction, int durationTicks, int cooldownTicks,
 		int cooldownTicksHigh, List<Integer> levels, int distance, double speed, int giveUpDistance,
 		List<String> skippedTypes) {
 	public RetreatTuning {
@@ -52,6 +53,7 @@ public record RetreatTuning(boolean enabled, double healthFraction, int duration
 	/** Reads the retreat options from the loaded config. */
 	public static RetreatTuning from(SmartMobsConfig config) {
 		return new RetreatTuning(config.get(ConfigOptions.RETREAT_ENABLED),
+				config.get(ConfigOptions.RETREAT_TRY_TO_HIDE),
 				config.get(ConfigOptions.RETREAT_HEALTH_FRACTION),
 				config.get(ConfigOptions.RETREAT_DURATION_TICKS),
 				config.get(ConfigOptions.RETREAT_COOLDOWN_TICKS),

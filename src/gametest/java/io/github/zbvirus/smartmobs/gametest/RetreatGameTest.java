@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
@@ -112,8 +113,13 @@ public class RetreatGameTest {
 		context.assertTrue(RetreatManager.isRetreating(zombie), "The first hit should start a retreat");
 
 		waitFor(context, "the first retreat to end", () -> !RetreatManager.isRetreating(zombie), 120, () -> {
-			// Wait past the vanilla damage cooldown of the first hit, then hit inside the retreat cooldown.
-			context.runAfterDelay(25, () -> {
+			long cooldownEnd = RetreatManager.nextRetreatStart(zombie);
+			context.assertTrue(cooldownEnd > 0, "The retreat end should record the cooldown start");
+			// Wait for vanilla's damage cooldown, then hit well inside the retreat cooldown.
+			waitFor(context, "the vanilla damage cooldown", () -> zombie.damageCooldownTime <= 0, 40, () -> {
+				long hitTime = context.getLevel().getServer().overworld().getGameTime();
+				context.assertTrue(hitTime < cooldownEnd,
+						"The second hit should happen inside the retreat cooldown, at " + hitTime + " before " + cooldownEnd);
 				placePlayerNear(player, zombie, 2, 0);
 				hitByPlayer(context, zombie, player, 1.0F);
 				context.assertTrue(zombie.getHealth() / zombie.getMaxHealth() < 0.35,
@@ -121,15 +127,69 @@ public class RetreatGameTest {
 				context.assertFalse(RetreatManager.isRetreating(zombie),
 						"The second hit is inside the cooldown, so it must not start another retreat");
 
-				context.runAfterDelay(205, () -> {
-					placePlayerNear(player, zombie, 2, 0);
-					hitByPlayer(context, zombie, player, 1.0F);
-					context.assertTrue(RetreatManager.isRetreating(zombie),
-							"Once the cooldown has passed, the hit should start another retreat");
-					context.succeed();
-				});
+				// Wait until the cooldown recorded by the retreat end has passed, and the
+				// vanilla damage cooldown allows the next hit, instead of guessing ticks.
+				waitFor(context, "the retreat cooldown to pass",
+						() -> context.getLevel().getServer().overworld().getGameTime() >= cooldownEnd
+								&& zombie.damageCooldownTime <= 0,
+						320, () -> {
+							placePlayerNear(player, zombie, 2, 0);
+							hitByPlayer(context, zombie, player, 1.0F);
+							context.assertTrue(RetreatManager.isRetreating(zombie),
+									"Once the cooldown has passed, the hit should start another retreat");
+							context.succeed();
+						});
 			});
 		});
+	}
+
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	public void retreatingMonsterRunsBehindCoverInsteadOfStraightAway(GameTestHelper context) {
+		GameTestConfig.with(context, root -> {
+		}, (file, original) -> {
+					setClock(context, LEVEL_THREE_MIDNIGHT);
+					Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
+					context.assertTrue(MobDifficulty.level(zombie) == 3, "Midnight of day 8 should be level 3, not "
+							+ MobDifficulty.level(zombie));
+					ServerPlayer player = spawnPlayerNear(context, zombie, 0, -2);
+					buildPillarAt(context, zombie, 1, -1);
+					zombie.setHealth(8.0F);
+					double startX = zombie.getX();
+					double startZ = zombie.getZ();
+					hitByPlayer(context, zombie, player, 2.0F);
+					context.assertTrue(zombie.getHealth() / zombie.getMaxHealth() < 0.35,
+							"The hit should leave the monster below the health fraction, at " + zombie.getHealth());
+					context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster hit at level 3 should retreat");
+					context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
+
+					waitFor(context, "the monster to reach cover the player cannot see through",
+							() -> !player.hasLineOfSight(zombie) && zombie.getX() > startX + 0.5, 160,
+							() -> GameTestConfig.finish(context, file, original, () -> {
+								context.assertFalse(player.hasLineOfSight(zombie),
+										"The retreating monster should end up behind cover, hidden from the player");
+								context.assertTrue(zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5,
+										"The monster should have retreated sideways to the hidden point, not straight away. Moved from ("
+												+ startX + ", " + startZ + ") to (" + zombie.getX() + ", " + zombie.getZ() + ")");
+								context.assertTrue(zombie.getTarget() == null, "The target must stay cleared while the retreat runs");
+							}),
+							() -> GameTestConfig.fail(context, file, original,
+									"The monster did not reach cover in time. Start (" + startX + ", " + startZ + "), at ("
+											+ zombie.getX() + ", " + zombie.getZ() + "), visible: "
+											+ player.hasLineOfSight(zombie)));
+				});
+	}
+
+	/**
+	 * A stone pillar, three blocks high, in the test structure at a world block offset from
+	 * the mob, matching the player and mob which are placed in world coordinates.
+	 */
+	private static void buildPillarAt(GameTestHelper context, Mob mob, int dx, int dz) {
+		int x = (int) Math.floor(mob.getX()) + dx;
+		int y = (int) Math.floor(mob.getY());
+		int z = (int) Math.floor(mob.getZ()) + dz;
+		for (int dy = 0; dy <= 2; dy++) {
+			context.getLevel().setBlockAndUpdate(new BlockPos(x, y + dy, z), Blocks.STONE.defaultBlockState());
+		}
 	}
 
 	private static void hitByPlayer(GameTestHelper context, Mob mob, ServerPlayer player, float amount) {
@@ -158,13 +218,19 @@ public class RetreatGameTest {
 	}
 
 	private static void waitFor(GameTestHelper context, String what, Supplier<Boolean> condition, int maxTicks, Runnable then) {
+		waitFor(context, what, condition, maxTicks, then,
+				() -> context.assertTrue(false, "The game did not settle in time: waited for " + what));
+	}
+
+	private static void waitFor(GameTestHelper context, String what, Supplier<Boolean> condition, int maxTicks,
+			Runnable then, Runnable onGiveUp) {
 		context.runAfterDelay(1, () -> {
 			if (condition.get()) {
 				then.run();
 			} else if (maxTicks <= 1) {
-				context.assertTrue(false, "The game did not settle in time: waited for " + what);
+				onGiveUp.run();
 			} else {
-				waitFor(context, what, condition, maxTicks - 1, then);
+				waitFor(context, what, condition, maxTicks - 1, then, onGiveUp);
 			}
 		});
 	}

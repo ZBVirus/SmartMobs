@@ -32,6 +32,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -164,15 +165,15 @@ public final class FleeManager {
 				continue;
 			}
 			Pending alarm = entry.getValue();
-			List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spreadChain(animal, active.state(), alarm.threatX(),
-					alarm.threatZ(), herdTuning, tuning, now, state.active.keySet());
+			List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spreadChain(animal, active.state(), alarm.threatEye(),
+					herdTuning, tuning, now, state.active.keySet());
 			for (HerdAlarm.Alarmed next : alarmed) {
 				Animal mate = next.animal();
 				UUID mateId = mate.getUUID();
 				state.active.put(mateId, new Active(mate, next.state()));
 				mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
 				evaluated.add(mateId);
-				state.pending.put(mateId, new Pending(alarm.threatX(), alarm.threatZ()));
+				state.pending.put(mateId, new Pending(alarm.threatEye()));
 			}
 		}
 	}
@@ -216,7 +217,13 @@ public final class FleeManager {
 		boolean continuation = active != null;
 		List<ThreatCandidate> candidates = candidates(animal, tuning, level, continuation, now);
 		FleeAction action = FleeRules.decide(active == null ? null : active.state(), now, level, candidates, animal.getX(),
-				animal.getZ(), tuning);
+				animal.getZ(), tuning, threat -> {
+					if (!(animal.level() instanceof ServerLevel serverLevel)) {
+						return new boolean[HidePoint.CANDIDATE_COUNT];
+					}
+					return HideSight.hiddenAngles(serverLevel, threatEye(serverLevel, threat), animal, threat.x(),
+							threat.z(), tuning.fleeDistance());
+				});
 
 		switch (action.kind()) {
 			case NONE -> {
@@ -245,15 +252,19 @@ public final class FleeManager {
 			return;
 		}
 
-		List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spread(animal, action.state(), action.threat(), herdTuning, tuning,
-				now, state.active.keySet());
+		if (!(animal.level() instanceof ServerLevel level)) {
+			return;
+		}
+		Vec3 threatEye = threatEye(level, action.threat());
+		List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spread(animal, action.state(), action.threat(), threatEye,
+				herdTuning, tuning, now, state.active.keySet());
 		for (HerdAlarm.Alarmed next : alarmed) {
 			Animal mate = next.animal();
 			UUID mateId = mate.getUUID();
 			state.active.put(mateId, new Active(mate, next.state()));
 			mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
 			evaluated.add(mateId);
-			state.pending.put(mateId, new Pending(action.threat().x(), action.threat().z()));
+			state.pending.put(mateId, new Pending(threatEye));
 		}
 	}
 
@@ -364,8 +375,17 @@ public final class FleeManager {
 	private record Active(Animal animal, FleeState state) {
 	}
 
-	/** The threat position an alarmed animal carries into the next pass for its chain. */
-	private record Pending(double threatX, double threatZ) {
+	/** The threat eye position an alarmed animal carries into the next pass for its chain and its hiding check. */
+	private record Pending(Vec3 threatEye) {
+	}
+
+	/** The eye position of the threat, or a sensible fallback when it is no longer in the level. */
+	private static Vec3 threatEye(ServerLevel level, ThreatCandidate threat) {
+		Entity entity = level.getEntity(threat.id());
+		if (entity instanceof LivingEntity living) {
+			return living.getEyePosition();
+		}
+		return new Vec3(threat.x(), threat.y() + 1.62, threat.z());
 	}
 
 	private static final class ServerState {

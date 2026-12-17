@@ -59,6 +59,7 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
 			"reinforcementAlertSoundCooldownTicks", 40, 0, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
+	public static final ConfigOption.Bool RETREAT_TRY_TO_HIDE = new ConfigOption.Bool("retreat", "tryToHide", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
 			0.35, 0.05, 1.0);
 	public static final ConfigOption.Int RETREAT_DURATION_TICKS = new ConfigOption.Int("retreat", "retreatDurationTicks", 50, 1,
@@ -76,6 +77,7 @@ public final class ConfigOptions {
 	public static final ConfigOption.StringList RETREAT_SKIPPED_TYPES = new ConfigOption.StringList("retreat", "skippedTypes",
 			List.of("minecraft:wither", "minecraft:warden"));
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
+	public static final ConfigOption.Bool FLEE_TRY_TO_HIDE = new ConfigOption.Bool("flee", "tryToHide", true);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS = new ConfigOption.Int("flee", "waryPlayerRadius", 7, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS_HIGH = new ConfigOption.Int("flee", "waryPlayerRadiusHigh", 10, 1, 64);
@@ -111,11 +113,11 @@ public final class ConfigOptions {
 					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, LEADER_CHANCE,
 					REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
 			.group("retreat")
-			.add(RETREAT_ENABLED, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
+			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
 					RETREAT_SKIPPED_TYPES)
 			.group("flee")
-			.add(FLEE_ENABLED, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
+			.add(FLEE_ENABLED, FLEE_TRY_TO_HIDE, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,
 					FLEE_CHECK_TICKS, FLEE_LEVELS, MAX_AFFECTED_ANIMALS)
 			.group("herdAlarm")
