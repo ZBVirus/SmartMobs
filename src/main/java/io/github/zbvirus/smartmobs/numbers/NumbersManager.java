@@ -28,6 +28,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -243,7 +244,7 @@ public final class NumbersManager {
 			return;
 		}
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 

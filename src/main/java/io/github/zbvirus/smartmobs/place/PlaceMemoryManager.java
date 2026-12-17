@@ -32,6 +32,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
@@ -455,7 +456,7 @@ public final class PlaceMemoryManager {
 	private static void evaluate(ServerLevel level, Monster monster, ServerState state, PlaceMemoryTuning tuning,
 			SafePathingTuning safeTuning, long now) {
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 		String typeId = EntityType.getKey(monster.getType()).toString();

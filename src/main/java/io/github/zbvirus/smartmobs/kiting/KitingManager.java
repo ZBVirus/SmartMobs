@@ -27,6 +27,7 @@ import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -239,7 +240,7 @@ public final class KitingManager {
 			return;
 		}
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 		LivingEntity target = monster.getTarget();

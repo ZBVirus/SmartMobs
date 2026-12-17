@@ -727,6 +727,23 @@ class ConfigLoaderTest {
 				    "dodgeQueryRadius": 16,
 				    "maxProjectiles": 32,
 				    "maxDodgingMobs": 8
+				  },
+				  "breach": {
+				    "enabled": true,
+				    "breachLeaderRadius": 16,
+				    "breachLeaderRadiusHigh": 24,
+				    "breachMinGroup": 3,
+				    "breachGroupRadius": 8,
+				    "breachRadius": 6,
+				    "breachRadiusHigh": 8,
+				    "breachMaxBlastResistance": 3.0,
+				    "breachMaxBlastResistanceHigh": 6.0,
+				    "breachSpeed": 1.1,
+				    "breachLevels": [2, 3],
+				    "breachCheckTicks": 20,
+				    "breachQueryRadius": 24,
+				    "maxAffectedCreepers": 8,
+				    "breachLastSeenSeconds": 30
 				  }
 				}
 				""", text);
@@ -742,7 +759,8 @@ class ConfigLoaderTest {
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
-				"sunShelter", "safePathing", "threat", "kiting", "ambush", "coverApproach", "flank", "packHunt", "dodge"),
+				"sunShelter", "safePathing", "threat", "kiting", "ambush", "coverApproach", "flank", "packHunt", "dodge",
+				"breach"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

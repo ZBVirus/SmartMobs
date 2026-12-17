@@ -33,6 +33,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.cover.CoverRules.Candidate;
@@ -298,7 +299,7 @@ public final class CoverManager {
 			return;
 		}
 		UUID id = monster.getUUID();
-		if (state.active.containsKey(id)) {
+		if (state.active.containsKey(id) || BreachManager.isBreaching(monster)) {
 			return;
 		}
 		String typeId = EntityType.getKey(monster.getType()).toString();
