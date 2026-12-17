@@ -464,6 +464,12 @@ class ConfigLoaderTest {
 				    "fleeCheckTicks": 20,
 				    "fleeLevels": [2, 3],
 				    "maxAffectedAnimals": 16
+				  },
+				  "herdAlarm": {
+				    "enabled": true,
+				    "herdAlarmRadius": 12,
+				    "herdAlarmMax": 8,
+				    "herdAlarmCooldownTicks": 100
 				  }
 				}
 				""", text);
@@ -477,7 +483,7 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee"), SCHEMA.groups());
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm"), SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
 		assertTrue(defaults.get(ConfigOptions.REVENGE_ENABLED));
@@ -516,6 +522,44 @@ class ConfigLoaderTest {
 		assertEquals("fleeCheckTicks", ConfigOptions.FLEE_CHECK_TICKS.key());
 		assertEquals("waryPlayerRadiusHigh", ConfigOptions.WARY_PLAYER_RADIUS_HIGH.key());
 		assertEquals("fleeLevels", ConfigOptions.FLEE_LEVELS.key());
+	}
+
+	@Test
+	void theHerdAlarmOptionsHaveTheDocumentedDefaultsAndRanges() {
+		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
+
+		assertTrue(defaults.get(ConfigOptions.HERD_ALARM_ENABLED));
+		assertEquals(12, defaults.get(ConfigOptions.HERD_ALARM_RADIUS));
+		assertEquals(8, defaults.get(ConfigOptions.HERD_ALARM_MAX));
+		assertEquals(100, defaults.get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS));
+
+		assertEquals("herdAlarm", ConfigOptions.HERD_ALARM_ENABLED.group());
+		assertEquals("herdAlarmRadius", ConfigOptions.HERD_ALARM_RADIUS.key());
+		assertEquals(1, ConfigOptions.HERD_ALARM_RADIUS.min());
+		assertEquals(64, ConfigOptions.HERD_ALARM_RADIUS.max());
+		assertEquals("herdAlarmMax", ConfigOptions.HERD_ALARM_MAX.key());
+		assertEquals(1, ConfigOptions.HERD_ALARM_MAX.min());
+		assertEquals(128, ConfigOptions.HERD_ALARM_MAX.max());
+		assertEquals("herdAlarmCooldownTicks", ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.key());
+		assertEquals(1, ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.min());
+		assertEquals(1200, ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.max());
+	}
+
+	@Test
+	void herdAlarmOptionsThatAreOutOfRangeAreCorrectedAndValidOnesRead() throws Exception {
+		writeDefaultsChanged(
+				"herdAlarm.enabled", "false",
+				"herdAlarm.herdAlarmRadius", "99",
+				"herdAlarm.herdAlarmMax", "0",
+				"herdAlarm.herdAlarmCooldownTicks", "5000");
+
+		LoadResult corrected = ConfigLoader.load(file(), SCHEMA);
+
+		assertEquals(3, corrected.config().correctionCount());
+		assertFalse(corrected.config().get(ConfigOptions.HERD_ALARM_ENABLED));
+		assertEquals(64, corrected.config().get(ConfigOptions.HERD_ALARM_RADIUS), "clamped to the maximum");
+		assertEquals(1, corrected.config().get(ConfigOptions.HERD_ALARM_MAX), "clamped to the minimum");
+		assertEquals(1200, corrected.config().get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS), "clamped to the maximum");
 	}
 
 	@Test

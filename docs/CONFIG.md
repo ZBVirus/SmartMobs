@@ -44,6 +44,12 @@ The file as it is created:
     "fleeCheckTicks": 20,
     "fleeLevels": [2, 3],
     "maxAffectedAnimals": 16
+  },
+  "herdAlarm": {
+    "enabled": true,
+    "herdAlarmRadius": 12,
+    "herdAlarmMax": 8,
+    "herdAlarmCooldownTicks": 100
   }
 }
 ```
@@ -160,6 +166,17 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 | `fleeLevels` | The lowest pressure level of each active step, in order: the base behaviour, then the wider `waryPlayerRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[2, 3]` |
 | `maxAffectedAnimals` | Cap on the number of new animals evaluated around one player in one check. Animals already fleeing are re-evaluated separately. | 1 to 128 | `16` |
 
+### Herd alarm
+
+The group is `herdAlarm`. The mechanic is described in [MECHANICS.md 4.8](MECHANICS.md#48-animals-spread-the-alarm). It is implemented in this build: when an animal starts to flee, other animals of the same entity type within `herdAlarmRadius` are alarmed too, even through a wall, because the alarm is a signal from a herd-mate rather than knowledge of the threat. Only a real flee start alarms: an animal that is itself only alarmed never alarms others, so there is no chain and a stampede cannot spread beyond one radius around the animal that saw the threat. A herd-mate is left alone if it is already fleeing, leashed, riding or ridden, in love, running a vanilla panic or avoid goal, or still inside its `herdAlarmCooldownTicks` cooldown. At most `herdAlarmMax` are alarmed per alarm, nearest first. An alarmed animal flees from the threat position of the animal that alarmed it, with the same escape point and normal flee stop rules, and keeps the pressure level of the animal that alarmed it. The alarm runs at the pressure levels at which flee runs (the second entry of `fleeLevels` and above), since it is part of flee; its in-world reason is the herd: an animal bolts when its herd-mates bolt. With `enabled` false, or with flee off, the alarm does nothing and flee works as it does without it.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the herd alarm runs when an animal starts to flee. | `true` or `false` | `true` |
+| `herdAlarmRadius` | Radius in blocks around the fleeing animal in which herd-mates of the same entity type are alarmed. Distance only; a wall does not block the alarm. | 1 to 64 | `12` |
+| `herdAlarmMax` | Cap on the number of herd-mates one flee start may alarm, nearest first. | 1 to 128 | `8` |
+| `herdAlarmCooldownTicks` | How long an animal must wait, in server ticks, before it can be alarmed again. 20 ticks are one second. | 1 to 1200 | `100` |
+
 ## Adding an option
 
 1. Add a constant to `ConfigOptions` in `src/main/java/io/github/zbvirus/smartmobs/config/`, in the mechanic's group. The type of the constant decides how the value is read, written and validated: a boolean, an integer, a decimal or a list of integers, each with its default and, for numbers, its range.
@@ -173,6 +190,8 @@ The file is read twice at most per server session: once when the server has star
 `levelRefreshTicks` bounds the cost of the pressure level. The level of one mob is computed when a mechanic asks for it and at most once per `levelRefreshTicks`: four small reads at the mob's position and one lookup of the structure references of the mob's chunk. No mob has its level computed unless a mechanic asks for it.
 
 `fleeCheckTicks` bounds the cost of flee. On each check, for each player, one entity query looks for animals in a box of `max(passiveFleeRadius, waryPlayerRadius, waryPlayerRadiusHigh)` blocks around the player, and at most `maxAffectedAnimals` of the nearest are evaluated. For each evaluated animal, up to one monster query and one player query within the trigger radius (or `fleeStopDistance` while it is already fleeing) are made, capped by `maxAffectedAnimals` nearest candidates, plus one line-of-sight check per candidate. Animals already fleeing are re-evaluated from a small active set. The cost grows with the number of players and the animals near them, not with the number of loaded animals; no goals are added to mobs.
+
+The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates. It never runs from an alarm start (an alarmed animal does not chain), and alarmed animals are not evaluated again in the same pass. In one pass at most `maxAffectedAnimals` per player can start a flee, so the worst case is one such query per new flee start, at most `maxAffectedAnimals` queries per player per `fleeCheckTicks`, each affecting at most `herdAlarmMax` animals. There is no per-tick work.
 
 ## Code
 

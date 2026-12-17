@@ -29,6 +29,7 @@ public final class MobMemory {
 	private int placeTier = NO_LEVEL;
 	private long levelTime;
 	private long nextRetreatStart;
+	private long nextAlarmTime;
 	private boolean leader;
 
 	/**
@@ -169,6 +170,29 @@ public final class MobMemory {
 	 */
 	public boolean retreatAllowed(long now) {
 		return now >= nextRetreatStart;
+	}
+
+	/**
+	 * Sets the earliest game time at which the mob may be alarmed again.
+	 *
+	 * @param time the game time
+	 */
+	public void setNextAlarmTime(long time) {
+		this.nextAlarmTime = checkTime(time);
+	}
+
+	/** The earliest game time at which the mob may be alarmed again. */
+	public long nextAlarmTime() {
+		return nextAlarmTime;
+	}
+
+	/**
+	 * Whether the mob may be alarmed now.
+	 *
+	 * @param now the current game time
+	 */
+	public boolean alarmAllowed(long now) {
+		return now >= nextAlarmTime;
 	}
 
 	/** Sets whether the mob is a leader: a mob that the others of its kind follow. */

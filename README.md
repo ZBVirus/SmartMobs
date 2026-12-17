@@ -23,13 +23,19 @@ The mod should not make the game too easy or too hard. Difficulty has two axes t
 
 ## Current state
 
-This repository has its configuration, the foundation shared by the mechanics and the first mechanic, flee, in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, and runs flee. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
+This repository has its configuration, the foundation shared by the mechanics, flee and the herd alarm in place. It builds, runs unit tests and starts a real server with the mod loaded. On that server it creates `config/smartmobs.json` with the mod's options, keeps one memory record for each mob a mechanic asks about, computes the pressure level of a mob from its place and the world's game day, runs flee and lets a fleeing animal alarm its herd. The other mechanics are not implemented yet, so their `enabled` options switch nothing yet, and nothing has been playtested. The planned mechanics are graded in [`docs/MECHANICS.md`](docs/MECHANICS.md), and [`docs/TOP-10.md`](docs/TOP-10.md) gives the suggested order of work.
 
 ### Flee
 
 The `flee` package runs the first mechanic, described in [MECHANICS.md 3.4](docs/MECHANICS.md#34-flee). Passive animals (`Animal`) flee from a threat they can see: a remembered attacker within `passiveFleeRadius`, the nearest monster within `passiveFleeRadius`, or a player within `waryPlayerRadius` who is sprinting or holding a sword or axe in the main hand. Leashed animals, animals riding or being ridden, and animals in love are skipped, a tamed animal does not treat its owner as a threat (tamed horses as well as `TamableAnimal`), and an animal whose vanilla panic or avoid goal is already running is left alone. The escape point is `fleeDistance` blocks from the threat on the line from the threat through the animal (or one block further from the threat when it is already at least that far away), and the animal is moved through its own navigation at the `fleeSpeed` multiplier; no attribute is changed and no sound is played. A flee lasts at least `minFleeTicks`, keeps going while a visible threat stays within `fleeStopDistance`, and stops when the threat is farther away. Nothing happens at pressure level 1; level 2 and up is the base behaviour and level 3 and up uses `waryPlayerRadiusHigh`.
 
 To keep the cost bounded and survive chunk unloads, the mechanic adds no goals to mobs. On every `fleeCheckTicks` it works from the players: for each player it queries the animals in a bounded box around the player and evaluates the nearest up to `maxAffectedAnimals`, and animals that are already fleeing are re-evaluated from a small active set on the same interval. Each evaluated animal queries monsters and players in its trigger radius (or the stop distance while fleeing) and checks line of sight with vanilla's `hasLineOfSight`. The level is taken when a flee starts and kept until it ends. The worst case is one bounded animal query per player per interval, with at most `maxAffectedAnimals` evaluations and one bounded monster and player query per evaluation; the cost grows with the number of players and the animals near them, not with the number of loaded animals. The flee options are documented in [docs/CONFIG.md](docs/CONFIG.md#flee).
+
+### Herd alarm
+
+The `herdAlarm` group adds the mechanic described in [MECHANICS.md 4.8](docs/MECHANICS.md#48-animals-spread-the-alarm). When an animal starts to flee (a START, not a continuation), the animals of the same entity type within `herdAlarmRadius` of it are alarmed, even through walls, because the alarm is a signal from a herd-mate and checks distance only. At most `herdAlarmMax` are alarmed per alarm, nearest first. Animals already fleeing, leashed, riding or ridden, in love, running a vanilla panic or avoid goal, or still inside their `herdAlarmCooldownTicks` cooldown are left alone. An alarmed animal flees from the threat position of the animal that alarmed it, with the same escape point and stop rules as a normal flee, and keeps the alarming animal's pressure level; it never alarms others itself, so a stampede does not chain beyond one radius around the animal that saw the threat. The alarm runs at the pressure levels where flee runs (the second entry of `fleeLevels` and above), with the herd as its in-world reason. The options are documented in [docs/CONFIG.md](docs/CONFIG.md#herd-alarm).
+
+Cost, worst case: one bounded entity query of `herdAlarmRadius` per flee start, affecting at most `herdAlarmMax` animals. A pass can start at most `maxAffectedAnimals` new flees per player, so at most that many alarm queries per player per `fleeCheckTicks`. Alarmed animals are marked evaluated and cannot start an alarm, and there is no per-tick work.
 
 ### Memory and difficulty
 
@@ -135,11 +141,16 @@ src/main/java/io/github/zbvirus/smartmobs/
         FleeAction.java           What one pass decided for an animal
         ThreatCandidate.java      One possible threat with its facts, such as line of sight
         ThreatKind.java           Remembered attacker, monster or player
+        HerdAlarm.java            The server-side alarm query around a flee start
+        HerdAlarmRules.java       The pure herd alarm rules: eligibility, nearest-first cap, state
+        HerdAlarmTuning.java      The herd alarm options of one pass, without Minecraft classes
+        AlarmCandidate.java       One possible herd-mate with the facts the alarm rules need
 src/main/resources/fabric.mod.json
 src/test/java/                   Unit tests (JUnit 5, no server needed), including the pure
-                                  flee rules in flee/FleeRulesTest
+                                  flee rules in flee/FleeRulesTest and the herd alarm rules in
+                                  flee/HerdAlarmRulesTest
 src/gametest/                    Game tests and their own fabric.mod.json, including
-                                  FleeGameTest
+                                  FleeGameTest and HerdAlarmGameTest
 src/gametest/resources/data/     The test environments of the game tests, such as a fixed
                                   time of day
 docs/                            Design documents and the config reference, listed under Design documents

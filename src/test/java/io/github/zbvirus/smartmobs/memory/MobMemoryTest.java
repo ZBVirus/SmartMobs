@@ -38,6 +38,8 @@ class MobMemoryTest {
 		assertEquals(0, memory.levelTime());
 		assertTrue(memory.levelExpired(0, 200));
 		assertTrue(memory.retreatAllowed(0));
+		assertEquals(0, memory.nextAlarmTime());
+		assertTrue(memory.alarmAllowed(0));
 		assertFalse(memory.leader());
 	}
 
@@ -119,6 +121,7 @@ class MobMemoryTest {
 		assertThrows(IllegalArgumentException.class, () -> memory.rememberLastSeen(POSITION, bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.storeLevel(1, 1, bad));
 		assertThrows(IllegalArgumentException.class, () -> memory.setNextRetreatStart(bad));
+		assertThrows(IllegalArgumentException.class, () -> memory.setNextAlarmTime(bad));
 	}
 
 	static Stream<Long> negativeNumbers() {
@@ -189,6 +192,17 @@ class MobMemoryTest {
 		assertFalse(memory.retreatAllowed(499));
 		assertTrue(memory.retreatAllowed(500));
 		assertEquals(500, memory.nextRetreatStart());
+	}
+
+	@Test
+	void theNextAlarmTimeGatesTheAlarm() {
+		MobMemory memory = new MobMemory();
+		assertTrue(memory.alarmAllowed(0), "a mob that was never alarmed may be alarmed");
+
+		memory.setNextAlarmTime(500);
+		assertFalse(memory.alarmAllowed(499));
+		assertTrue(memory.alarmAllowed(500));
+		assertEquals(500, memory.nextAlarmTime());
 	}
 
 	@Test

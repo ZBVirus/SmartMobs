@@ -135,7 +135,8 @@ public final class FleeRules {
 		ThreatCandidate threat = chosen.orElse(null);
 		if (threat != null) {
 			Destination destination = destination(animalX, animalZ, threat.x(), threat.z(), tuning.fleeDistance());
-			next = new FleeState(state.level(), state.startedAt(), state.minEndTime(), destination.x(), destination.z());
+			next = new FleeState(state.level(), state.startedAt(), state.minEndTime(), destination.x(), destination.z(),
+					state.alarmed());
 		}
 
 		return FleeAction.continueFlee(next, threat);
