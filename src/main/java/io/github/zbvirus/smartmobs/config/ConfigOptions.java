@@ -285,7 +285,20 @@ public final class ConfigOptions {
 			List.of(3, 4), 1, 4, 2, true);
 	public static final ConfigOption.Int THREAT_CHECK_TICKS = new ConfigOption.Int("threat", "threatCheckTicks", 20, 2, 200);
 	public static final ConfigOption.Int MAX_ASSESSED_MONSTERS = new ConfigOption.Int("threat", "maxAssessedMonsters", 16, 1,
-			128);
+128);
+
+	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
+	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
+	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
+	public static final ConfigOption.Int RANGED_MAX_DISTANCE_HIGH = new ConfigOption.Int("kiting", "rangedMaxDistanceHigh", 16, 1,
+			64);
+	public static final ConfigOption.Decimal RANGED_KITE_SPEED = new ConfigOption.Decimal("kiting", "rangedKiteSpeed", 1.1,
+			0.5, 3.0);
+	public static final ConfigOption.IntList KITING_LEVELS = new ConfigOption.IntList("kiting", "kitingLevels",
+			List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.Int KITING_CHECK_TICKS = new ConfigOption.Int("kiting", "kitingCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int MAX_AFFECTED_ARCHERS = new ConfigOption.Int("kiting", "maxAffectedArchers", 16, 1,
+128);
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
@@ -350,6 +363,9 @@ public final class ConfigOptions {
 					THREAT_HESITATION_TICKS, THREAT_BACK_OFF_TICKS, THREAT_BACK_OFF_DISTANCE, THREAT_COOLDOWN_TICKS,
 					THREAT_ALLY_RADIUS, THREAT_ASSESS_RADIUS, THREAT_ASSESS_RADIUS_HIGH, THREAT_LEVELS,
 					THREAT_CHECK_TICKS, MAX_ASSESSED_MONSTERS)
+			.group("kiting")
+			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
+					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
 			.build();
 
 	private ConfigOptions() {
