@@ -30,7 +30,6 @@ public final class MobMemory {
 	private long levelTime;
 	private long nextRetreatStart;
 	private long nextAlarmTime;
-	private long nextAlertSoundTime;
 	private int grudgeLevel;
 	private long grudgeAgeStep;
 
@@ -229,29 +228,6 @@ public final class MobMemory {
 	/** The age step taken when the current grudge started, or 0 if it has none. */
 	public long grudgeAgeStep() {
 		return grudgeAgeStep;
-	}
-
-	/**
-	 * Sets the earliest game time at which the mob, as a leader, may play its alert sound again.
-	 *
-	 * @param time the game time
-	 */
-	public void setNextAlertSoundTime(long time) {
-		this.nextAlertSoundTime = checkTime(time);
-	}
-
-	/** The earliest game time at which the mob may play its alert sound again. */
-	public long nextAlertSoundTime() {
-		return nextAlertSoundTime;
-	}
-
-	/**
-	 * Whether the mob may play its alert sound now.
-	 *
-	 * @param now the current game time
-	 */
-	public boolean alertSoundAllowed(long now) {
-		return now >= nextAlertSoundTime;
 	}
 
 	/**

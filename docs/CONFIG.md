@@ -47,8 +47,7 @@ The file as it is created:
     "maxReinforcementsNoLeader": 2,
     "leaderChance": 0.05,
     "leaderChanceMax": 0.3,
-    "mixedGroupsFromStage": 3,
-    "reinforcementAlertSoundCooldownTicks": 40
+    "mixedGroupsFromStage": 3
   },
   "retreat": {
     "enabled": true,
@@ -100,6 +99,11 @@ The file as it is created:
     "giveUpCheckTicks": 20,
     "giveUpTrackingRadius": 64,
     "maxTrackedMobs": 32
+  },
+  "alarmSounds": {
+    "enabled": true,
+    "alarmSoundVolume": 1.0,
+    "alarmSoundCooldownTicks": 40
   }
 }
 ```
@@ -193,7 +197,7 @@ The group is `revenge`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 
 The group is `reinforcements`. The mechanic is described in [MECHANICS.md](MECHANICS.md#32-reinforcements). It is implemented in this build: when a living mob is hit by a living attacker, nearby mobs within `reinforcementRadius` of the victim may be alerted. The alert runs at the pressure level the victim had at the hit, and the world's age step is taken at the same moment. Monsters of the same type are alerted even without a leader, with `reinforcementChanceNoLeader` and up to `maxReinforcementsNoLeader`. With a living leader within the radius (of any type; only a zombie can be a leader) the chance is `reinforcementChance` and the cap `maxReinforcements`, and at the second entry of `reinforcementsLevels` and above the high chance and cap apply, growing with the age step toward `reinforcementChanceMax` and `maxReinforcementsMax`. From world stage `mixedGroupsFromStage` and with a leader within the radius, the alert reaches monsters of every type within the radius, not only the same type. Animals alert at the first entry of `fleeLevels` (1 by default) and above, need no leader and stay same-type. Each candidate is shuffled and gets its own roll against the chance. Monsters do nothing at level 1, and a type listed in `revenge.skippedTypes` is never alerted and never alerts others.
 
-A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works, keeping the age step taken at the hit. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, the nearest living leader within the radius plays its own vanilla ambient sound at normal volume, at most once per `reinforcementAlertSoundCooldownTicks`; killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
+A monster with no target, a valid attacker (the same validity rule as revenge, including no creative or spectator players) and line of sight targets the attacker at once; otherwise it only remembers the attacker and its last position, and revenge can re-acquire it when it sees the attacker. An alerted monster is registered with revenge so that later re-acquisition works, keeping the age step taken at the hit. Animals only remember the attacker, and flee does the rest. An alerted mob never alerts others, so there is no chain reaction. If at least one monster is alerted, the nearest living leader within the radius plays its own vanilla ambient sound through the alarm sound rules in [Alarm sounds](#alarm-sounds) (the `alarmSounds` group, shared cooldown and master switch); killing a leader stops it enabling new alerts, while mobs already alerted keep their target.
 
 A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPiglin` and whose `SPAWN_REINFORCEMENTS_CHANCE` attribute has the `minecraft:leader_zombie_bonus` modifier. The game adds the modifier, with a max health modifier of the same id, when its own roll makes a leader; the modifiers are saved with the mob. The mod never names mobs, and a custom name never makes a leader; a mob named by an earlier build is an ordinary named mob. As the exception to rule 1 in the design principles, when a zombie (including a husk, drowned or zombie villager) spawns fresh at the first entry of `reinforcementsLevels` or above, on Normal or Hard difficulty (never on Easy), and the game did not already make it a leader, the mod rolls the extra chance `min(leaderChanceMax, leaderChance * ageStep)` at the world's age step. On success it applies the same two attribute modifiers with the same id and the same random ranges, sets the mob to break doors and sets its health to the maximum. A new world has age step 0 and so gets only the game's own leaders; a mob loaded from disk is never rolled again. Animals never have leaders.
 
@@ -213,9 +217,18 @@ A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPig
 | `leaderChance` | Base extra chance that a fresh zombie spawn at the first entry of `reinforcementsLevels` or above becomes a leader, multiplied by the world's age step. | 0.0 to 1.0 | `0.05` |
 | `leaderChanceMax` | Cap on the extra leader chance as the world ages. | 0.0 to 1.0 | `0.30` |
 | `mixedGroupsFromStage` | World stage from which a leader within the radius lets a monster alert reach monsters of every type, not only the same type. | 1 to 4 | `3` |
-| `reinforcementAlertSoundCooldownTicks` | Minimum time between two alert sounds played by one leader, in server ticks. 20 ticks are one second. | 0 to 1200 | `40` |
 
 Reinforcements also uses `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there is never alerted and never alerts others, and is never made a leader. A list of its own is not added. The default includes `minecraft:zombified_piglin`, because it is neutral and its anger works differently.
+
+### Alarm sounds
+
+The group is `alarmSounds`. The mechanic is described in [MECHANICS.md](MECHANICS.md#418-alarm-calls-you-can-hear) (section 4.18). It is implemented in this build: alarm sounds are feedback that make the herd alarm and the leader alert readable. No new sound file is added; the mob plays its own vanilla ambient sound from its position at the configured volume and its normal voice pitch, server-side only. When an animal starts a herd alarm, the animal that saw the threat plays its sound; each chain pass plays at most one sound, from the newly alarmed animal nearest the threat; when reinforcements alert monsters and a living leader is present, the leader plays its sound. One shared per-server cooldown of `alarmSoundCooldownTicks` gates every alarm sound together, so a sound fewer ticks after any other alarm sound is skipped. The mechanic has no pressure level of its own: it follows the behaviours that trigger it, and turning it off changes no behaviour. It changes no mob stat or ability and adds one sound event per alert or alarm pass when the cooldown allows it, with no queries and no per-tick work.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether alarm sounds play at all. When false, no alarm sound plays, including the leader's alert sound; the behaviours (alerts, alarms, fleeing) are unchanged. | `true` or `false` | `true` |
+| `alarmSoundVolume` | Volume passed to the mob's own vanilla ambient sound. A volume of 0 effectively turns the sound off. | 0.0 to 4.0 | `1.0` |
+| `alarmSoundCooldownTicks` | Shared per-server minimum time between any two alarm sounds (leader alert, herd alarm start and chain pass), in server ticks. 20 ticks are one second. | 1 to 400 | `40` |
 
 ### Retreat
 

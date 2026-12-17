@@ -74,8 +74,6 @@ public final class ConfigOptions {
 			0.30, 0.0, 1.0);
 	public static final ConfigOption.Int MIXED_GROUPS_FROM_STAGE = new ConfigOption.Int("reinforcements",
 			"mixedGroupsFromStage", 3, 1, 4);
-	public static final ConfigOption.Int REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
-			"reinforcementAlertSoundCooldownTicks", 40, 0, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
 	public static final ConfigOption.Bool RETREAT_TRY_TO_HIDE = new ConfigOption.Bool("retreat", "tryToHide", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
@@ -138,6 +136,12 @@ public final class ConfigOptions {
 			1, 64);
 	public static final ConfigOption.Int MAX_TRACKED_MOBS = new ConfigOption.Int("giveUp", "maxTrackedMobs", 32, 1, 128);
 
+	public static final ConfigOption.Bool ALARM_SOUNDS_ENABLED = new ConfigOption.Bool("alarmSounds", "enabled", true);
+	public static final ConfigOption.Decimal ALARM_SOUND_VOLUME = new ConfigOption.Decimal("alarmSounds",
+			"alarmSoundVolume", 1.0, 0.0, 4.0);
+	public static final ConfigOption.Int ALARM_SOUND_COOLDOWN_TICKS = new ConfigOption.Int("alarmSounds",
+			"alarmSoundCooldownTicks", 40, 1, 400);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -150,7 +154,7 @@ public final class ConfigOptions {
 			.add(REINFORCEMENTS_ENABLED, REINFORCEMENT_RADIUS, REINFORCEMENT_CHANCE, MAX_REINFORCEMENTS,
 					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, REINFORCEMENT_CHANCE_MAX,
 					MAX_REINFORCEMENTS_MAX, REINFORCEMENT_CHANCE_NO_LEADER, MAX_REINFORCEMENTS_NO_LEADER, LEADER_CHANCE,
-					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE, REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS)
+					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE)
 			.group("retreat")
 			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
@@ -166,6 +170,8 @@ public final class ConfigOptions {
 			.add(GIVE_UP_ENABLED, GIVE_UP_SECONDS, GIVE_UP_DISTANCE, GIVE_UP_SECONDS_HIGH, GIVE_UP_DISTANCE_HIGH,
 					GIVE_UP_SECONDS_MAX, GIVE_UP_DISTANCE_MAX, GIVE_UP_LEVELS, GIVE_UP_COOLDOWN_TICKS,
 					GIVE_UP_CHECK_TICKS, GIVE_UP_TRACKING_RADIUS, MAX_TRACKED_MOBS)
+			.group("alarmSounds")
+			.add(ALARM_SOUNDS_ENABLED, ALARM_SOUND_VOLUME, ALARM_SOUND_COOLDOWN_TICKS)
 			.build();
 
 	private ConfigOptions() {

@@ -471,8 +471,7 @@ class ConfigLoaderTest {
 				    "maxReinforcementsNoLeader": 2,
 				    "leaderChance": 0.05,
 				    "leaderChanceMax": 0.3,
-				    "mixedGroupsFromStage": 3,
-				    "reinforcementAlertSoundCooldownTicks": 40
+				    "mixedGroupsFromStage": 3
 				  },
 				  "retreat": {
 				    "enabled": true,
@@ -524,6 +523,11 @@ class ConfigLoaderTest {
 				    "giveUpCheckTicks": 20,
 				    "giveUpTrackingRadius": 64,
 				    "maxTrackedMobs": 32
+				  },
+				  "alarmSounds": {
+				    "enabled": true,
+				    "alarmSoundVolume": 1.0,
+				    "alarmSoundCooldownTicks": 40
 				  }
 				}
 				""", text);
@@ -537,7 +541,7 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp"),
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp", "alarmSounds"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
@@ -579,7 +583,6 @@ class ConfigLoaderTest {
 		assertEquals(3, defaults.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE));
 		assertEquals(1, ConfigOptions.MIXED_GROUPS_FROM_STAGE.min());
 		assertEquals(4, ConfigOptions.MIXED_GROUPS_FROM_STAGE.max());
-		assertEquals(40, defaults.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
 
 		assertEquals("reinforcements", ConfigOptions.REINFORCEMENT_RADIUS.group());
 		assertEquals("reinforcementRadius", ConfigOptions.REINFORCEMENT_RADIUS.key());
@@ -597,9 +600,6 @@ class ConfigLoaderTest {
 		assertEquals("mixedGroupsFromStage", ConfigOptions.MIXED_GROUPS_FROM_STAGE.key());
 		assertEquals("reinforcementChanceMax", ConfigOptions.REINFORCEMENT_CHANCE_MAX.key());
 		assertEquals("maxReinforcementsMax", ConfigOptions.MAX_REINFORCEMENTS_MAX.key());
-		assertEquals("reinforcementAlertSoundCooldownTicks", ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.key());
-		assertEquals(0, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.min());
-		assertEquals(1200, ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS.max());
 	}
 
 	@Test
@@ -618,13 +618,12 @@ class ConfigLoaderTest {
 				"reinforcements.maxReinforcementsMax", "200",
 				"reinforcements.reinforcementChanceNoLeader", "-0.1",
 				"reinforcements.maxReinforcementsNoLeader", "0",
-				"reinforcements.mixedGroupsFromStage", "5",
-				"reinforcements.reinforcementAlertSoundCooldownTicks", "5000");
+				"reinforcements.mixedGroupsFromStage", "5");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
 		SmartMobsConfig config = result.config();
-		assertEquals(14, config.correctionCount());
+		assertEquals(13, config.correctionCount());
 		assertFalse(config.get(ConfigOptions.REINFORCEMENTS_ENABLED));
 		assertEquals(64, config.get(ConfigOptions.REINFORCEMENT_RADIUS), "clamped to the maximum");
 		assertEquals(1.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE), "clamped to the maximum");
@@ -639,7 +638,6 @@ class ConfigLoaderTest {
 		assertEquals(0.0, config.get(ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER), "clamped to the minimum");
 		assertEquals(1, config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER), "clamped to the minimum");
 		assertEquals(4, config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE), "clamped to the maximum");
-		assertEquals(1200, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS), "clamped to the maximum");
 	}
 
 	@Test
@@ -658,8 +656,7 @@ class ConfigLoaderTest {
 				"reinforcements.maxReinforcementsMax", "16",
 				"reinforcements.reinforcementChanceNoLeader", "0.4",
 				"reinforcements.maxReinforcementsNoLeader", "3",
-				"reinforcements.mixedGroupsFromStage", "2",
-				"reinforcements.reinforcementAlertSoundCooldownTicks", "80");
+				"reinforcements.mixedGroupsFromStage", "2");
 
 		LoadResult result = ConfigLoader.load(file(), SCHEMA);
 
@@ -679,7 +676,6 @@ class ConfigLoaderTest {
 		assertEquals(0.4, config.get(ConfigOptions.REINFORCEMENT_CHANCE_NO_LEADER));
 		assertEquals(3, config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER));
 		assertEquals(2, config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE));
-		assertEquals(80, config.get(ConfigOptions.REINFORCEMENT_ALERT_SOUND_COOLDOWN_TICKS));
 	}
 
 	@Test

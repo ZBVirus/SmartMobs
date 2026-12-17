@@ -34,6 +34,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.alarm.AlarmSoundRules;
+import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
@@ -155,6 +157,8 @@ public final class FleeManager {
 			return;
 		}
 
+		List<Animal> newlyAlarmed = new ArrayList<>();
+		List<Double> newlyAlarmedDistances = new ArrayList<>();
 		for (Map.Entry<UUID, Pending> entry : pending.entrySet()) {
 			Active active = state.active.get(entry.getKey());
 			if (active == null) {
@@ -174,7 +178,16 @@ public final class FleeManager {
 				mate.getNavigation().moveTo(next.state().targetX(), mate.getY(), next.state().targetZ(), tuning.fleeSpeed());
 				evaluated.add(mateId);
 				state.pending.put(mateId, new Pending(alarm.threatEye()));
+				newlyAlarmed.add(mate);
+				newlyAlarmedDistances.add(mate.position().distanceToSqr(alarm.threatEye()));
 			}
+		}
+
+		// At most one chain sound per pass, from the newly alarmed animal nearest the threat.
+		if (!newlyAlarmed.isEmpty()) {
+			double[] distances = newlyAlarmedDistances.stream().mapToDouble(Double::doubleValue).toArray();
+			int nearest = AlarmSoundRules.nearestToThreat(distances);
+			AlarmSounds.play(newlyAlarmed.get(nearest), now);
 		}
 	}
 
@@ -248,7 +261,8 @@ public final class FleeManager {
 
 	private static void spreadAlarm(Animal animal, FleeAction action, ServerState state, FleeTuning tuning,
 			HerdAlarmTuning herdTuning, long now, Set<UUID> evaluated) {
-		if (!HerdAlarmRules.startsAlarm(action, herdTuning.baseLevel())) {
+		boolean startsAlarm = HerdAlarmRules.startsAlarm(action, herdTuning.baseLevel());
+		if (!AlarmSoundRules.sourceSpeaks(herdTuning.enabled(), startsAlarm)) {
 			return;
 		}
 
@@ -256,6 +270,8 @@ public final class FleeManager {
 			return;
 		}
 		Vec3 threatEye = threatEye(level, action.threat());
+		// The animal that saw the threat plays its own vanilla ambient sound as the herd alarm starts.
+		AlarmSounds.play(animal, now);
 		List<HerdAlarm.Alarmed> alarmed = HerdAlarm.spread(animal, action.state(), action.threat(), threatEye,
 				herdTuning, tuning, now, state.active.keySet());
 		for (HerdAlarm.Alarmed next : alarmed) {

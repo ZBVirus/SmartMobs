@@ -67,6 +67,46 @@ public class HerdAlarmGameTest {
 				});
 	}
 
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 900)
+	public void herdAlarmAtLevelTwoRunsWithAlarmSoundsEnabled(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		ConfigTestLock.acquire(context, () -> {
+			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
+			String original = null;
+			try {
+				original = Files.readString(file, StandardCharsets.UTF_8);
+				setAlarmSoundsEnabled(context, file, true);
+				Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+				Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
+				buildWallAt(context, 3);
+				Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
+				spawnUnarmedPlayer(context, firstCow, 3, 3);
+				context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
+
+				double startDistance = secondCow.distanceTo(zombie);
+				finishLater(context, 100, file, original, () -> {
+					context.assertTrue(secondCow.distanceTo(zombie) > startDistance + 0.5,
+							"The herd alarm should still run with alarm sounds enabled and without an error");
+				});
+			} catch (Throwable e) {
+				try {
+					if (original != null) {
+						restoreConfig(context, file, original);
+					}
+				} finally {
+					ConfigTestLock.release();
+				}
+				if (e instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (e instanceof Error error) {
+					throw error;
+				}
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
 	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
 	public void animalStartingToFleeAtLevelOneDoesNotAlarmItsHerdMates(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
@@ -313,6 +353,13 @@ public class HerdAlarmGameTest {
 		level.updateSkyBrightness();
 		context.assertTrue(level.getOverworldClockTime() == clockTicks, "The clock should be at " + clockTicks + ", not "
 				+ level.getOverworldClockTime());
+	}
+
+	private static void setAlarmSoundsEnabled(GameTestHelper context, Path file, boolean enabled) throws IOException {
+		JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+		root.getAsJsonObject("alarmSounds").addProperty("enabled", enabled);
+		Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
+		reloadConfig(context);
 	}
 
 	private static void setHerdAlarmRadius(GameTestHelper context, Path file, int radius) throws IOException {

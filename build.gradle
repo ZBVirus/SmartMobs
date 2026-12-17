@@ -50,6 +50,8 @@ dependencies {
 }
 
 loom {
+	accessWidenerPath = file("src/main/resources/smartmobs.accesswidener")
+
 	// Keep the development server small enough for a 6 GB machine, and write a
 	// per-test report to build/reports/gametest.xml.
 	runs {

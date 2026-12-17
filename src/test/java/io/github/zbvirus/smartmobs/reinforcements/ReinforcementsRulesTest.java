@@ -19,14 +19,14 @@ import org.junit.jupiter.api.Test;
 class ReinforcementsRulesTest {
 	private static final ReinforcementsTuning TUNING = tuning(0, 1);
 	private static final ReinforcementsTuning DISABLED = new ReinforcementsTuning(false, 16, 0.75, 6, 0.9, 8, 1.0, 12,
-			0.5, 2, List.of(2, 3), 0.05, 0.30, 3, 40,
+			0.5, 2, List.of(2, 3), 0.05, 0.30, 3,
 			List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), 0, 1);
 	private static final UUID A = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID B = UUID.fromString("00000000-0000-0000-0000-000000000002");
 	private static final UUID C = UUID.fromString("00000000-0000-0000-0000-000000000003");
 
 	private static ReinforcementsTuning tuning(long ageStep, int worldStage) {
-		return new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3, 40,
+		return new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3,
 				List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), ageStep,
 				worldStage);
 	}
@@ -61,7 +61,7 @@ class ReinforcementsRulesTest {
 	@Test
 	void theStepsFollowTheConfiguredLevels() {
 		ReinforcementsTuning later = new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(3, 4),
-				0.05, 0.30, 3, 40, List.of(), List.of(2, 4), 0, 1);
+				0.05, 0.30, 3, List.of(), List.of(2, 4), 0, 1);
 
 		assertEquals(0, ReinforcementsRules.alertLevelForHit(2, "minecraft:zombie", true, false, later));
 		assertEquals(3, ReinforcementsRules.alertLevelForHit(3, "minecraft:zombie", true, false, later));
@@ -203,7 +203,7 @@ class ReinforcementsRulesTest {
 		assertTrue(tuning(3, 4).mixedGroupsActive());
 		assertTrue(tuning(0, 4).mixedGroupsActive(), "world stage 4 is past the default stage 3");
 		assertFalse(new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 4,
-				40, List.of(), List.of(1, 3), 0, 3).mixedGroupsActive(), "the configured stage 4 waits for stage 4");
+				List.of(), List.of(1, 3), 0, 3).mixedGroupsActive(), "the configured stage 4 waits for stage 4");
 	}
 
 	@Test
@@ -212,15 +212,6 @@ class ReinforcementsRulesTest {
 		assertFalse(ReinforcementsRules.targetsOnAlert(true, true, true), "a mob with a target only remembers");
 		assertFalse(ReinforcementsRules.targetsOnAlert(false, false, true), "an invalid attacker is not targeted");
 		assertFalse(ReinforcementsRules.targetsOnAlert(false, true, false), "line of sight is required to target");
-	}
-
-	@Test
-	void theLeaderSoundRespectsItsCooldown() {
-		assertTrue(ReinforcementsRules.playsAlertSound(true, true, 100, 100));
-		assertFalse(ReinforcementsRules.playsAlertSound(true, true, 99, 100), "one tick before the cooldown ends");
-		assertFalse(ReinforcementsRules.playsAlertSound(false, true, 100, 0), "no monster was alerted");
-		assertFalse(ReinforcementsRules.playsAlertSound(true, false, 100, 0), "no leader to play it");
-		assertEquals(140, ReinforcementsRules.nextAlertSoundTime(100, 40));
 	}
 
 	/** A random that keeps the candidate order and returns the given rolls in order. */

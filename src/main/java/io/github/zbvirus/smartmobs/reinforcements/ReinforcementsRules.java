@@ -150,14 +150,4 @@ public final class ReinforcementsRules {
 	public static boolean targetsOnAlert(boolean hasTarget, boolean attackerValid, boolean visible) {
 		return !hasTarget && attackerValid && visible;
 	}
-
-	/** Whether a leader plays its alert sound for this alert. */
-	public static boolean playsAlertSound(boolean reachedMonster, boolean leaderPresent, long now, long nextSoundTime) {
-		return reachedMonster && leaderPresent && now >= nextSoundTime;
-	}
-
-	/** The earliest time a leader may play its alert sound again after playing at {@code now}. */
-	public static long nextAlertSoundTime(long now, int cooldownTicks) {
-		return now + cooldownTicks;
-	}
 }
