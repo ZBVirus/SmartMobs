@@ -117,6 +117,18 @@ The file as it is created:
     "searchRequiresLineOfSight": true,
     "searchAttackPosition": true
   },
+  "patrol": {
+    "enabled": true,
+    "patrolRadius": 8,
+    "patrolRadiusHigh": 12,
+    "patrolPoints": 3,
+    "patrolDurationTicks": 200,
+    "patrolDurationTicksHigh": 400,
+    "patrolSpeed": 1.0,
+    "patrolWaypointPauseTicks": 20,
+    "patrolCooldownTicks": 200,
+    "patrolLevels": [3, 4]
+  },
   "numbers": {
     "enabled": true,
     "numbersRadius": 12,
@@ -362,6 +374,25 @@ The group is `search`. The mechanic is described in [MECHANICS.md 4.3](MECHANICS
 
 The search also uses `general.tickIntervalTicks` for its interval work and `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there never searches. A list of its own is not added.
 
+### Patrolling the last-seen area
+
+The group is `patrol`. The mechanic is described in [MECHANICS.md 4.21](MECHANICS.md#421-patrolling-the-last-seen-area). It is implemented in this build: after a search that ended by its duration without finding the target (`SearchEnd.FINISHED_NOT_FOUND`), a monster at the first entry of `patrolLevels` (3) or above patrols around the same last-seen position. It does not start when `enabled` is false, the type is in `revenge.skippedTypes`, the mob has a target, is retreating, is backing off, is in a giving-up cooldown, or is still in its `patrolCooldownTicks` cooldown. The patrol reuses the search's level, last-seen position and lost target; it keeps no second memory. It picks `patrolPoints` waypoints spaced evenly around the last-seen position at `patrolRadius` (`patrolRadiusHigh` at the second `patrolLevels` entry), starting on the side the monster came from and falling back to +X when the direction is unknown. The mob walks to each waypoint through its own navigation at the `patrolSpeed` multiplier (no attribute change), pauses `patrolWaypointPauseTicks` and turns its look control around on arrival, then goes on to the next, wrapping around the ring. The patrol ends after `patrolDurationTicks` (`patrolDurationTicksHigh` at the second `patrolLevels` entry) or early when the monster sees its lost target again, gets a new target, starts a retreat or a backoff, becomes a skipped type, dies, leaves the level, or `enabled` is false. A waypoint whose navigation finished early or that makes no progress for 40 ticks is skipped; a full ring of unreachable waypoints ends the patrol. After any patrol ends, `patrolCooldownTicks` must pass before the same monster patrols again. It never sets a target and never chases through a wall. Revenge's re-acquire pass skips a patrolling monster, while a new hit still targets at once as usual.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Whether the last-seen patrol runs. When false no patrol starts and any running patrol ends and stops navigating. | `true` or `false` | `true` |
+| `patrolRadius` | Radius in blocks of the ring of waypoints around the last-seen position at the base step (the first entry of `patrolLevels` up to the step before the second entry). | 1 to 64 | `8` |
+| `patrolRadiusHigh` | Radius in blocks of the waypoint ring at the stronger step (the second entry of `patrolLevels` and up). | 1 to 64 | `12` |
+| `patrolPoints` | How many waypoints are spaced evenly around the last-seen position. | 1 to 4 | `3` |
+| `patrolDurationTicks` | How long a patrol lasts at the base step, in server ticks. 20 ticks are one second. | 1 to 1200 | `200` |
+| `patrolDurationTicksHigh` | How long a patrol lasts at the stronger step, in server ticks. | 1 to 1200 | `400` |
+| `patrolSpeed` | Navigation speed multiplier while patrolling. The mob's movement speed attribute is not changed. | 0.5 to 3.0 | `1.0` |
+| `patrolWaypointPauseTicks` | How long the monster pauses and turns its look control around on reaching a waypoint, in server ticks. 0 means no pause. | 0 to 200 | `20` |
+| `patrolCooldownTicks` | How long after a patrol ends the same monster must wait before it can patrol again, in server ticks. 0 means no cooldown. | 0 to 1200 | `200` |
+| `patrolLevels` | The lowest pressure level of each active step, in order: the base patrol, then the longer `patrolDurationTicksHigh` and wider `patrolRadiusHigh`. Below the first entry nothing runs. | Two whole numbers from 1 to 4, each greater than the one before | `[3, 4]` |
+
+The patrol also uses `general.tickIntervalTicks` for its interval work and `revenge.skippedTypes` (see [Revenge](#revenge)): a type listed there never patrols. A list of its own is not added.
+
 ### Strength in numbers
 
 The group is `numbers`. The mechanic is described in [MECHANICS.md 4.6](MECHANICS.md#46-strength-in-numbers). It is implemented in this build: every `numbersCheckTicks`, each player has the monsters within `numbersRadius` queried in one bounded box and at most the `maxAffectedMobs` nearest are evaluated, with active backoffs re-checked on the same pass from a small per-server set. Each evaluated monster counts the living non-creative, non-spectator players within `numbersRadius` in line of sight from its eyes to their eyes, and the living allies within the radius in line of sight, excluding itself: same entity type, and at pressure level 4 and up any `Monster`, except types in `revenge.skippedTypes`. It is outnumbered when `visiblePlayers > visibleAllies + advantage`, with `numbersAdvantage` below the second `numbersLevels` entry and `numbersAdvantageHigh` at the second entry and up. An outnumbered monster clears its target, stops its current navigation and moves through its own navigation at `numbersBackoffSpeed` (no attribute change) to a point `numbersBackoffDistance` from the nearest counted player on the ray away from that player (or one block further away when already at least that far; +X when positions coincide), re-chosen each pass, for up to `numbersBackoffTicks`. Nothing happens at pressure level 1. The backoff ends early when the monster is no longer outnumbered, gets a target, dies, leaves the level, another behaviour takes over (retreat, search, giving-up cooldown, or a vanilla panic or avoid goal) or `enabled` is false; after a backoff ends by its duration, `numbersCooldownTicks` must pass before it backs off again. The level is taken at the start and kept until the end. It never sets a target and never changes how reinforcements, revenge or retreat start; revenge's re-acquire pass skips a monster that is backing off (a new hit still targets at once).
@@ -423,6 +454,8 @@ The file is read twice at most per server session: once when the server has star
 The herd alarm adds one bounded entity query per flee start: a box of `herdAlarmRadius` around the animal that started, affecting at most `herdAlarmMax` nearest herd-mates by distance only. It also adds one bounded entity query per animal that was alarmed in the previous pass: a box of `herdAlarmHopDistance` around that animal, with at most `herdAlarmMax` line-of-sight raycasts from its eyes to the nearest eligible candidates, alarming at most `herdAlarmMax` visible same-type animals. Animals alarmed in the same pass do not pass the alarm on until the next pass, so the chain advances one hop per `fleeCheckTicks`. In one pass at most `maxAffectedAnimals` per player can start a flee; the worst case is at most `maxAffectedAnimals` first-ring queries per player plus one query and `herdAlarmMax` raycasts for each animal that was alarmed in the previous pass (in a large herd, at most `maxAffectedAnimals` new alarms per player per pass, plus the chain from the previous pass), each query affecting at most `herdAlarmMax` animals. Each animal alarmed by the first ring or the chain gets its escape point with at most seven block-collider raycasts when `flee.tryToHide` is on, for the same per-start bound as a normal flee. There is no per-tick work.
 
 `numbersCheckTicks` bounds the cost of strength in numbers. Each pass, for each player, one entity query looks for monsters in a box of `numbersRadius` around the player, and at most the `maxAffectedMobs` nearest are evaluated. Each evaluated monster makes one bounded player query and one bounded monster query of radius `numbersRadius` around itself, with at most one eye-to-eye line-of-sight check per player and per counted ally; the ally checks stop once the ally count rules out being outnumbered. Monsters already backing off are re-evaluated from the active set on the same pass, each with the same two bounded queries. There is no per-tick work and no scan of loaded mobs beyond the bounded box per player and per evaluated monster. The worst case is one monster query per player plus up to `maxAffectedMobs` evaluated monsters per player (plus the active backoffs), each doing one player query and one monster query of side `2 * numbersRadius + mob width`, affecting at most one monster by starting or continuing a backoff. The options are documented above and in [MECHANICS.md 4.6](MECHANICS.md#46-strength-in-numbers).
+
+The patrol is event-driven from the clean search end, with no entity query and no per-tick work. A per-server active set holds only mobs actually patrolling; each interval does one map lookup per patrolling mob, one entity lookup and line-of-sight check for its lost target, and at most one navigation, look or pause call. A patrol start builds at most four waypoints and issues one navigation move with no raycast. Its cost grows with the mobs that are patrolling, not with loaded mobs.
 
 `tickIntervalTicks` bounds the cost of the search. The last-seen position is updated without any extra query: a hit costs one memory update and one line-of-sight check (none when `searchRequiresLineOfSight` is false), and the giving-up chase tracker's existing bounded per-player query calls the search recording for each monster near a player with a target, capped by `maxTrackedMobs` per player. A per-server watch set holds those monsters; each interval does one map lookup per watched monster to notice a lost target and at most one pressure-level read per start (at most once per `levelRefreshTicks` per monster). A search start evaluates at most sixteen candidate standing points, each with a few block-state reads and two bounded block-collider rays (no entity query, no pathfinding change), once. Each interval then checks the active searching monsters (only mobs that are actually searching): one entity lookup and one line-of-sight check for the lost target, one look-control call when arrived, and at most one navigation re-issue when the path has stopped before arrival. There is no per-tick work and no scan of loaded mobs beyond the chase tracker's capped box queries.
 
