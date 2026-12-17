@@ -31,6 +31,7 @@ public final class MobMemory {
 	private long nextRetreatStart;
 	private long nextAlarmTime;
 	private boolean leader;
+	private int grudgeLevel;
 
 	/**
 	 * Remembers the attacker that last hurt the mob.
@@ -193,6 +194,25 @@ public final class MobMemory {
 	 */
 	public boolean alarmAllowed(long now) {
 		return now >= nextAlarmTime;
+	}
+
+	/**
+	 * Sets the pressure level of the mob's current grudge, or {@link #NO_LEVEL} when it has
+	 * none. The level is taken when the mob is hit and kept until the grudge ends.
+	 *
+	 * @param level a pressure level from 1 to 4, or {@link #NO_LEVEL}
+	 */
+	public void setGrudgeLevel(int level) {
+		if (level < NO_LEVEL || level > 4) {
+			throw new IllegalArgumentException("A grudge level is from 0 to 4, not " + level);
+		}
+
+		this.grudgeLevel = level;
+	}
+
+	/** The pressure level of the mob's current grudge, or {@link #NO_LEVEL} if it has none. */
+	public int grudgeLevel() {
+		return grudgeLevel;
 	}
 
 	/** Sets whether the mob is a leader: a mob that the others of its kind follow. */
