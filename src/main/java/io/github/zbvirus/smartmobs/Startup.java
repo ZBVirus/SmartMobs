@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 
 import net.fabricmc.api.DedicatedServerModInitializer;
 
+import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
@@ -28,6 +29,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		start(SmartMobs.version(), SmartMobs.LOGGER);
 		ConfigManager.init();
 		MemoryStore.init();
+		ChaseManager.init();
 		RevengeManager.init();
 		LeaderManager.init();
 		FleeManager.init();

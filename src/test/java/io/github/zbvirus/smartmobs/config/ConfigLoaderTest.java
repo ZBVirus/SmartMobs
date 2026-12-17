@@ -510,6 +510,20 @@ class ConfigLoaderTest {
 				    "herdAlarmMax": 8,
 				    "herdAlarmCooldownTicks": 100,
 				    "herdAlarmLevels": [2]
+				  },
+				  "giveUp": {
+				    "enabled": true,
+				    "giveUpSeconds": 30,
+				    "giveUpDistance": 48,
+				    "giveUpSecondsHigh": 60,
+				    "giveUpDistanceHigh": 96,
+				    "giveUpSecondsMax": 120,
+				    "giveUpDistanceMax": 192,
+				    "giveUpLevels": [3, 4],
+				    "giveUpCooldownTicks": 100,
+				    "giveUpCheckTicks": 20,
+				    "giveUpTrackingRadius": 64,
+				    "maxTrackedMobs": 32
 				  }
 				}
 				""", text);
@@ -523,7 +537,8 @@ class ConfigLoaderTest {
 		SmartMobsConfig defaults = SmartMobsConfig.defaults(SCHEMA);
 
 		assertEquals(1, ConfigOptions.SCHEMA_VERSION);
-		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm"), SCHEMA.groups());
+		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "flee", "herdAlarm", "giveUp"),
+				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
 		assertEquals(24, defaults.get(ConfigOptions.WORLD_AGE_STEP_DAYS));

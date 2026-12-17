@@ -119,6 +119,25 @@ public final class ConfigOptions {
 	public static final ConfigOption.IntList HERD_ALARM_LEVELS = new ConfigOption.IntList("herdAlarm", "herdAlarmLevels",
 			List.of(2), 1, 4, 1, true);
 
+	public static final ConfigOption.Bool GIVE_UP_ENABLED = new ConfigOption.Bool("giveUp", "enabled", true);
+	public static final ConfigOption.Int GIVE_UP_SECONDS = new ConfigOption.Int("giveUp", "giveUpSeconds", 30, 1, 300);
+	public static final ConfigOption.Int GIVE_UP_DISTANCE = new ConfigOption.Int("giveUp", "giveUpDistance", 48, 1, 256);
+	public static final ConfigOption.Int GIVE_UP_SECONDS_HIGH = new ConfigOption.Int("giveUp", "giveUpSecondsHigh", 60, 1, 300);
+	public static final ConfigOption.Int GIVE_UP_DISTANCE_HIGH = new ConfigOption.Int("giveUp", "giveUpDistanceHigh", 96, 1,
+			256);
+	public static final ConfigOption.Int GIVE_UP_SECONDS_MAX = new ConfigOption.Int("giveUp", "giveUpSecondsMax", 120, 1,
+			300);
+	public static final ConfigOption.Int GIVE_UP_DISTANCE_MAX = new ConfigOption.Int("giveUp", "giveUpDistanceMax", 192, 1,
+			256);
+	public static final ConfigOption.IntList GIVE_UP_LEVELS = new ConfigOption.IntList("giveUp", "giveUpLevels",
+			List.of(3, 4), 1, 4, 2, true);
+	public static final ConfigOption.Int GIVE_UP_COOLDOWN_TICKS = new ConfigOption.Int("giveUp", "giveUpCooldownTicks", 100,
+			0, 1200);
+	public static final ConfigOption.Int GIVE_UP_CHECK_TICKS = new ConfigOption.Int("giveUp", "giveUpCheckTicks", 20, 2, 200);
+	public static final ConfigOption.Int GIVE_UP_TRACKING_RADIUS = new ConfigOption.Int("giveUp", "giveUpTrackingRadius", 64,
+			1, 64);
+	public static final ConfigOption.Int MAX_TRACKED_MOBS = new ConfigOption.Int("giveUp", "maxTrackedMobs", 32, 1, 128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -143,6 +162,10 @@ public final class ConfigOptions {
 			.group("herdAlarm")
 			.add(HERD_ALARM_ENABLED, HERD_ALARM_RADIUS, HERD_ALARM_HOP_DISTANCE, HERD_ALARM_MAX, HERD_ALARM_COOLDOWN_TICKS,
 					HERD_ALARM_LEVELS)
+			.group("giveUp")
+			.add(GIVE_UP_ENABLED, GIVE_UP_SECONDS, GIVE_UP_DISTANCE, GIVE_UP_SECONDS_HIGH, GIVE_UP_DISTANCE_HIGH,
+					GIVE_UP_SECONDS_MAX, GIVE_UP_DISTANCE_MAX, GIVE_UP_LEVELS, GIVE_UP_COOLDOWN_TICKS,
+					GIVE_UP_CHECK_TICKS, GIVE_UP_TRACKING_RADIUS, MAX_TRACKED_MOBS)
 			.build();
 
 	private ConfigOptions() {
