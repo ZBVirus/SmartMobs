@@ -31,6 +31,7 @@
       "io.github.zbvirus.smartmobs.gametest.KitingGameTest",
       "io.github.zbvirus.smartmobs.gametest.AmbushGameTest",
       "io.github.zbvirus.smartmobs.gametest.FlankGameTest",
+      "io.github.zbvirus.smartmobs.gametest.PackHuntGameTest",
       "io.github.zbvirus.smartmobs.gametest.CoverGameTest",
       "io.github.zbvirus.smartmobs.gametest.DodgeGameTest"
     ]
