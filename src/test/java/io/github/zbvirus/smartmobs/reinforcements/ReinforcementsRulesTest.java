@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
  */
 class ReinforcementsRulesTest {
 	private static final ReinforcementsTuning TUNING = new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8,
-			List.of(2, 3), 0.1, 40, List.of("minecraft:wither", "minecraft:warden"), List.of(2, 3));
+			List.of(2, 3), 0.1, 40, List.of("minecraft:wither", "minecraft:warden"), List.of(1, 3));
 	private static final ReinforcementsTuning DISABLED = new ReinforcementsTuning(false, 16, 0.75, 6, 0.9, 8,
-			List.of(2, 3), 0.1, 40, List.of(), List.of(2, 3));
+			List.of(2, 3), 0.1, 40, List.of(), List.of(1, 3));
 	private static final UUID A = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID B = UUID.fromString("00000000-0000-0000-0000-000000000002");
 	private static final UUID C = UUID.fromString("00000000-0000-0000-0000-000000000003");
@@ -54,19 +54,20 @@ class ReinforcementsRulesTest {
 		assertEquals(0, ReinforcementsRules.alertLevelForHit(2, "minecraft:zombie", true, false, later));
 		assertEquals(3, ReinforcementsRules.alertLevelForHit(3, "minecraft:zombie", true, false, later));
 		assertEquals(4, ReinforcementsRules.alertLevelForHit(4, "minecraft:zombie", true, false, later));
-		assertEquals(0, ReinforcementsRules.alertLevelForHit(3, "minecraft:cow", false, true, later),
-				"animals use the second entry of fleeLevels");
+		assertEquals(0, ReinforcementsRules.alertLevelForHit(1, "minecraft:cow", false, true, later),
+				"animals use the first entry of fleeLevels");
+		assertEquals(2, ReinforcementsRules.alertLevelForHit(2, "minecraft:cow", false, true, later));
 		assertEquals(4, ReinforcementsRules.alertLevelForHit(4, "minecraft:cow", false, true, later));
 	}
 
 	@Test
-	void animalsNeedNoLeaderAndUseTheSecondEntryOfFleeLevels() {
-		assertEquals(0, ReinforcementsRules.alertLevelForHit(2, "minecraft:cow", false, true, TUNING),
-				"animals alert from the second entry of fleeLevels, which is 3 here");
+	void animalsNeedNoLeaderAndAlertFromTheLevelWhereFleeStarts() {
+		assertEquals(1, ReinforcementsRules.alertLevelForHit(1, "minecraft:cow", false, true, TUNING),
+				"animals alert from the first entry of fleeLevels, which is 1 here");
 		assertEquals(3, ReinforcementsRules.alertLevelForHit(3, "minecraft:cow", false, true, TUNING));
-		assertTrue(ReinforcementsRules.mayAlert(3, false, false, List.of(), TUNING),
+		assertTrue(ReinforcementsRules.mayAlert(1, false, false, List.of(), TUNING),
 				"a herd alarm needs no leader");
-		assertFalse(ReinforcementsRules.mayAlert(3, true, false, List.of(), TUNING),
+		assertFalse(ReinforcementsRules.mayAlert(1, true, false, List.of(), TUNING),
 				"a monster alert needs a leader");
 	}
 

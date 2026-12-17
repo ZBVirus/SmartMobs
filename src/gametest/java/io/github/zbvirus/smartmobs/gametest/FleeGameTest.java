@@ -21,7 +21,8 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 
 /**
  * The flee mechanic on a real server. Every test sets its own clock: noon of the first day
- * is level 1 on the empty test structure, midnight is level 2. A mock server player puts
+ * is level 1 on the empty test structure, where the base flee behaviour runs, and midnight
+ * is level 2. A mock server player puts
  * the animal inside the bounded box the mechanic queries around each player. The animals
  * are spawned without free will so random wandering does not blur the movement check.
  */
@@ -45,7 +46,7 @@ public class FleeGameTest {
 	}
 
 	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
-	public void animalNearAnArmedPlayerDoesNotFleeAtLevelOne(GameTestHelper context) {
+	public void animalNearAnArmedPlayerFleesAtLevelOne(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
 		context.assertTrue(MobDifficulty.level(cow) == 1, "Noon of the first day should be level 1");
@@ -53,11 +54,7 @@ public class FleeGameTest {
 		player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
 
 		double startX = cow.getX();
-		context.runAfterDelay(80, () -> {
-			context.assertTrue(cow.getX() > startX - 0.5, "At level 1 the animal must not flee. Moved from x=" + startX
-					+ " to x=" + cow.getX());
-			context.succeed();
-		});
+		fleeAwayFrom(context, cow, startX, startX - 1.0, "the armed player at level 1");
 	}
 
 	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)

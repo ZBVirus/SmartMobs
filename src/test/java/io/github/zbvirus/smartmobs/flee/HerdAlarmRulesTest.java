@@ -22,9 +22,9 @@ class HerdAlarmRulesTest {
 	private static final UUID D = UUID.fromString("00000000-0000-0000-0000-000000000004");
 	private static final UUID MONSTER = UUID.fromString("00000000-0000-0000-0000-000000000005");
 
-	private static final HerdAlarmTuning TUNING = new HerdAlarmTuning(true, 12, 8, 100);
+	private static final HerdAlarmTuning TUNING = new HerdAlarmTuning(true, 12, 8, 100, List.of(2));
 	private static final FleeTuning FLEE_TUNING = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
-			List.of(2, 3));
+			List.of(1, 3));
 
 	private static AlarmCandidate candidate(UUID id, boolean sameType, double distance) {
 		return new AlarmCandidate(id, sameType, distance * distance, false, false, false, 0);
@@ -43,7 +43,7 @@ class HerdAlarmRulesTest {
 
 	@Test
 	void theNearestAreChosenFirstAndTheCapIsRespected() {
-		HerdAlarmTuning capped = new HerdAlarmTuning(true, 12, 2, 100);
+		HerdAlarmTuning capped = new HerdAlarmTuning(true, 12, 2, 100, List.of(2));
 		List<AlarmCandidate> candidates = List.of(candidate(D, true, 8), candidate(B, true, 2), candidate(C, true, 5),
 				candidate(A, true, 1));
 
@@ -69,7 +69,7 @@ class HerdAlarmRulesTest {
 		List<AlarmCandidate> chosen = HerdAlarmRules.choose(List.of(alreadyFleeing, skipped, vanilla, ok), TUNING, 0);
 
 		assertEquals(List.of(D), chosen.stream().map(AlarmCandidate::id).toList());
-		assertFalse(HerdAlarmRules.eligible(candidate(A, true, 1), new HerdAlarmTuning(false, 12, 8, 100), 0),
+		assertFalse(HerdAlarmRules.eligible(candidate(A, true, 1), new HerdAlarmTuning(false, 12, 8, 100, List.of(2)), 0),
 				"a disabled herd alarm affects nobody");
 	}
 
@@ -95,13 +95,15 @@ class HerdAlarmRulesTest {
 	}
 
 	@Test
-	void aRealFleeStartAlarmsAtFleeLevelsOnly() {
+	void aRealFleeStartAlarmsOnlyFromTheHerdAlarmLevel() {
 		ThreatCandidate threat = ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, 1, 0, 0, 0, true, false);
+		FleeAction levelOne = FleeRules.decide(null, 100, 1, List.of(threat), 5, 0, FLEE_TUNING);
 		FleeAction levelTwo = FleeRules.decide(null, 100, 2, List.of(threat), 5, 0, FLEE_TUNING);
-		FleeAction levelOne = FleeAction.start(new FleeState(1, 100, 130, 0, 0), threat);
 
+		assertEquals(FleeAction.Kind.START, levelOne.kind(), "flee starts at level 1");
+		assertFalse(HerdAlarmRules.startsAlarm(levelOne, 2), "the herd alarm starts at level 2");
 		assertTrue(HerdAlarmRules.startsAlarm(levelTwo, 2));
-		assertFalse(HerdAlarmRules.startsAlarm(levelOne, 2), "the alarm runs only at the levels where flee runs");
+		assertEquals(2, TUNING.baseLevel());
 	}
 
 	@Test

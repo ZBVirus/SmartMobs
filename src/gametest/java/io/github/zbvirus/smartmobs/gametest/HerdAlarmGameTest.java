@@ -29,15 +29,18 @@ import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 
 /**
- * The herd alarm on a real server. Every test sets its own clock to midnight (level 2) and
- * puts a wall between the animal that sees the zombie and the herd, so the herd only moves
- * because the alarm reached it, through the wall. The two radius tests use their own test
- * environments because they reload the config with a smaller alarm radius.
+ * The herd alarm on a real server. Every test puts a wall between the animal that sees the
+ * zombie and the herd, so the herd only moves because the alarm reached it, through the
+ * wall. Most tests set the clock to midnight (level 2); the test of a flee start at level 1
+ * sets noon. The two radius tests use their own test environments because they reload the
+ * config with a smaller alarm radius.
  */
 public class HerdAlarmGameTest {
+	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String HERD_RADIUS = "smartmobs-gametest:herd_radius";
 	private static final String HERD_CHAIN = "smartmobs-gametest:herd_chain";
+	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 
 	private static final BlockPos FIRST_COW_POS = new BlockPos(2, 0, 2);
@@ -61,6 +64,30 @@ public class HerdAlarmGameTest {
 							"The alarmed cow should move away from the threat");
 					context.succeed();
 				});
+	}
+
+	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	public void animalStartingToFleeAtLevelOneDoesNotAlarmItsHerdMates(GameTestHelper context) {
+		setClock(context, NOON_OF_DAY);
+		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
+		Mob firstCow = context.spawnWithNoFreeWill(EntityTypes.COW, FIRST_COW_POS);
+		buildWall(context);
+		Mob secondCow = context.spawnWithNoFreeWill(EntityTypes.COW, HERD_POS);
+		spawnUnarmedPlayer(context, firstCow, 3, 3);
+		context.assertTrue(MobDifficulty.level(firstCow) == 1, "Noon of the first day should be level 1");
+
+		double firstStartDistance = firstCow.distanceTo(zombie);
+		double secondStartX = secondCow.getX();
+		double secondStartZ = secondCow.getZ();
+		context.runAfterDelay(100, () -> {
+			context.assertTrue(firstCow.distanceTo(zombie) > firstStartDistance + 0.5,
+					"The cow that sees the zombie should be fleeing at level 1. Distance from "
+							+ firstStartDistance + " to " + firstCow.distanceTo(zombie));
+			context.assertTrue(Math.hypot(secondCow.getX() - secondStartX, secondCow.getZ() - secondStartZ) < 0.5,
+					"A level 1 flee start must not alarm the herd. The second cow moved from (" + secondStartX + ", "
+							+ secondStartZ + ") to (" + secondCow.getX() + ", " + secondCow.getZ() + ")");
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)

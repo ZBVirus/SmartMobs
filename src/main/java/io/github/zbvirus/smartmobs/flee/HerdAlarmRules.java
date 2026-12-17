@@ -45,12 +45,12 @@ public final class HerdAlarmRules {
 
 	/**
 	 * Whether an animal's flee start also alarms the herd. Only a real flee start can alarm,
-	 * and only at a pressure level at which flee runs. An animal that is itself only alarmed
-	 * never starts an alarm, so a stampede cannot chain.
+	 * and only at or above the herd alarm's own base pressure level. An animal that is itself
+	 * only alarmed never starts an alarm, so a stampede cannot chain.
 	 */
-	public static boolean startsAlarm(FleeAction action, int baseLevel) {
+	public static boolean startsAlarm(FleeAction action, int alarmBaseLevel) {
 		return action.kind() == FleeAction.Kind.START && action.state() != null && !action.state().alarmed()
-				&& action.state().level() >= baseLevel;
+				&& action.state().level() >= alarmBaseLevel;
 	}
 
 	/**

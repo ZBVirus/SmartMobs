@@ -24,9 +24,9 @@ class FleeRulesTest {
 	private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-000000000014");
 
 	private static final FleeTuning TUNING = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16,
-			List.of(2, 3));
+			List.of(1, 3));
 	private static final FleeTuning UNARMED_TUNING = new FleeTuning(true, 10, 7, 10, false, 10, 1.25, 30, 15, 200, 20,
-			16, List.of(2, 3));
+			16, List.of(1, 3));
 
 	private static ThreatCandidate monster(double distance, boolean visible) {
 		return ThreatCandidate.ofEntity(MONSTER, ThreatKind.MONSTER, distance * distance, 0, 0, 0, visible, false);
@@ -113,21 +113,18 @@ class FleeRulesTest {
 	}
 
 	@Test
-	void aFleeStartsOnAThreatAtLevelTwoOrHigher() {
-		FleeAction action = FleeRules.decide(null, 100, 2, List.of(monster(4, true)), 20, 0, TUNING);
+	void aFleeStartsOnAThreatAtLevelOneOrHigher() {
+		FleeAction action = FleeRules.decide(null, 100, 1, List.of(monster(4, true)), 20, 0, TUNING);
 
 		assertEquals(FleeAction.Kind.START, action.kind());
-		assertEquals(2, action.state().level());
+		assertEquals(1, action.state().level());
 		assertEquals(100, action.state().startedAt());
 		assertEquals(130, action.state().minEndTime(), "the minimum flee time is minFleeTicks");
 		assertEquals(MONSTER, action.threat().id());
 	}
 
 	@Test
-	void nothingHappensAtLevelOneOrBelowTheFirstLevel() {
-		assertEquals(FleeAction.Kind.NONE, FleeRules.decide(null, 100, 1, List.of(monster(1, true)), 20, 0, TUNING).kind());
-		assertEquals(FleeAction.Kind.NONE, FleeRules.decide(null, 100, 1, List.of(player(1, true, true, true)), 20, 0, TUNING).kind());
-
+	void nothingHappensBelowTheFirstLevel() {
 		FleeTuning later = new FleeTuning(true, 10, 7, 10, true, 10, 1.25, 30, 15, 200, 20, 16, List.of(3, 4));
 		assertEquals(FleeAction.Kind.NONE, FleeRules.decide(null, 100, 2, List.of(monster(1, true)), 20, 0, later).kind());
 		assertEquals(FleeAction.Kind.START, FleeRules.decide(null, 100, 3, List.of(monster(1, true)), 20, 0, later).kind());

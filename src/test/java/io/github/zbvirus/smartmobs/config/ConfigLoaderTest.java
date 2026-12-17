@@ -489,14 +489,15 @@ class ConfigLoaderTest {
 				    "fleeMemoryTicks": 200,
 				    "waryOfArmedPlayers": true,
 				    "fleeCheckTicks": 20,
-				    "fleeLevels": [2, 3],
+				    "fleeLevels": [1, 3],
 				    "maxAffectedAnimals": 16
 				  },
 				  "herdAlarm": {
 				    "enabled": true,
 				    "herdAlarmRadius": 12,
 				    "herdAlarmMax": 8,
-				    "herdAlarmCooldownTicks": 100
+				    "herdAlarmCooldownTicks": 100,
+				    "herdAlarmLevels": [2]
 				  }
 				}
 				""", text);
@@ -625,7 +626,7 @@ class ConfigLoaderTest {
 		assertEquals(200, defaults.get(ConfigOptions.FLEE_MEMORY_TICKS));
 		assertTrue(defaults.get(ConfigOptions.WARY_OF_ARMED_PLAYERS));
 		assertEquals(20, defaults.get(ConfigOptions.FLEE_CHECK_TICKS));
-		assertEquals(List.of(2, 3), defaults.get(ConfigOptions.FLEE_LEVELS));
+		assertEquals(List.of(1, 3), defaults.get(ConfigOptions.FLEE_LEVELS));
 		assertEquals(16, defaults.get(ConfigOptions.MAX_AFFECTED_ANIMALS));
 
 		assertEquals("flee", ConfigOptions.PASSIVE_FLEE_RADIUS.group());
@@ -784,6 +785,7 @@ class ConfigLoaderTest {
 		assertEquals(12, defaults.get(ConfigOptions.HERD_ALARM_RADIUS));
 		assertEquals(8, defaults.get(ConfigOptions.HERD_ALARM_MAX));
 		assertEquals(100, defaults.get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS));
+		assertEquals(List.of(2), defaults.get(ConfigOptions.HERD_ALARM_LEVELS));
 
 		assertEquals("herdAlarm", ConfigOptions.HERD_ALARM_ENABLED.group());
 		assertEquals("herdAlarmRadius", ConfigOptions.HERD_ALARM_RADIUS.key());
@@ -795,6 +797,10 @@ class ConfigLoaderTest {
 		assertEquals("herdAlarmCooldownTicks", ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.key());
 		assertEquals(1, ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.min());
 		assertEquals(1200, ConfigOptions.HERD_ALARM_COOLDOWN_TICKS.max());
+		assertEquals("herdAlarmLevels", ConfigOptions.HERD_ALARM_LEVELS.key());
+		assertEquals(1, ConfigOptions.HERD_ALARM_LEVELS.min());
+		assertEquals(4, ConfigOptions.HERD_ALARM_LEVELS.max());
+		assertEquals(1, ConfigOptions.HERD_ALARM_LEVELS.size());
 	}
 
 	@Test
@@ -803,15 +809,17 @@ class ConfigLoaderTest {
 				"herdAlarm.enabled", "false",
 				"herdAlarm.herdAlarmRadius", "99",
 				"herdAlarm.herdAlarmMax", "0",
-				"herdAlarm.herdAlarmCooldownTicks", "5000");
+				"herdAlarm.herdAlarmCooldownTicks", "5000",
+				"herdAlarm.herdAlarmLevels", "[1, 2]");
 
 		LoadResult corrected = ConfigLoader.load(file(), SCHEMA);
 
-		assertEquals(3, corrected.config().correctionCount());
+		assertEquals(4, corrected.config().correctionCount());
 		assertFalse(corrected.config().get(ConfigOptions.HERD_ALARM_ENABLED));
 		assertEquals(64, corrected.config().get(ConfigOptions.HERD_ALARM_RADIUS), "clamped to the maximum");
 		assertEquals(1, corrected.config().get(ConfigOptions.HERD_ALARM_MAX), "clamped to the minimum");
 		assertEquals(1200, corrected.config().get(ConfigOptions.HERD_ALARM_COOLDOWN_TICKS), "clamped to the maximum");
+		assertEquals(List.of(2), corrected.config().get(ConfigOptions.HERD_ALARM_LEVELS), "wrong length uses the default");
 	}
 
 	@Test
@@ -828,7 +836,7 @@ class ConfigLoaderTest {
 		assertEquals(4, config.correctionCount());
 		assertEquals(2, config.get(ConfigOptions.FLEE_CHECK_TICKS), "clamped to the minimum");
 		assertEquals(3.0, config.get(ConfigOptions.FLEE_SPEED), "clamped to the maximum");
-		assertEquals(List.of(2, 3), config.get(ConfigOptions.FLEE_LEVELS), "equal entries use the default");
+		assertEquals(List.of(1, 3), config.get(ConfigOptions.FLEE_LEVELS), "equal entries use the default");
 		assertEquals(1, config.get(ConfigOptions.FLEE_MIN_TICKS), "clamped to the minimum");
 	}
 

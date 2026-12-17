@@ -19,8 +19,8 @@ public final class ReinforcementsRules {
 	 * The pressure level an alert uses, taken from the mob that was hit, or 0 if no alert
 	 * runs: the mechanic is off, the type is skipped, the mob is neither a monster nor an
 	 * animal, or its level is below the step that applies to it. Monsters use the first
-	 * entry of {@code reinforcementsLevels}; animals use the second entry of
-	 * {@code fleeLevels}, the levels where the stronger flee step runs.
+	 * entry of {@code reinforcementsLevels}; animals use the first entry of
+	 * {@code fleeLevels}, the level at which flee's base behaviour runs.
 	 */
 	public static int alertLevelForHit(int victimLevel, String entityTypeId, boolean monster, boolean animal,
 			ReinforcementsTuning tuning) {

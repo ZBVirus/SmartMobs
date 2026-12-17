@@ -86,7 +86,7 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int FLEE_MEMORY_TICKS = new ConfigOption.Int("flee", "fleeMemoryTicks", 200, 20, 1200);
 	public static final ConfigOption.Bool WARY_OF_ARMED_PLAYERS = new ConfigOption.Bool("flee", "waryOfArmedPlayers", true);
 	public static final ConfigOption.Int FLEE_CHECK_TICKS = new ConfigOption.Int("flee", "fleeCheckTicks", 20, 2, 200);
-	public static final ConfigOption.IntList FLEE_LEVELS = new ConfigOption.IntList("flee", "fleeLevels", List.of(2, 3), 1, 4, 2, true);
+	public static final ConfigOption.IntList FLEE_LEVELS = new ConfigOption.IntList("flee", "fleeLevels", List.of(1, 3), 1, 4, 2, true);
 	public static final ConfigOption.Int MAX_AFFECTED_ANIMALS = new ConfigOption.Int("flee", "maxAffectedAnimals", 16, 1, 128);
 
 	public static final ConfigOption.Bool HERD_ALARM_ENABLED = new ConfigOption.Bool("herdAlarm", "enabled", true);
@@ -94,6 +94,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int HERD_ALARM_MAX = new ConfigOption.Int("herdAlarm", "herdAlarmMax", 8, 1, 128);
 	public static final ConfigOption.Int HERD_ALARM_COOLDOWN_TICKS = new ConfigOption.Int("herdAlarm", "herdAlarmCooldownTicks", 100, 1,
 			1200);
+	public static final ConfigOption.IntList HERD_ALARM_LEVELS = new ConfigOption.IntList("herdAlarm", "herdAlarmLevels",
+			List.of(2), 1, 4, 1, true);
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
@@ -115,7 +117,7 @@ public final class ConfigOptions {
 					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,
 					FLEE_CHECK_TICKS, FLEE_LEVELS, MAX_AFFECTED_ANIMALS)
 			.group("herdAlarm")
-			.add(HERD_ALARM_ENABLED, HERD_ALARM_RADIUS, HERD_ALARM_MAX, HERD_ALARM_COOLDOWN_TICKS)
+			.add(HERD_ALARM_ENABLED, HERD_ALARM_RADIUS, HERD_ALARM_MAX, HERD_ALARM_COOLDOWN_TICKS, HERD_ALARM_LEVELS)
 			.build();
 
 	private ConfigOptions() {
