@@ -16,14 +16,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.memory.MemoryStore;
+import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
+import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 
 /**
  * The revenge mechanic on a real server. Every test sets its own clock: noon of the first day
@@ -41,9 +47,15 @@ public class RevengeGameTest extends IsolatedGameTest {
 	private static final String MIDNIGHT_CREATIVE = "smartmobs-gametest:midnight_revenge_creative";
 	private static final String MIDNIGHT_GRUDGE = "smartmobs-gametest:midnight_revenge_grudge";
 	private static final String REVENGE_LEVEL_ONE = "smartmobs-gametest:revenge_level_one";
+	private static final String REVENGE_SEARCH = "smartmobs-gametest:revenge_search";
+	private static final String REVENGE_SHELTER = "smartmobs-gametest:revenge_shelter";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
+	private static final long DAY_EIGHT_NOON = 8 * MobDifficulty.TICKS_PER_DAY + NOON_OF_DAY;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
+	private static final BlockPos SEARCH_MOB_POS = new BlockPos(1, 0, 3);
+	private static final BlockPos SEARCH_WALL_POS = new BlockPos(3, 0, 3);
+	private static final BlockPos SHELTER_MOB_POS = new BlockPos(1, 0, 2);
 
 	@GameTest(environment = MIDNIGHT_HIT, skyAccess = true, maxTicks = 1800)
 	public void monsterHitByPlayerTargetsItAtLevelTwo(GameTestHelper context) {
@@ -185,6 +197,112 @@ public class RevengeGameTest extends IsolatedGameTest {
 							"The retreat should still be running after the hit");
 					context.succeed();
 				});
+	}
+
+	@GameTest(environment = REVENGE_SEARCH, skyAccess = true, padding = 16, maxTicks = 1800)
+	public void searchingMonsterIsNotRetargetedByRevenge(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE, SEARCH_MOB_POS);
+		context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight should be level 2");
+		ServerLevel level = context.getLevel();
+		BlockPos wall = context.absolutePos(SEARCH_WALL_POS);
+		for (int y = 0; y <= 2; y++) {
+			level.setBlockAndUpdate(new BlockPos(wall.getX(), wall.getY() + y, wall.getZ()),
+					Blocks.STONE.defaultBlockState());
+		}
+
+		Player attacker = spawnPlayer(context, zombie, 3, 0);
+		attacker.teleportTo(wall.getX() + 1.5, zombie.getY(), wall.getZ() + 0.5);
+		context.assertFalse(zombie.hasLineOfSight(attacker), "The wall should hide the attacker");
+		context.assertTrue(hit(context, zombie, attacker), "The hit should land");
+		context.assertTrue(MemoryStore.memory(zombie).grudgeLevel() > 0, "The hit should record a grudge");
+
+		Player lost = spawnPlayer(context, zombie, -1, -2);
+		zombie.setTarget(lost);
+		waitFor(context, "the chase tracker to record the lost target", () -> {
+			MobMemory memory = MemoryStore.memory(zombie);
+			long now = level.getServer().overworld().getGameTime();
+			return memory.lastSeenPosition(now, 30L * 20L) != null
+					&& lost.getUUID().equals(memory.lastSeenTarget());
+		}, 200, () -> {
+			context.getLevel().getServer().getPlayerList().remove((ServerPlayer) lost);
+			zombie.setTarget(null);
+			waitFor(context, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
+				attacker.teleportTo(zombie.getX(), zombie.getY(), zombie.getZ() + 2.0);
+				context.assertTrue(zombie.hasLineOfSight(attacker), "The attacker should be visible again");
+				GameTestWait.holdsFor(context, 40, () -> {
+					context.assertTrue(zombie.getTarget() == null,
+							"Revenge must not re-target a monster that is searching");
+					context.assertTrue(SearchManager.isSearching(zombie),
+							"The search must keep running while the attacker is visible");
+				}, () -> {
+					context.getLevel().getServer().getPlayerList().remove((ServerPlayer) attacker);
+					context.succeed();
+				});
+			});
+		});
+	}
+
+	@GameTest(environment = REVENGE_SHELTER, skyAccess = true, padding = 16, maxTicks = 1800)
+	public void shelteringMonsterIsNotRetargetedByRevenge(GameTestHelper context) {
+		buildRoof(context);
+		trapZombie(context);
+		waitFor(context, "the roof's shadow to settle",
+				() -> !context.getLevel().canSeeSky(context.absolutePos(new BlockPos(5, 1, 2))), 200, () -> {
+					setClock(context, DAY_EIGHT_NOON);
+					Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE, SHELTER_MOB_POS);
+					context.assertTrue(MobDifficulty.level(zombie) == 2, "Noon of day 8 should be level 2");
+					Player attacker = spawnPlayer(context, zombie, 2.5, 0.5);
+					context.assertFalse(zombie.hasLineOfSight(attacker), "The cell wall should hide the attacker");
+					context.assertTrue(hit(context, zombie, attacker), "The hit should land");
+					context.assertTrue(MemoryStore.memory(zombie).grudgeLevel() > 0, "The hit should record a grudge");
+					context.assertTrue(zombie.getTarget() == null, "The hidden attacker must not be targeted");
+
+					waitFor(context, "the zombie to start sheltering from the sun",
+							() -> SunShelterManager.isSheltering(zombie), 200, () -> {
+								attacker.teleportTo(zombie.getX(), zombie.getY() + 4.0, zombie.getZ());
+								context.assertTrue(zombie.hasLineOfSight(attacker),
+										"The attacker above the trapped zombie should be visible");
+								GameTestWait.holdsFor(context, 30, () -> {
+									context.assertTrue(zombie.getTarget() == null,
+											"Revenge must not re-target a monster that is sheltering from the sun");
+									context.assertTrue(SunShelterManager.isSheltering(zombie),
+											"The sun shelter run must keep running");
+								}, () -> {
+									context.getLevel().getServer().getPlayerList().remove((ServerPlayer) attacker);
+									context.succeed();
+								});
+							});
+				});
+	}
+
+	private static void buildRoof(GameTestHelper context) {
+		for (int x = 4; x <= 7; x++) {
+			for (int z = 0; z <= 4; z++) {
+				context.setBlock(new BlockPos(x, 3, z), Blocks.STONE);
+			}
+		}
+	}
+
+	private static void trapZombie(GameTestHelper context) {
+		for (int y = 0; y <= 2; y++) {
+			context.setBlock(new BlockPos(0, y, 2), Blocks.STONE);
+			context.setBlock(new BlockPos(2, y, 2), Blocks.STONE);
+			context.setBlock(new BlockPos(1, y, 1), Blocks.STONE);
+			context.setBlock(new BlockPos(1, y, 3), Blocks.STONE);
+		}
+	}
+
+	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type, BlockPos pos) {
+		Mob mob = context.spawnWithNoFreeWill(type, pos);
+		try {
+			var field = Mob.class.getDeclaredField("targetSelector");
+			field.setAccessible(true);
+			((GoalSelector) field.get(mob)).removeAllGoals(goal -> true);
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+		return mob;
 	}
 
 	private static void clearTargetUntil(GameTestHelper context, Mob zombie, Player player, long clearUntil,

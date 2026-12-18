@@ -21,22 +21,17 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 
-import io.github.zbvirus.smartmobs.ambush.AmbushManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
-import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
-import io.github.zbvirus.smartmobs.numbers.NumbersManager;
-import io.github.zbvirus.smartmobs.patrol.PatrolManager;
-import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
-import io.github.zbvirus.smartmobs.threat.ThreatManager;
+import io.github.zbvirus.smartmobs.state.BehaviourStates;
 
 /**
  * Runs the revenge mechanic on the server: records the attacker in each damaged mob's
@@ -230,16 +225,13 @@ public final class RevengeManager {
 				continue;
 			}
 
-			// A mob that already has a target, is retreating or recovering, is patrolling, is backing off, is
-			// detouring around a remembered danger spot, is hesitating, is moving under cover or is still in the
-			// cooldown of a chase it gave up is left alone; revenge only re-acquires when there is no target.
-			// isRetreating covers the recovery state too.
-			if (mob.getTarget() != null || LeaderManager.isLeader(mob) || RetreatManager.isRetreating(mob)
-					|| PatrolManager.isPatrolling(mob) || ChaseManager.isGivingUp(mob, now)
-					|| NumbersManager.isBackingOff(mob) || PlaceMemoryManager.isDetouring(mob)
-					|| ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob)
-					|| AmbushManager.isStalking(mob) || CoverManager.isCoverSteering(mob)
-					|| NumbersManager.isWaiting(mob)) {
+			// A mob that already has a target, is a leader or is still in the cooldown of a chase it gave up
+			// is left alone; any other steered state (retreating or recovering, searching, patrolling, backing
+			// off, hesitating, kiting, moving under cover, sheltering from the sun, waiting, breaching,
+			// detouring, stalking, cutting off, in formation or flanking) is skipped too. Revenge only
+			// re-acquires when nothing else steers the mob.
+			if (mob.getTarget() != null || LeaderManager.isLeader(mob) || ChaseManager.isGivingUp(mob, now)
+					|| BehaviourStates.busy(mob, now)) {
 				continue;
 			}
 
