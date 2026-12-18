@@ -40,15 +40,21 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
  * the animal inside the bounded box the mechanic queries around each player. The animals
  * are spawned without free will so random wandering does not blur the movement check.
  */
-public class FleeGameTest {
+public class FleeGameTest extends IsolatedGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String HIDE_OFF = "smartmobs-gametest:flee_hide_off";
+	private static final String FLEE_ARMED_MIDNIGHT = "smartmobs-gametest:flee_armed_midnight";
+	private static final String FLEE_MONSTER = "smartmobs-gametest:flee_monster";
+	private static final String FLEE_WALL = "smartmobs-gametest:flee_wall";
+	private static final String FLEE_TAMED_WOLF = "smartmobs-gametest:flee_tamed_wolf";
+	private static final String FLEE_ARMED_NOON = "smartmobs-gametest:flee_armed_noon";
+	private static final String FLEE_COVER_NOON = "smartmobs-gametest:flee_cover_noon";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ANIMAL_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_ARMED_MIDNIGHT, skyAccess = true, maxTicks = 240)
 	public void animalNearAnArmedPlayerFleesAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -60,7 +66,7 @@ public class FleeGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the armed player");
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_ARMED_NOON, skyAccess = true, maxTicks = 240)
 	public void animalNearAnArmedPlayerFleesAtLevelOne(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -72,7 +78,7 @@ public class FleeGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the armed player at level 1");
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_MONSTER, skyAccess = true, maxTicks = 240)
 	public void animalFleesFromAVisibleMonster(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -83,7 +89,7 @@ public class FleeGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the visible zombie");
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_WALL, skyAccess = true, maxTicks = 240)
 	public void animalDoesNotFleeFromAMonsterBehindAWall(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 4));
@@ -103,7 +109,7 @@ public class FleeGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_TAMED_WOLF, skyAccess = true, maxTicks = 240)
 	public void tamedWolfDoesNotFleeFromItsOwner(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Animal wolf = context.spawnWithNoFreeWill(EntityTypes.WOLF, ANIMAL_POS);
@@ -122,7 +128,7 @@ public class FleeGameTest {
 		});
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_COVER_NOON, skyAccess = true, maxTicks = 240)
 	public void animalFleesBehindCoverInsteadOfStraightAway(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);

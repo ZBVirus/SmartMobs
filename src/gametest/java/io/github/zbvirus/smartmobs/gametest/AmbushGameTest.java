@@ -51,7 +51,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
  * holding still is visible against real movement. The player is a survival mock player in
  * the level whose head and body rotation are set to look at or away from the creeper.
  */
-public class AmbushGameTest {
+public class AmbushGameTest extends IsolatedGameTest {
 	private static final String LEVEL_THREE = "smartmobs-gametest:ambush_level_three";
 	private static final String LEVEL_TWO = "smartmobs-gametest:ambush_level_two";
 	private static final String OFF = "smartmobs-gametest:ambush_off";

@@ -50,7 +50,7 @@ import io.github.zbvirus.smartmobs.villagers.VillageShelterState;
  * player is placed next to it so the per-player query finds it. The golem is spawned
  * without free will so it stays where it was placed.
  */
-public class VillageShelterGameTest {
+public class VillageShelterGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:village_shelter_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:village_shelter_level_one";
 	private static final String NO_GOLEM = "smartmobs-gametest:village_shelter_no_golem";

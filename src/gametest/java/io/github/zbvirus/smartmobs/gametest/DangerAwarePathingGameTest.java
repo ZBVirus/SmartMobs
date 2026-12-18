@@ -39,7 +39,7 @@ import io.github.zbvirus.smartmobs.flee.HidePoint;
  * {@code safePathing.enabled} off it picks the old straight-away destination exactly. Each
  * test sets its own clock and has its own environment.
  */
-public class DangerAwarePathingGameTest {
+public class DangerAwarePathingGameTest extends IsolatedGameTest {
 	private static final String LAVA = "smartmobs-gametest:safe_pathing_lava";
 	private static final String SAFE_PATH_OFF = "smartmobs-gametest:safe_pathing_off";
 	private static final long NOON_OF_DAY = 6000;

@@ -56,7 +56,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * as a leader for alerts within the reinforcement radius. Ordinary zombies are untouched.
  * Tests that change the config hold the shared config lock and restore the file.
  */
-public class LeaderGameTest {
+public class LeaderGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:leader_level_two";
 	private static final String ORDINARY_LEVEL_TWO = "smartmobs-gametest:leader_ordinary_level_two";
 	private static final String HIT_LEVEL_TWO = "smartmobs-gametest:leader_hit_level_two";

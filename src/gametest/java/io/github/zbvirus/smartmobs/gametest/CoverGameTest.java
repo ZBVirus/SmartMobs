@@ -52,11 +52,12 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
  * 1 it stays put. In the stall test the zombie is boxed in so its hidden waypoint cannot be
  * reached and steering stops for the cooldown.
  */
-public class CoverGameTest {
+public class CoverGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:cover_level_two";
 	private static final String OFF = "smartmobs-gametest:cover_off";
 	private static final String LEVEL_ONE = "smartmobs-gametest:cover_level_one";
 	private static final String STALL = "smartmobs-gametest:cover_stall";
+	private static final String LEVEL_TWO_DANGER = "smartmobs-gametest:cover_level_two_danger_spot";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
@@ -98,7 +99,7 @@ public class CoverGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 360)
+	@GameTest(environment = LEVEL_TWO_DANGER, skyAccess = true, maxTicks = 360)
 	public void zombieSkipsAHiddenWaypointInsideAnActiveDangerSpot(GameTestHelper context) {
 		withConfig(context, Map.of("coverApproach", Map.of("enabled", true), "placeMemory",
 				Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2)), done -> {

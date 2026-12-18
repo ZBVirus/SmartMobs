@@ -31,7 +31,7 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  * without AI so vanilla goals do not set a target behind the mechanic's back; the tests
  * check only what revenge itself does.
  */
-public class RevengeGameTest {
+public class RevengeGameTest extends IsolatedGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String RETREAT_REVENGE = "smartmobs-gametest:retreat_revenge";
@@ -40,6 +40,7 @@ public class RevengeGameTest {
 	private static final String MIDNIGHT_RADIUS = "smartmobs-gametest:midnight_revenge_radius";
 	private static final String MIDNIGHT_CREATIVE = "smartmobs-gametest:midnight_revenge_creative";
 	private static final String MIDNIGHT_GRUDGE = "smartmobs-gametest:midnight_revenge_grudge";
+	private static final String REVENGE_LEVEL_ONE = "smartmobs-gametest:revenge_level_one";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
@@ -57,7 +58,7 @@ public class RevengeGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = REVENGE_LEVEL_ONE, skyAccess = true, maxTicks = 240)
 	public void monsterHitByPlayerDoesNotTargetItAtLevelOne(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);

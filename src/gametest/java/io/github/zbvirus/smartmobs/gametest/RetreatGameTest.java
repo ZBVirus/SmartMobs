@@ -22,12 +22,13 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  * burn. The monsters are spawned without free will so random wandering does not blur the
  * movement check, and the player hits them through the vanilla damage path.
  */
-public class RetreatGameTest {
+public class RetreatGameTest extends IsolatedGameTest {
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String WOUNDED = "smartmobs-gametest:midnight_retreat_wounded";
 	private static final String LEVEL_TWO = "smartmobs-gametest:midnight_retreat_level2";
 	private static final String FULL_HEALTH = "smartmobs-gametest:midnight_retreat_full";
 	private static final String COOLDOWN = "smartmobs-gametest:midnight_retreat_cooldown";
+	private static final String RETREAT_COVER = "smartmobs-gametest:retreat_cover";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
@@ -147,7 +148,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = RETREAT_COVER, skyAccess = true, maxTicks = 240)
 	public void retreatingMonsterRunsBehindCoverInsteadOfStraightAway(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);

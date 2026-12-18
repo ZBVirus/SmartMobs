@@ -52,7 +52,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
  * test's own movement move them. The players are survival mock players. A stone floor is
  * placed so the hold step back can use real navigation.
  */
-public class GatherGameTest {
+public class GatherGameTest extends IsolatedGameTest {
 	private static final String GROUP_LEVEL_TWO = "smartmobs-gametest:gather_group_level_two";
 	private static final String LONE_LEVEL_TWO = "smartmobs-gametest:gather_lone_level_two";
 	private static final String CREEPER_LEVEL_TWO = "smartmobs-gametest:gather_creeper_level_two";

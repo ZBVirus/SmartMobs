@@ -49,7 +49,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
  * test structure shorten {@code numbersBackoffDistance} through the config and restore it
  * when they finish.
  */
-public class NumbersGameTest {
+public class NumbersGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:numbers_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:numbers_level_one";
 	private static final String PACK = "smartmobs-gametest:numbers_pack_level_two";

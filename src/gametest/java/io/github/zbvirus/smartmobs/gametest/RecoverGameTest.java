@@ -22,7 +22,7 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  * of day 8 is level 3. The tests run at night so the zombie does not burn, spawn the mob
  * without free will and drive the damage through the vanilla player hit path.
  */
-public class RecoverGameTest {
+public class RecoverGameTest extends IsolatedGameTest {
 	private static final String LEVEL_FOUR = "smartmobs-gametest:recover_level_four";
 	private static final String LEVEL_THREE = "smartmobs-gametest:recover_level_three";
 	private static final String NEW_HIT = "smartmobs-gametest:recover_new_hit";

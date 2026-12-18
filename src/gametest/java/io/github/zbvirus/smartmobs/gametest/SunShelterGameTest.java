@@ -33,9 +33,10 @@ import io.github.zbvirus.smartmobs.sun.SunShelterState;
  * spawned, so the shade check is stable. The zombie is spawned with its goal and target
  * selectors cleared so nothing but the mod moves it.
  */
-public class SunShelterGameTest {
+public class SunShelterGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:sun_shelter_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:sun_shelter_level_one";
+	private static final String LEVEL_TWO_NO_SHADE = "smartmobs-gametest:sun_shelter_no_shade";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long DAY_EIGHT_NOON = 8 * MobDifficulty.TICKS_PER_DAY + NOON_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(1, 0, 2);
@@ -110,7 +111,7 @@ public class SunShelterGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO_NO_SHADE, skyAccess = true, maxTicks = 400)
 	public void burningZombieWithNoShadeWithinRangeIsNotSteered(GameTestHelper context) {
 		setClock(context, DAY_EIGHT_NOON);
 		Mob zombie = spawnZombie(context, new BlockPos(4, 0, 4));

@@ -39,11 +39,13 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
  * the light waits until the light has settled (see {@link #waitFor}). The Nether and the End
  * are not visited; their tiers are covered by the unit tests of the pure difficulty rule.
  */
-public class DifficultyGameTest {
+public class DifficultyGameTest extends IsolatedGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String DAY_7 = "smartmobs-gametest:day_7";
 	private static final String DAY_100 = "smartmobs-gametest:day_100";
+	private static final String NOON_ROOF = "smartmobs-gametest:noon_roof";
+	private static final String NOON_REFRESH = "smartmobs-gametest:noon_refresh";
 	private static final BlockPos MOB_POS = new BlockPos(3, 0, 3);
 	/** Times of the Overworld clock of the first game day. */
 	private static final long NOON_OF_DAY = 6000;
@@ -82,7 +84,7 @@ public class DifficultyGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = NOON_ROOF, skyAccess = true, maxTicks = 100)
 	public void mobUnderARoofIsTierTwoInDaylight(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		buildRoof(context);
@@ -100,7 +102,7 @@ public class DifficultyGameTest {
 		});
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = NOON_REFRESH, skyAccess = true, maxTicks = 300)
 	public void levelIsRecomputedAfterLevelRefreshTicksAndNotBefore(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		MobMemory memory = MemoryStore.memory(mob);

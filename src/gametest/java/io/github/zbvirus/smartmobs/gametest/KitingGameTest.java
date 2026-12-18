@@ -52,7 +52,7 @@ import io.github.zbvirus.smartmobs.kiting.KitingRules;
  * mock server player in the level. A short stone platform is placed under the expected
  * path so pathfinding has real ground.
  */
-public class KitingGameTest {
+public class KitingGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:kiting_level_two";
 	private static final String OFF = "smartmobs-gametest:kiting_off";
 	private static final String LEVEL_ONE = "smartmobs-gametest:kiting_level_one";

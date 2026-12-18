@@ -50,9 +50,12 @@ import io.github.zbvirus.smartmobs.threat.ThreatManager;
  * The players are survival mock players with diamond armour and a diamond sword in their
  * equipment slots, applied by the player's normal tick before the assessment runs.
  */
-public class ThreatGameTest {
+public class ThreatGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:threat_level_two";
 	private static final String LEVEL_THREE = "smartmobs-gametest:threat_level_three";
+	private static final String LEVEL_THREE_OFF = "smartmobs-gametest:threat_level_three_off";
+	private static final String LEVEL_THREE_BACKOFF = "smartmobs-gametest:threat_level_three_backoff";
+	private static final String LEVEL_THREE_GROUP = "smartmobs-gametest:threat_level_three_group";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long MIDNIGHT_OF_DAY_8 = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final long MIDNIGHT_OF_DAY_24 = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
@@ -99,7 +102,7 @@ public class ThreatGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE_OFF, skyAccess = true, maxTicks = 300)
 	public void withTheMechanicOffTheZombieKeepsItsTarget(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);
@@ -158,7 +161,7 @@ public class ThreatGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_THREE_BACKOFF, skyAccess = true, maxTicks = 400)
 	public void loneZombieFacingAnArmouredPlayerBacksOff(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true, "threatBackOffMargin", 0.4, "threatBackOffDistance", 4),
 				done -> {
@@ -190,7 +193,7 @@ public class ThreatGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE_GROUP, skyAccess = true, maxTicks = 300)
 	public void groupOfAlliesDoesNotHesitate(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);

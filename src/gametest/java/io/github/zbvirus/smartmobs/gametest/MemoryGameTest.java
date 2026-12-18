@@ -15,8 +15,10 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
  * of one batch run at the same time and share the store, so they only check their own mob's
  * record; how many records the store holds is covered by the unit tests.
  */
-public class MemoryGameTest {
-	@GameTest
+public class MemoryGameTest extends IsolatedGameTest {
+	private static final String MEMORY_UNLOAD = "smartmobs-gametest:memory_unload";
+	private static final String MEMORY_LOOKUP = "smartmobs-gametest:memory_lookup";
+	@GameTest(environment = MEMORY_UNLOAD)
 	public void recordIsRemovedWhenTheEntityLeavesTheLevel(GameTestHelper context) {
 		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
 		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));
@@ -33,7 +35,7 @@ public class MemoryGameTest {
 		});
 	}
 
-	@GameTest
+	@GameTest(environment = MEMORY_LOOKUP)
 	public void repeatedLookupsDoNotGrowTheStore(GameTestHelper context) {
 		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
 		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));

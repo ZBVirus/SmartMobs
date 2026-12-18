@@ -46,9 +46,11 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
  * selector cleared so vanilla goals do not move them behind the mechanic's back, and the
  * mock-player helper puts the target at the far side of the spot.
  */
-public class PlaceMemoryGameTest {
+public class PlaceMemoryGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:place_memory_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:place_memory_level_one";
+	private static final String LEVEL_TWO_OTHER_MOB = "smartmobs-gametest:place_memory_other_mob";
+	private static final String LEVEL_TWO_DECAY = "smartmobs-gametest:place_memory_decay";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos SPOT_POS = new BlockPos(3, 0, 3);
@@ -132,7 +134,7 @@ public class PlaceMemoryGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_TWO_OTHER_MOB, skyAccess = true, maxTicks = 240)
 	public void anotherMobTypeIsNotSteeredByTheZombieDangerSpot(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -164,7 +166,7 @@ public class PlaceMemoryGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO_DECAY, skyAccess = true, maxTicks = 300)
 	public void afterTheDecayTimeTheSpotIsGoneAndTheZombieIsNotSteered(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2, "placeMemoryDecaySeconds", 1),
 				done -> {

@@ -44,7 +44,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * The creeper and other monsters are spawned without free will with their target selectors
  * cleared. The breach options are set through the shared config test lock.
  */
-public class BreachGameTest {
+public class BreachGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:breach_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:breach_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:breach_no_leader";

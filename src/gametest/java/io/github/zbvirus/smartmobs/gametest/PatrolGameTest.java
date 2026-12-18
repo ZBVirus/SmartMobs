@@ -57,7 +57,7 @@ import io.github.zbvirus.smartmobs.search.SearchState;
  * patrol radius are shortened through the config so the tests stay short and fit the small
  * test structure; every test holds the config lock and restores the file when it finishes.
  */
-public class PatrolGameTest {
+public class PatrolGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:patrol_level_two";
 	private static final String LEVEL_THREE = "smartmobs-gametest:patrol_level_three";
 	private static final String PLAYER_VIEW = "smartmobs-gametest:patrol_player_view";

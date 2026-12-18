@@ -46,7 +46,7 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
  * (for example a 1 second time limit) so the tests stay short; each test holds the config
  * lock while it changes the file and restores it when it finishes.
  */
-public class ChaseGameTest {
+public class ChaseGameTest extends IsolatedGameTest {
 	private static final String TIME_LIMIT = "smartmobs-gametest:give_up_time_limit";
 	private static final String NEW_HIT = "smartmobs-gametest:give_up_new_hit";
 	private static final String DISTANCE_LIMIT = "smartmobs-gametest:give_up_distance";

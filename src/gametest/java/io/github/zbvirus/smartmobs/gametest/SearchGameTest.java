@@ -56,7 +56,7 @@ import io.github.zbvirus.smartmobs.search.SearchState;
  * shortened through the config so the tests stay short; every test holds the config lock
  * and restores the file when it finishes.
  */
-public class SearchGameTest {
+public class SearchGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:search_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:search_level_one";
 	private static final String EARLY_END = "smartmobs-gametest:search_early_end";

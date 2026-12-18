@@ -36,11 +36,17 @@ import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
  * start at level 1 sets noon. The radius and chain tests use their own test environments
  * because they reload the config with a smaller alarm radius.
  */
-public class HerdAlarmGameTest {
+public class HerdAlarmGameTest extends IsolatedGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String HERD_RADIUS = "smartmobs-gametest:herd_radius";
 	private static final String HERD_CHAIN = "smartmobs-gametest:herd_chain";
+	private static final String HERD_CHAIN_WALL = "smartmobs-gametest:herd_chain_wall";
+	private static final String HERD_CHAIN_FIVE = "smartmobs-gametest:herd_chain_five";
+	private static final String HERD_ALARM_COW = "smartmobs-gametest:herd_alarm_cow";
+	private static final String HERD_ALARM_SOUNDS = "smartmobs-gametest:herd_alarm_sounds";
+	private static final String HERD_ALARM_PIG = "smartmobs-gametest:herd_alarm_pig";
+	private static final String HERD_ALARM_LEVEL_ONE = "smartmobs-gametest:herd_alarm_level_one";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 
@@ -48,7 +54,7 @@ public class HerdAlarmGameTest {
 	private static final BlockPos ZOMBIE_POS = new BlockPos(2, 0, 1);
 	private static final BlockPos HERD_POS = new BlockPos(4, 0, 2);
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_COW, skyAccess = true, maxTicks = 240)
 	public void cowNearAFleeingCowAlsoMovesAway(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -67,7 +73,7 @@ public class HerdAlarmGameTest {
 				});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_ALARM_SOUNDS, skyAccess = true, maxTicks = 900)
 	public void herdAlarmAtLevelTwoRunsWithAlarmSoundsEnabled(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		ConfigTestLock.acquire(context, () -> {
@@ -107,7 +113,7 @@ public class HerdAlarmGameTest {
 		});
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_LEVEL_ONE, skyAccess = true, maxTicks = 240)
 	public void animalStartingToFleeAtLevelOneDoesNotAlarmItsHerdMates(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -131,7 +137,7 @@ public class HerdAlarmGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_PIG, skyAccess = true, maxTicks = 240)
 	public void pigNearAFleeingCowDoesNotMove(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -216,7 +222,7 @@ public class HerdAlarmGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_CHAIN_WALL, skyAccess = true, maxTicks = 900)
 	public void alarmDoesNotCrossAWallBetweenHerdMates(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 3, (file, original) -> {
@@ -247,7 +253,7 @@ public class HerdAlarmGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_CHAIN_FIVE, skyAccess = true, maxTicks = 900)
 	public void alarmChainsAlongFiveCowsInALine(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 2, (file, original) -> {

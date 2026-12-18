@@ -53,7 +53,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * {@code leader_zombie_bonus} modifier. The monsters are spawned without AI so vanilla goals
  * do not set a target behind the mechanic's back.
  */
-public class ReinforcementsGameTest {
+public class ReinforcementsGameTest extends IsolatedGameTest {
 	private static final String WITH_LEADER = "smartmobs-gametest:reinforcements_with_leader";
 	private static final String NO_LEADER = "smartmobs-gametest:reinforcements_no_leader";
 	private static final String LEVEL_ONE = "smartmobs-gametest:reinforcements_level_one";

@@ -35,9 +35,11 @@ import io.github.zbvirus.smartmobs.pack.PackHuntRules;
  * cut-off point is checked to lie on the far side of the sheep from the other wolf, and
  * the nearer wolf is checked to move laterally off the straight line to the sheep.
  */
-public class PackHuntGameTest {
+public class PackHuntGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:pack_hunt_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:pack_hunt_level_one";
+	private static final String LEVEL_TWO_LONE = "smartmobs-gametest:pack_hunt_lone";
+	private static final String LEVEL_TWO_TAMED = "smartmobs-gametest:pack_hunt_tamed";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos SHEEP_POS = new BlockPos(3, 0, 4);
@@ -111,7 +113,7 @@ public class PackHuntGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_LONE, skyAccess = true, maxTicks = 260)
 	public void aSingleWolfAloneIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -159,7 +161,7 @@ public class PackHuntGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_TAMED, skyAccess = true, maxTicks = 260)
 	public void aTamedWolfIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);

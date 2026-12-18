@@ -52,7 +52,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * leader is a vanilla leader zombie made explicitly with the {@code leader_zombie_bonus}
  * modifier. A survival mock player is the shared target.
  */
-public class BattleLinesGameTest {
+public class BattleLinesGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:battle_lines_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:battle_lines_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:battle_lines_no_leader";

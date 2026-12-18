@@ -51,10 +51,11 @@ import io.github.zbvirus.smartmobs.dodge.DodgeManager;
  * off so the straight prediction is deterministic; it does not depend on a player, though a
  * mock survival player is present so the per-player projectile query runs.
  */
-public class DodgeGameTest {
+public class DodgeGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:dodge_level_two";
 	private static final String OFF = "smartmobs-gametest:dodge_off";
 	private static final String LEVEL_ONE = "smartmobs-gametest:dodge_level_one";
+	private static final String LEVEL_TWO_ARROW_AWAY = "smartmobs-gametest:dodge_level_two_arrow_away";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
@@ -145,7 +146,7 @@ public class DodgeGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 160)
+	@GameTest(environment = LEVEL_TWO_ARROW_AWAY, skyAccess = true, maxTicks = 160)
 	public void anArrowFlyingAwayDoesNotMakeTheZombieDodge(GameTestHelper context) {
 		withDodgeConfig(context, certainDodge(true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);

@@ -37,7 +37,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * shared target. Lateral offset is measured from each zombie's straight line to the
  * player at the start of the test.
  */
-public class FlankGameTest {
+public class FlankGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:flank_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:flank_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:flank_no_leader";
