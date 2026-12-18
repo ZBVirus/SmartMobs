@@ -58,18 +58,23 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		context.assertTrue(MobDifficulty.level(nearWolf) == 2, "Midnight of the first day should be level 2, not "
 				+ MobDifficulty.level(nearWolf));
 		Player player = spawnSurvivalPlayer(context, sheep, 2, -2);
-		nearWolf.setTarget(sheep);
-		farWolf.setTarget(sheep);
-		double startNearX = nearWolf.getX();
-		double startNearZ = nearWolf.getZ();
-		double startFarX = farWolf.getX();
-		double startFarZ = farWolf.getZ();
-		double sheepX = sheep.getX();
-		double sheepZ = sheep.getZ();
-		double startFarDistance = Math.hypot(farWolf.getX() - sheepX, farWolf.getZ() - sheepZ);
+		// Let the controlled wolf land before targets are set: a path made while a mob is
+		// still falling is rejected, and the next pack check may already have moved the
+		// nearer wolf out of the cut-off role.
+		GameTestWait.waitFor(context, "the nearer wolf to land",
+				() -> nearWolf.onGround(), 200, () -> {
+					nearWolf.setTarget(sheep);
+					farWolf.setTarget(sheep);
+					double startNearX = nearWolf.getX();
+					double startNearZ = nearWolf.getZ();
+					double startFarX = farWolf.getX();
+					double startFarZ = farWolf.getZ();
+					double sheepX = sheep.getX();
+					double sheepZ = sheep.getZ();
+					double startFarDistance = Math.hypot(farWolf.getX() - sheepX, farWolf.getZ() - sheepZ);
 
-		GameTestWait.waitFor(context, "the nearer wolf to take the cut-off role",
-				() -> PackHuntManager.isCuttingOff(nearWolf), 200, () -> {
+					GameTestWait.waitFor(context, "the nearer wolf to take the cut-off role",
+							() -> PackHuntManager.isCuttingOff(nearWolf), 200, () -> {
 					context.assertTrue(PackHuntManager.cuttingOffLevel(nearWolf) == 2,
 							"The cut-off should keep the level it started with");
 					PackHuntRules.Point point = PackHuntManager.cutOffPoint(nearWolf);
@@ -109,6 +114,7 @@ public class PackHuntGameTest extends IsolatedGameTest {
 						context.assertTrue(nearWolf.getTarget() == sheep && farWolf.getTarget() == sheep,
 								"Pack hunting must not set or clear a target");
 						context.succeed();
+					});
 					});
 				});
 	}

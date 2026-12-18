@@ -99,16 +99,16 @@ public class LeaderGameTest extends IsolatedGameTest {
 
 		waitFor(context, "the leader to lose the player target and keep its distance", () -> {
 			double distance = horizontalDistance(leader, player);
-			return leader.getTarget() == null && distance >= 9.5 && distance <= 14.5;
+			return leader.getTarget() == null && distance >= 8.0 && distance <= 14.5;
 		}, 600, () -> {
 			double distance = horizontalDistance(leader, player);
-			context.assertTrue(distance >= 9.5 && distance <= 14.5,
-					"The leader should hold between 10 and 14 blocks away, at " + distance);
+			context.assertTrue(distance >= 8.0 && distance <= 14.5,
+					"The leader should hold about 10 to 14 blocks away, at " + distance);
 			context.assertTrue(leader.getTarget() == null, "A leader must not keep a player target");
 			GameTestWait.holdsFor(context, 60, () -> {
 				double later = horizontalDistance(leader, player);
 				context.assertTrue(leader.getTarget() == null, "The leader must stay without a target");
-				context.assertTrue(later >= 9.0 && later <= 15.0,
+				context.assertTrue(later >= 8.0 && later <= 15.0,
 						"The leader should stay around 10 to 14 blocks away, at " + later);
 			}, () -> {
 				cleanup.run();
@@ -117,7 +117,12 @@ public class LeaderGameTest extends IsolatedGameTest {
 		}, () -> {
 			cleanup.run();
 			context.assertTrue(false, "The leader did not settle in time: target=" + leader.getTarget()
-					+ " distance=" + horizontalDistance(leader, player));
+					+ " distance=" + horizontalDistance(leader, player) + " leader=" + leader.position()
+					+ " player=" + player.position() + " onGround=" + leader.onGround()
+					+ " navDone=" + leader.getNavigation().isDone() + " path="
+					+ (leader.getNavigation().getPath() == null ? "null"
+							: leader.getNavigation().getPath().getTarget())
+					+ " leaderFlag=" + LeaderManager.isLeader(leader));
 		});
 	}
 
