@@ -270,8 +270,8 @@ public final class SearchManager {
 				continue;
 			}
 
-			state.watching.remove(id);
 			if (state.active.containsKey(id)) {
+				state.watching.remove(id);
 				continue;
 			}
 
@@ -284,6 +284,10 @@ public final class SearchManager {
 			MobMemory memory = MemoryStore.memory(mob);
 			BlockPos lastSeen = memory.lastSeenPosition(now, tuning.memoryTicks());
 			boolean fresh = lastSeen != null;
+			if (!fresh) {
+				state.watching.remove(id);
+				continue;
+			}
 			int levelValue = MobDifficulty.level(mob);
 			if (!SearchRules.canStart(tuning, levelValue, typeId, false, fresh, retreating, numbersBackoff,
 					threatCautious)) {
@@ -291,10 +295,10 @@ public final class SearchManager {
 			}
 			if (!DecisionRolls.roll(mob, DecisionRolls.SEARCH_START,
 					ConfigManager.config().get(ConfigOptions.SEARCH_START_CHANCE), now)) {
-				state.watching.put(id, watch);
 				continue;
 			}
 
+			state.watching.remove(id);
 			UUID lostTargetId = memory.lastSeenTarget() != null ? memory.lastSeenTarget() : watch.targetId;
 			startSearch(state, tuning, level, levelValue, mob, lastSeen, lostTargetId, now);
 		}
