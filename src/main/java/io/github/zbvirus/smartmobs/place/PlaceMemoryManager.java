@@ -45,6 +45,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -497,6 +498,10 @@ public final class PlaceMemoryManager {
 		if (!PlaceMemoryRules.canStart(tuning, levelValue, typeId, false, hasValidTarget, inMeleeRange, attacking,
 				vanillaEscape, retreating, searching, patrolling, backingOff, hesitating, sheltering,
 				linePassesThrough && !pastSpot)) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.PLACE_MEMORY_DETOUR,
+				ConfigManager.config().get(ConfigOptions.PLACE_MEMORY_DETOUR_CHANCE), now)) {
 			return;
 		}
 

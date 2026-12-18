@@ -29,6 +29,7 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.state.BehaviourStates;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
 /**
@@ -286,6 +287,11 @@ public final class SearchManager {
 			int levelValue = MobDifficulty.level(mob);
 			if (!SearchRules.canStart(tuning, levelValue, typeId, false, fresh, retreating, numbersBackoff,
 					threatCautious)) {
+				continue;
+			}
+			if (!DecisionRolls.roll(mob, DecisionRolls.SEARCH_START,
+					ConfigManager.config().get(ConfigOptions.SEARCH_START_CHANCE), now)) {
+				state.watching.put(id, watch);
 				continue;
 			}
 

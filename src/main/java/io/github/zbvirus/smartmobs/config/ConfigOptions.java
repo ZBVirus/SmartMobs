@@ -35,6 +35,14 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int LEVEL_REFRESH_TICKS = new ConfigOption.Int("general", "levelRefreshTicks", 200, 20,
 			1200);
 
+	/** How long a mechanic waits before rolling a failed decision for the same mob again, in server ticks. */
+	public static final ConfigOption.Int DECISION_RETRY_TICKS = new ConfigOption.Int("general", "decisionRetryTicks", 60, 10,
+			400);
+
+	/** Cap on the per-server map of pending decision retries, evicting the oldest entry first. */
+	public static final ConfigOption.Int MAX_DECISION_MEMORY = new ConfigOption.Int("general", "maxDecisionMemory", 4096, 1,
+			65536);
+
 	public static final ConfigOption.Bool REVENGE_ENABLED = new ConfigOption.Bool("revenge", "enabled", true);
 	public static final ConfigOption.Int REVENGE_GRUDGE_MEMORY_SECONDS = new ConfigOption.Int("revenge", "grudgeMemorySeconds", 45, 1,
 			300);
@@ -77,6 +85,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int LEADER_ALERT_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
 			"leaderAlertCooldownTicks", 100, 1, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
+	public static final ConfigOption.Decimal RETREAT_CHANCE = new ConfigOption.Decimal("retreat", "retreatChance", 0.85, 0.0,
+			1.0);
 	public static final ConfigOption.Bool RETREAT_TRY_TO_HIDE = new ConfigOption.Bool("retreat", "tryToHide", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
 			0.35, 0.05, 1.0);
@@ -95,6 +105,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.StringList RETREAT_SKIPPED_TYPES = new ConfigOption.StringList("retreat", "skippedTypes",
 			List.of("minecraft:wither", "minecraft:warden"));
 	public static final ConfigOption.Bool RECOVER_ENABLED = new ConfigOption.Bool("recover", "enabled", true);
+	public static final ConfigOption.Decimal RECOVER_START_CHANCE = new ConfigOption.Decimal("recover", "startChance", 0.8,
+			0.0, 1.0);
 	public static final ConfigOption.Decimal RECOVER_HEALTH_FRACTION = new ConfigOption.Decimal("recover",
 			"recoverHealthFraction", 0.6, 0.05, 1.0);
 	public static final ConfigOption.Int RECOVER_MAX_TICKS = new ConfigOption.Int("recover", "recoverMaxTicks", 200, 20,
@@ -107,6 +119,7 @@ public final class ConfigOptions {
 			List.of(4), 1, 4, 1, true);
 	public static final ConfigOption.Bool FLEE_ENABLED = new ConfigOption.Bool("flee", "enabled", true);
 	public static final ConfigOption.Bool FLEE_TRY_TO_HIDE = new ConfigOption.Bool("flee", "tryToHide", true);
+	public static final ConfigOption.Decimal FLEE_HIDE_CHANCE = new ConfigOption.Decimal("flee", "hideChance", 0.85, 0.0, 1.0);
 	public static final ConfigOption.Int PASSIVE_FLEE_RADIUS = new ConfigOption.Int("flee", "passiveFleeRadius", 10, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS = new ConfigOption.Int("flee", "waryPlayerRadius", 7, 1, 64);
 	public static final ConfigOption.Int WARY_PLAYER_RADIUS_HIGH = new ConfigOption.Int("flee", "waryPlayerRadiusHigh", 10, 1, 64);
@@ -131,6 +144,8 @@ public final class ConfigOptions {
 			List.of(2), 1, 4, 1, true);
 
 	public static final ConfigOption.Bool GIVE_UP_ENABLED = new ConfigOption.Bool("giveUp", "enabled", true);
+	public static final ConfigOption.Decimal GIVE_UP_CHANCE = new ConfigOption.Decimal("giveUp", "giveUpChance", 0.9, 0.0,
+			1.0);
 	public static final ConfigOption.Int GIVE_UP_SECONDS = new ConfigOption.Int("giveUp", "giveUpSeconds", 30, 1, 300);
 	public static final ConfigOption.Int GIVE_UP_DISTANCE = new ConfigOption.Int("giveUp", "giveUpDistance", 48, 1, 256);
 	public static final ConfigOption.Int GIVE_UP_SECONDS_HIGH = new ConfigOption.Int("giveUp", "giveUpSecondsHigh", 60, 1, 300);
@@ -156,6 +171,8 @@ public final class ConfigOptions {
 			"alarmSoundCooldownTicks", 40, 1, 400);
 
 	public static final ConfigOption.Bool SEARCH_ENABLED = new ConfigOption.Bool("search", "enabled", true);
+	public static final ConfigOption.Decimal SEARCH_START_CHANCE = new ConfigOption.Decimal("search", "startChance", 0.85,
+			0.0, 1.0);
 	public static final ConfigOption.Int SEARCH_MEMORY_SECONDS = new ConfigOption.Int("search", "searchMemorySeconds", 30, 1, 300);
 	public static final ConfigOption.Int SEARCH_DURATION_TICKS = new ConfigOption.Int("search", "searchDurationTicks", 100, 1, 1200);
 	public static final ConfigOption.Int SEARCH_DURATION_TICKS_HIGH = new ConfigOption.Int("search",
@@ -170,6 +187,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Bool SEARCH_ATTACK_POSITION = new ConfigOption.Bool("search", "searchAttackPosition", true);
 
 	public static final ConfigOption.Bool PATROL_ENABLED = new ConfigOption.Bool("patrol", "enabled", true);
+	public static final ConfigOption.Decimal PATROL_START_CHANCE = new ConfigOption.Decimal("patrol", "startChance", 0.8,
+			0.0, 1.0);
 	public static final ConfigOption.Int PATROL_RADIUS = new ConfigOption.Int("patrol", "patrolRadius", 8, 1, 64);
 	public static final ConfigOption.Int PATROL_RADIUS_HIGH = new ConfigOption.Int("patrol", "patrolRadiusHigh", 12, 1, 64);
 	public static final ConfigOption.Int PATROL_POINTS = new ConfigOption.Int("patrol", "patrolPoints", 3, 1, 4);
@@ -186,6 +205,10 @@ public final class ConfigOptions {
 			List.of(3, 4), 1, 4, 2, true);
 
 	public static final ConfigOption.Bool NUMBERS_ENABLED = new ConfigOption.Bool("numbers", "enabled", true);
+	public static final ConfigOption.Decimal NUMBERS_BACK_OFF_CHANCE = new ConfigOption.Decimal("numbers", "backOffChance",
+			0.75, 0.0, 1.0);
+	public static final ConfigOption.Decimal NUMBERS_GATHER_CHANCE = new ConfigOption.Decimal("numbers", "gatherChance", 0.7,
+			0.0, 1.0);
 	public static final ConfigOption.Int NUMBERS_RADIUS = new ConfigOption.Int("numbers", "numbersRadius", 12, 1, 64);
 	public static final ConfigOption.Int NUMBERS_ADVANTAGE = new ConfigOption.Int("numbers", "numbersAdvantage", 2, 0, 16);
 	public static final ConfigOption.Int NUMBERS_ADVANTAGE_HIGH = new ConfigOption.Int("numbers", "numbersAdvantageHigh", 1,
@@ -223,6 +246,8 @@ public final class ConfigOptions {
 			16);
 
 	public static final ConfigOption.Bool PLACE_MEMORY_ENABLED = new ConfigOption.Bool("placeMemory", "enabled", true);
+	public static final ConfigOption.Decimal PLACE_MEMORY_DETOUR_CHANCE = new ConfigOption.Decimal("placeMemory",
+			"detourChance", 0.9, 0.0, 1.0);
 	public static final ConfigOption.Int PLACE_MEMORY_RADIUS = new ConfigOption.Int("placeMemory", "placeMemoryRadius", 8, 1,
 			64);
 	public static final ConfigOption.Int PLACE_MEMORY_RADIUS_HIGH = new ConfigOption.Int("placeMemory",
@@ -249,6 +274,8 @@ public final class ConfigOptions {
 			"maxAffectedMonsters", 16, 1, 128);
 
 	public static final ConfigOption.Bool VILLAGE_SHELTER_ENABLED = new ConfigOption.Bool("villageShelter", "enabled", true);
+	public static final ConfigOption.Decimal VILLAGE_SHELTER_START_CHANCE = new ConfigOption.Decimal("villageShelter",
+			"startChance", 0.9, 0.0, 1.0);
 	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS = new ConfigOption.Int("villageShelter", "golemSearchRadius", 24, 1,
 			64);
 	public static final ConfigOption.Int GOLEM_SEARCH_RADIUS_HIGH = new ConfigOption.Int("villageShelter",
@@ -267,6 +294,8 @@ public final class ConfigOptions {
 			"maxAffectedVillagers", 16, 1, 128);
 
 	public static final ConfigOption.Bool BATTLE_LINES_ENABLED = new ConfigOption.Bool("battleLines", "enabled", true);
+	public static final ConfigOption.Decimal BATTLE_LINES_START_CHANCE = new ConfigOption.Decimal("battleLines",
+			"startChance", 0.85, 0.0, 1.0);
 	public static final ConfigOption.Int LEADER_RADIUS = new ConfigOption.Int("battleLines", "leaderRadius", 16, 1, 64);
 	public static final ConfigOption.Int LEADER_RADIUS_HIGH = new ConfigOption.Int("battleLines", "leaderRadiusHigh", 24, 1,
 			64);
@@ -290,6 +319,8 @@ public final class ConfigOptions {
 			"maxAffectedMonsters", 16, 1, 128);
 
 	public static final ConfigOption.Bool SUN_SHELTER_ENABLED = new ConfigOption.Bool("sunShelter", "enabled", true);
+	public static final ConfigOption.Decimal SUN_SHELTER_START_CHANCE = new ConfigOption.Decimal("sunShelter", "startChance",
+			0.9, 0.0, 1.0);
 	public static final ConfigOption.Int SUN_SHELTER_RADIUS = new ConfigOption.Int("sunShelter", "sunShelterRadius", 8, 1, 64);
 	public static final ConfigOption.Int SUN_SHELTER_RADIUS_HIGH = new ConfigOption.Int("sunShelter", "sunShelterRadiusHigh", 12,
 			1, 64);
@@ -308,6 +339,10 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int SAFE_PATH_MAX_DROP = new ConfigOption.Int("safePathing", "safePathMaxDrop", 3, 0, 16);
 
 	public static final ConfigOption.Bool THREAT_ENABLED = new ConfigOption.Bool("threat", "enabled", false);
+	public static final ConfigOption.Decimal THREAT_HESITATE_CHANCE = new ConfigOption.Decimal("threat", "hesitateChance",
+			0.6, 0.0, 1.0);
+	public static final ConfigOption.Decimal THREAT_BACK_OFF_CHANCE = new ConfigOption.Decimal("threat", "backOffChance",
+			0.75, 0.0, 1.0);
 	public static final ConfigOption.Decimal THREAT_ARMOUR_WEIGHT = new ConfigOption.Decimal("threat",
 			"threatArmourWeight", 0.5, 0.0, 2.0);
 	public static final ConfigOption.Decimal THREAT_ALLY_WEIGHT = new ConfigOption.Decimal("threat", "threatAllyWeight", 0.5,
@@ -334,6 +369,8 @@ public final class ConfigOptions {
 128);
 
 	public static final ConfigOption.Bool FLANK_ENABLED = new ConfigOption.Bool("flank", "enabled", true);
+	public static final ConfigOption.Decimal FLANK_START_CHANCE = new ConfigOption.Decimal("flank", "startChance", 0.85, 0.0,
+			1.0);
 	public static final ConfigOption.Int FLANK_LEADER_RADIUS = new ConfigOption.Int("flank", "flankLeaderRadius", 16, 1, 64);
 	public static final ConfigOption.Int FLANK_LEADER_RADIUS_HIGH = new ConfigOption.Int("flank", "flankLeaderRadiusHigh", 24, 1,
 			64);
@@ -351,6 +388,8 @@ public final class ConfigOptions {
 			16, 1, 128);
 
 	public static final ConfigOption.Bool PACK_HUNT_ENABLED = new ConfigOption.Bool("packHunt", "enabled", true);
+	public static final ConfigOption.Decimal PACK_HUNT_CUT_OFF_CHANCE = new ConfigOption.Decimal("packHunt", "cutOffChance",
+			0.8, 0.0, 1.0);
 	public static final ConfigOption.Int PACK_HUNT_RADIUS = new ConfigOption.Int("packHunt", "packHuntRadius", 16, 1, 64);
 	public static final ConfigOption.Int PACK_HUNT_RADIUS_HIGH = new ConfigOption.Int("packHunt", "packHuntRadiusHigh", 20, 1,
 			64);
@@ -372,6 +411,8 @@ public final class ConfigOptions {
 			128);
 
 	public static final ConfigOption.Bool KITING_ENABLED = new ConfigOption.Bool("kiting", "enabled", false);
+	public static final ConfigOption.Decimal KITING_START_CHANCE = new ConfigOption.Decimal("kiting", "startChance", 0.85,
+			0.0, 1.0);
 	public static final ConfigOption.Int RANGED_MIN_DISTANCE = new ConfigOption.Int("kiting", "rangedMinDistance", 4, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE = new ConfigOption.Int("kiting", "rangedMaxDistance", 12, 1, 64);
 	public static final ConfigOption.Int RANGED_MAX_DISTANCE_HIGH = new ConfigOption.Int("kiting", "rangedMaxDistanceHigh", 16, 1,
@@ -405,6 +446,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_CREEPERS = new ConfigOption.Int("ambush", "maxAffectedCreepers", 8, 1,
 			128);
 	public static final ConfigOption.Bool COVER_APPROACH_ENABLED = new ConfigOption.Bool("coverApproach", "enabled", false);
+	public static final ConfigOption.Decimal COVER_START_CHANCE = new ConfigOption.Decimal("coverApproach", "startChance",
+			0.8, 0.0, 1.0);
 	public static final ConfigOption.Int COVER_SEARCH_RADIUS = new ConfigOption.Int("coverApproach", "coverSearchRadius", 8, 1,
 			64);
 	public static final ConfigOption.Int COVER_SEARCH_RADIUS_HIGH = new ConfigOption.Int("coverApproach",
@@ -449,6 +492,8 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_DODGING_MOBS = new ConfigOption.Int("dodge", "maxDodgingMobs", 8, 1, 128);
 
 	public static final ConfigOption.Bool BREACH_ENABLED = new ConfigOption.Bool("breach", "enabled", true);
+	public static final ConfigOption.Decimal BREACH_ORDER_CHANCE = new ConfigOption.Decimal("breach", "orderChance", 0.9,
+			0.0, 1.0);
 	public static final ConfigOption.Int BREACH_LEADER_RADIUS = new ConfigOption.Int("breach", "breachLeaderRadius", 16, 1,
 			64);
 	public static final ConfigOption.Int BREACH_LEADER_RADIUS_HIGH = new ConfigOption.Int("breach",
@@ -492,7 +537,8 @@ public final class ConfigOptions {
 
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
-			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
+			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS,
+					DECISION_RETRY_TICKS, MAX_DECISION_MEMORY)
 			.schemaVersion(SCHEMA_VERSION_OPTION)
 			.group("revenge")
 			.add(REVENGE_ENABLED, REVENGE_GRUDGE_MEMORY_SECONDS, REVENGE_RADIUS, REVENGE_GRUDGE_MEMORY_SECONDS_HIGH,
@@ -504,91 +550,93 @@ public final class ConfigOptions {
 					MAX_REINFORCEMENTS_MAX, REINFORCEMENT_CHANCE_NO_LEADER, MAX_REINFORCEMENTS_NO_LEADER, LEADER_CHANCE,
 					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE, LEADER_ALERT_COOLDOWN_TICKS)
 			.group("retreat")
-			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
-					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
-					RETREAT_SKIPPED_TYPES)
+			.add(RETREAT_ENABLED, RETREAT_CHANCE, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS,
+					RETREAT_COOLDOWN_TICKS, RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED,
+					RETREAT_GIVE_UP_DISTANCE, RETREAT_SKIPPED_TYPES)
 			.group("recover")
-			.add(RECOVER_ENABLED, RECOVER_HEALTH_FRACTION, RECOVER_MAX_TICKS, RECOVER_SAFE_DISTANCE, RECOVER_SPEED,
-					RECOVER_LEVELS)
+			.add(RECOVER_ENABLED, RECOVER_START_CHANCE, RECOVER_HEALTH_FRACTION, RECOVER_MAX_TICKS, RECOVER_SAFE_DISTANCE,
+					RECOVER_SPEED, RECOVER_LEVELS)
 			.group("flee")
-			.add(FLEE_ENABLED, FLEE_TRY_TO_HIDE, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS, WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE,
-					FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE, FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS,
-					FLEE_CHECK_TICKS, FLEE_LEVELS, MAX_AFFECTED_ANIMALS)
+			.add(FLEE_ENABLED, FLEE_TRY_TO_HIDE, FLEE_HIDE_CHANCE, PASSIVE_FLEE_RADIUS, WARY_PLAYER_RADIUS,
+					WARY_PLAYER_RADIUS_HIGH, FLEE_DISTANCE, FLEE_SPEED, FLEE_MIN_TICKS, FLEE_STOP_DISTANCE,
+					FLEE_MEMORY_TICKS, WARY_OF_ARMED_PLAYERS, FLEE_CHECK_TICKS, FLEE_LEVELS, MAX_AFFECTED_ANIMALS)
 			.group("herdAlarm")
 			.add(HERD_ALARM_ENABLED, HERD_ALARM_RADIUS, HERD_ALARM_HOP_DISTANCE, HERD_ALARM_MAX, HERD_ALARM_COOLDOWN_TICKS,
 					HERD_ALARM_LEVELS)
 			.group("giveUp")
-			.add(GIVE_UP_ENABLED, GIVE_UP_SECONDS, GIVE_UP_DISTANCE, GIVE_UP_SECONDS_HIGH, GIVE_UP_DISTANCE_HIGH,
-					GIVE_UP_SECONDS_MAX, GIVE_UP_DISTANCE_MAX, GIVE_UP_LEVELS, GIVE_UP_COOLDOWN_TICKS,
-					GIVE_UP_CHECK_TICKS, GIVE_UP_TRACKING_RADIUS, MAX_TRACKED_MOBS)
+			.add(GIVE_UP_ENABLED, GIVE_UP_CHANCE, GIVE_UP_SECONDS, GIVE_UP_DISTANCE, GIVE_UP_SECONDS_HIGH,
+					GIVE_UP_DISTANCE_HIGH, GIVE_UP_SECONDS_MAX, GIVE_UP_DISTANCE_MAX, GIVE_UP_LEVELS,
+					GIVE_UP_COOLDOWN_TICKS, GIVE_UP_CHECK_TICKS, GIVE_UP_TRACKING_RADIUS, MAX_TRACKED_MOBS)
 			.group("alarmSounds")
 			.add(ALARM_SOUNDS_ENABLED, ALARM_SOUND_VOLUME, ALARM_SOUND_COOLDOWN_TICKS)
 			.group("search")
-			.add(SEARCH_ENABLED, SEARCH_MEMORY_SECONDS, SEARCH_DURATION_TICKS, SEARCH_DURATION_TICKS_HIGH, SEARCH_RADIUS,
-					SEARCH_RADIUS_HIGH, SEARCH_SPEED, SEARCH_LEVELS, SEARCH_REQUIRES_LINE_OF_SIGHT, SEARCH_ATTACK_POSITION)
+			.add(SEARCH_ENABLED, SEARCH_START_CHANCE, SEARCH_MEMORY_SECONDS, SEARCH_DURATION_TICKS, SEARCH_DURATION_TICKS_HIGH,
+					SEARCH_RADIUS, SEARCH_RADIUS_HIGH, SEARCH_SPEED, SEARCH_LEVELS, SEARCH_REQUIRES_LINE_OF_SIGHT,
+					SEARCH_ATTACK_POSITION)
 			.group("patrol")
-			.add(PATROL_ENABLED, PATROL_RADIUS, PATROL_RADIUS_HIGH, PATROL_POINTS, PATROL_DURATION_TICKS,
-					PATROL_DURATION_TICKS_HIGH, PATROL_SPEED, PATROL_WAYPOINT_PAUSE_TICKS, PATROL_COOLDOWN_TICKS,
-					PATROL_LEVELS)
+			.add(PATROL_ENABLED, PATROL_START_CHANCE, PATROL_RADIUS, PATROL_RADIUS_HIGH, PATROL_POINTS,
+					PATROL_DURATION_TICKS, PATROL_DURATION_TICKS_HIGH, PATROL_SPEED, PATROL_WAYPOINT_PAUSE_TICKS,
+					PATROL_COOLDOWN_TICKS, PATROL_LEVELS)
 			.group("numbers")
-			.add(NUMBERS_ENABLED, NUMBERS_RADIUS, NUMBERS_ADVANTAGE, NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS,
-					NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE, NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS,
-					NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS, NUMBERS_GATHER_ENABLED, NUMBERS_GATHER_LEVELS,
-					NUMBERS_GATHER_RADIUS, NUMBERS_GATHER_GROUP_SIZE, NUMBERS_GATHER_GROUP_SIZE_HIGH,
-					NUMBERS_GATHER_LEADER_BONUS, NUMBERS_GATHER_WAIT_TICKS, NUMBERS_GATHER_WAIT_TICKS_HIGH,
-					NUMBERS_HOLD_DISTANCE)
+			.add(NUMBERS_ENABLED, NUMBERS_BACK_OFF_CHANCE, NUMBERS_GATHER_CHANCE, NUMBERS_RADIUS, NUMBERS_ADVANTAGE,
+					NUMBERS_ADVANTAGE_HIGH, NUMBERS_LEVELS, NUMBERS_BACKOFF_TICKS, NUMBERS_BACKOFF_DISTANCE,
+					NUMBERS_BACKOFF_SPEED, NUMBERS_COOLDOWN_TICKS, NUMBERS_CHECK_TICKS, MAX_AFFECTED_MOBS,
+					NUMBERS_GATHER_ENABLED, NUMBERS_GATHER_LEVELS, NUMBERS_GATHER_RADIUS, NUMBERS_GATHER_GROUP_SIZE,
+					NUMBERS_GATHER_GROUP_SIZE_HIGH, NUMBERS_GATHER_LEADER_BONUS, NUMBERS_GATHER_WAIT_TICKS,
+					NUMBERS_GATHER_WAIT_TICKS_HIGH, NUMBERS_HOLD_DISTANCE)
 			.group("placeMemory")
-			.add(PLACE_MEMORY_ENABLED, PLACE_MEMORY_RADIUS, PLACE_MEMORY_RADIUS_HIGH, PLACE_MEMORY_DECAY_SECONDS,
-					PLACE_MEMORY_DECAY_SECONDS_HIGH, PLACE_MEMORY_THRESHOLD, PLACE_MEMORY_CHECK_TICKS,
-					PLACE_MEMORY_CHECK_RADIUS, PLACE_MEMORY_SPEED, PLACE_MEMORY_DETOUR_TICKS, PLACE_MEMORY_LEVELS,
-					MAX_REMEMBERED_SPOTS, PLACE_MEMORY_MAX_AFFECTED_MONSTERS)
+			.add(PLACE_MEMORY_ENABLED, PLACE_MEMORY_DETOUR_CHANCE, PLACE_MEMORY_RADIUS, PLACE_MEMORY_RADIUS_HIGH,
+					PLACE_MEMORY_DECAY_SECONDS, PLACE_MEMORY_DECAY_SECONDS_HIGH, PLACE_MEMORY_THRESHOLD,
+					PLACE_MEMORY_CHECK_TICKS, PLACE_MEMORY_CHECK_RADIUS, PLACE_MEMORY_SPEED, PLACE_MEMORY_DETOUR_TICKS,
+					PLACE_MEMORY_LEVELS, MAX_REMEMBERED_SPOTS, PLACE_MEMORY_MAX_AFFECTED_MONSTERS)
 			.group("villageShelter")
-			.add(VILLAGE_SHELTER_ENABLED, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH, VILLAGER_SHELTER_DURATION,
-					VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED, VILLAGE_SHELTER_LEVELS,
-					VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
+			.add(VILLAGE_SHELTER_ENABLED, VILLAGE_SHELTER_START_CHANCE, GOLEM_SEARCH_RADIUS, GOLEM_SEARCH_RADIUS_HIGH,
+					VILLAGER_SHELTER_DURATION, VILLAGER_SHELTER_COOLDOWN_TICKS, VILLAGER_RUN_SPEED,
+					VILLAGE_SHELTER_LEVELS, VILLAGE_SHELTER_CHECK_TICKS, MAX_AFFECTED_VILLAGERS)
 			.group("battleLines")
-			.add(BATTLE_LINES_ENABLED, LEADER_RADIUS, LEADER_RADIUS_HIGH, RANGED_STANDOFF_DISTANCE,
-					RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED, COHESION_RADIUS,
-					BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS, BATTLE_LINES_CHECK_TICKS,
-					MAX_AFFECTED_MONSTERS)
+			.add(BATTLE_LINES_ENABLED, BATTLE_LINES_START_CHANCE, LEADER_RADIUS, LEADER_RADIUS_HIGH,
+					RANGED_STANDOFF_DISTANCE, RANGED_STANDOFF_DISTANCE_HIGH, MAX_LINE_ALLIES, MELEE_COHESION_ENABLED,
+					COHESION_RADIUS, BATTLE_LINES_RADIUS, BATTLE_LINES_SPEED, BATTLE_LINES_LEVELS,
+					BATTLE_LINES_CHECK_TICKS, MAX_AFFECTED_MONSTERS)
 			.group("sunShelter")
-			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH, SUN_SHELTER_SEARCH_TICKS,
-					SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS, MAX_AFFECTED_SUN_MOBS)
+			.add(SUN_SHELTER_ENABLED, SUN_SHELTER_START_CHANCE, SUN_SHELTER_RADIUS, SUN_SHELTER_RADIUS_HIGH,
+					SUN_SHELTER_SEARCH_TICKS, SUN_SHELTER_SPEED, SUN_SHELTER_LEVELS, SUN_SHELTER_COOLDOWN_TICKS,
+					MAX_AFFECTED_SUN_MOBS)
 			.group("safePathing")
 			.add(SAFE_PATHING_ENABLED, SAFE_PATH_MAX_DROP)
 			.group("threat")
-			.add(THREAT_ENABLED, THREAT_ARMOUR_WEIGHT, THREAT_ALLY_WEIGHT, THREAT_BACK_OFF_MARGIN,
-					THREAT_HESITATION_TICKS, THREAT_BACK_OFF_TICKS, THREAT_BACK_OFF_DISTANCE, THREAT_COOLDOWN_TICKS,
-					THREAT_ALLY_RADIUS, THREAT_ASSESS_RADIUS, THREAT_ASSESS_RADIUS_HIGH, THREAT_LEVELS,
-					THREAT_CHECK_TICKS, MAX_ASSESSED_MONSTERS)
+			.add(THREAT_ENABLED, THREAT_HESITATE_CHANCE, THREAT_BACK_OFF_CHANCE, THREAT_ARMOUR_WEIGHT, THREAT_ALLY_WEIGHT,
+					THREAT_BACK_OFF_MARGIN, THREAT_HESITATION_TICKS, THREAT_BACK_OFF_TICKS, THREAT_BACK_OFF_DISTANCE,
+					THREAT_COOLDOWN_TICKS, THREAT_ALLY_RADIUS, THREAT_ASSESS_RADIUS, THREAT_ASSESS_RADIUS_HIGH,
+					THREAT_LEVELS, THREAT_CHECK_TICKS, MAX_ASSESSED_MONSTERS)
 			.group("kiting")
-			.add(KITING_ENABLED, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH, RANGED_KITE_SPEED,
-					KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
+			.add(KITING_ENABLED, KITING_START_CHANCE, RANGED_MIN_DISTANCE, RANGED_MAX_DISTANCE, RANGED_MAX_DISTANCE_HIGH,
+					RANGED_KITE_SPEED, KITING_LEVELS, KITING_CHECK_TICKS, MAX_AFFECTED_ARCHERS)
 			.group("ambush")
 			.add(AMBUSH_ENABLED, AMBUSH_MIN_DISTANCE, AMBUSH_MAX_DISTANCE, AMBUSH_CHANCE, AMBUSH_CHANCE_HIGH,
 					AMBUSH_WAIT_TICKS, AMBUSH_COOLDOWN_TICKS, AMBUSH_REPOSITION_RADIUS, AMBUSH_REPOSITION_RADIUS_HIGH,
 					AMBUSH_SPEED, AMBUSH_LEVELS, AMBUSH_CHECK_TICKS, MAX_AFFECTED_CREEPERS)
 			.group("coverApproach")
-			.add(COVER_APPROACH_ENABLED, COVER_SEARCH_RADIUS, COVER_SEARCH_RADIUS_HIGH, COVER_MIN_DISTANCE,
-					COVER_MAX_DETOUR, COVER_SPEED, COVER_LEVELS, COVER_CHECK_TICKS, COVER_QUERY_RADIUS,
-					COVER_STALL_TICKS, COVER_COOLDOWN_TICKS, MAX_AFFECTED_COVER_MONSTERS)
+			.add(COVER_APPROACH_ENABLED, COVER_START_CHANCE, COVER_SEARCH_RADIUS, COVER_SEARCH_RADIUS_HIGH,
+					COVER_MIN_DISTANCE, COVER_MAX_DETOUR, COVER_SPEED, COVER_LEVELS, COVER_CHECK_TICKS,
+					COVER_QUERY_RADIUS, COVER_STALL_TICKS, COVER_COOLDOWN_TICKS, MAX_AFFECTED_COVER_MONSTERS)
 			.group("flank")
-			.add(FLANK_ENABLED, FLANK_LEADER_RADIUS, FLANK_LEADER_RADIUS_HIGH, FLANK_RADIUS, FLANK_ANGLE_SPREAD,
-					FLANK_MAX_FLANKERS, FLANK_MAX_FLANKERS_HIGH, FLANK_SPEED, FLANK_LEVELS, FLANK_CHECK_TICKS,
-					FLANK_QUERY_RADIUS, FLANK_MAX_AFFECTED_MONSTERS)
+			.add(FLANK_ENABLED, FLANK_START_CHANCE, FLANK_LEADER_RADIUS, FLANK_LEADER_RADIUS_HIGH, FLANK_RADIUS,
+					FLANK_ANGLE_SPREAD, FLANK_MAX_FLANKERS, FLANK_MAX_FLANKERS_HIGH, FLANK_SPEED, FLANK_LEVELS,
+					FLANK_CHECK_TICKS, FLANK_QUERY_RADIUS, FLANK_MAX_AFFECTED_MONSTERS)
 			.group("packHunt")
-			.add(PACK_HUNT_ENABLED, PACK_HUNT_RADIUS, PACK_HUNT_RADIUS_HIGH, PACK_HUNT_MAX, PACK_HUNT_MAX_HIGH,
-					PACK_HUNT_PREY_TYPES, PACK_HUNT_SPEED, PACK_HUNT_INTERCEPT_DISTANCE, PACK_HUNT_LEVELS,
-					PACK_HUNT_CHECK_TICKS, PACK_HUNT_QUERY_RADIUS, MAX_AFFECTED_HUNTERS)
+			.add(PACK_HUNT_ENABLED, PACK_HUNT_CUT_OFF_CHANCE, PACK_HUNT_RADIUS, PACK_HUNT_RADIUS_HIGH, PACK_HUNT_MAX,
+					PACK_HUNT_MAX_HIGH, PACK_HUNT_PREY_TYPES, PACK_HUNT_SPEED, PACK_HUNT_INTERCEPT_DISTANCE,
+					PACK_HUNT_LEVELS, PACK_HUNT_CHECK_TICKS, PACK_HUNT_QUERY_RADIUS, MAX_AFFECTED_HUNTERS)
 			.group("dodge")
 			.add(DODGE_ENABLED, DODGE_CHANCE, DODGE_CHANCE_HIGH, DODGE_RADIUS, DODGE_RADIUS_HIGH, DODGE_DISTANCE,
 					DODGE_SPEED, DODGE_LOOKAHEAD_TICKS, DODGE_COOLDOWN_TICKS, DODGE_LEVELS, DODGE_CHECK_TICKS,
 					DODGE_QUERY_RADIUS, MAX_PROJECTILES, MAX_DODGING_MOBS)
 			.group("breach")
-			.add(BREACH_ENABLED, BREACH_LEADER_RADIUS, BREACH_LEADER_RADIUS_HIGH, BREACH_MIN_GROUP, BREACH_GROUP_RADIUS,
-					BREACH_RADIUS, BREACH_RADIUS_HIGH, BREACH_MAX_BLAST_RESISTANCE, BREACH_MAX_BLAST_RESISTANCE_HIGH,
-					BREACH_SPEED, BREACH_LEVELS, BREACH_CHECK_TICKS, BREACH_QUERY_RADIUS, BREACH_MAX_AFFECTED_CREEPERS,
-					BREACH_LAST_SEEN_SECONDS)
+			.add(BREACH_ENABLED, BREACH_ORDER_CHANCE, BREACH_LEADER_RADIUS, BREACH_LEADER_RADIUS_HIGH, BREACH_MIN_GROUP,
+					BREACH_GROUP_RADIUS, BREACH_RADIUS, BREACH_RADIUS_HIGH, BREACH_MAX_BLAST_RESISTANCE,
+					BREACH_MAX_BLAST_RESISTANCE_HIGH, BREACH_SPEED, BREACH_LEVELS, BREACH_CHECK_TICKS,
+					BREACH_QUERY_RADIUS, BREACH_MAX_AFFECTED_CREEPERS, BREACH_LAST_SEEN_SECONDS)
 			.group("leader")
 			.add(LEADER_ENABLED, LEADER_KEEP_DISTANCE, LEADER_FOLLOW_BAND, LEADER_SPEED, LEADER_CHECK_TICKS,
 					LEADER_QUERY_RADIUS, MAX_AFFECTED_LEADERS)

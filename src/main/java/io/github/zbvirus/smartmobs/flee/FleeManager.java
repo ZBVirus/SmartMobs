@@ -38,10 +38,12 @@ import io.github.zbvirus.smartmobs.alarm.AlarmSoundRules;
 import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the flee mechanic on the server without adding goals to mobs. On an interval it
@@ -254,9 +256,16 @@ public final class FleeManager {
 		boolean continuation = active != null;
 		List<ThreatCandidate> candidates = candidates(animal, tuning, level, continuation, now);
 		boolean skipDangerous = safeTuning.enabled() || PlaceMemoryManager.isEnabled();
+		boolean hide = tuning.tryToHide();
+		if (!continuation && hide && level >= tuning.baseLevel()
+				&& FleeRules.chooseThreat(candidates, level, tuning, false).isPresent()) {
+			hide = DecisionRolls.roll(animal, DecisionRolls.FLEE_HIDE,
+					ConfigManager.config().get(ConfigOptions.FLEE_HIDE_CHANCE), now);
+		}
+		boolean hideThisStart = hide;
 		FleeAction action = FleeRules.decide(active == null ? null : active.state(), now, level, candidates, animal.getX(),
 				animal.getZ(), tuning, threat -> {
-					if (!(animal.level() instanceof ServerLevel serverLevel)) {
+					if (!hideThisStart || !(animal.level() instanceof ServerLevel serverLevel)) {
 						return new boolean[HidePoint.CANDIDATE_COUNT];
 					}
 					return HideSight.hiddenAngles(serverLevel, threatEye(serverLevel, threat), animal, threat.x(),

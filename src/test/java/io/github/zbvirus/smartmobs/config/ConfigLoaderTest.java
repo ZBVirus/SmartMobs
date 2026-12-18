@@ -444,7 +444,9 @@ class ConfigLoaderTest {
 				    "tickIntervalTicks": 10,
 				    "worldStageDays": [8, 24, 48],
 				    "worldAgeStepDays": 24,
-				    "levelRefreshTicks": 200
+				    "levelRefreshTicks": 200,
+				    "decisionRetryTicks": 60,
+				    "maxDecisionMemory": 4096
 				  },
 				  "revenge": {
 				    "enabled": true,
@@ -476,6 +478,7 @@ class ConfigLoaderTest {
 				  },
 				  "retreat": {
 				    "enabled": true,
+				    "retreatChance": 0.85,
 				    "tryToHide": true,
 				    "retreatHealthFraction": 0.35,
 				    "retreatDurationTicks": 50,
@@ -489,6 +492,7 @@ class ConfigLoaderTest {
 				  },
 				  "recover": {
 				    "enabled": true,
+				    "startChance": 0.8,
 				    "recoverHealthFraction": 0.6,
 				    "recoverMaxTicks": 200,
 				    "recoverSafeDistance": 16,
@@ -498,6 +502,7 @@ class ConfigLoaderTest {
 				  "flee": {
 				    "enabled": true,
 				    "tryToHide": true,
+				    "hideChance": 0.85,
 				    "passiveFleeRadius": 10,
 				    "waryPlayerRadius": 7,
 				    "waryPlayerRadiusHigh": 10,
@@ -521,6 +526,7 @@ class ConfigLoaderTest {
 				  },
 				  "giveUp": {
 				    "enabled": true,
+				    "giveUpChance": 0.9,
 				    "giveUpSeconds": 30,
 				    "giveUpDistance": 48,
 				    "giveUpSecondsHigh": 60,
@@ -540,6 +546,7 @@ class ConfigLoaderTest {
 				  },
 				  "search": {
 				    "enabled": true,
+				    "startChance": 0.85,
 				    "searchMemorySeconds": 30,
 				    "searchDurationTicks": 100,
 				    "searchDurationTicksHigh": 200,
@@ -552,6 +559,7 @@ class ConfigLoaderTest {
 				  },
 				  "patrol": {
 				    "enabled": true,
+				    "startChance": 0.8,
 				    "patrolRadius": 8,
 				    "patrolRadiusHigh": 12,
 				    "patrolPoints": 3,
@@ -564,6 +572,8 @@ class ConfigLoaderTest {
 				  },
 				  "numbers": {
 				    "enabled": true,
+				    "backOffChance": 0.75,
+				    "gatherChance": 0.7,
 				    "numbersRadius": 12,
 				    "numbersAdvantage": 2,
 				    "numbersAdvantageHigh": 1,
@@ -586,6 +596,7 @@ class ConfigLoaderTest {
 				  },
 				  "placeMemory": {
 				    "enabled": true,
+				    "detourChance": 0.9,
 				    "placeMemoryRadius": 8,
 				    "placeMemoryRadiusHigh": 12,
 				    "placeMemoryDecaySeconds": 300,
@@ -601,6 +612,7 @@ class ConfigLoaderTest {
 				  },
 				  "villageShelter": {
 				    "enabled": true,
+				    "startChance": 0.9,
 				    "golemSearchRadius": 24,
 				    "golemSearchRadiusHigh": 32,
 				    "villagerShelterDuration": 200,
@@ -612,6 +624,7 @@ class ConfigLoaderTest {
 				  },
 				  "battleLines": {
 				    "enabled": true,
+				    "startChance": 0.85,
 				    "leaderRadius": 16,
 				    "leaderRadiusHigh": 24,
 				    "rangedStandoffDistance": 8,
@@ -627,6 +640,7 @@ class ConfigLoaderTest {
 				  },
 				  "sunShelter": {
 				    "enabled": true,
+				    "startChance": 0.9,
 				    "sunShelterRadius": 8,
 				    "sunShelterRadiusHigh": 12,
 				    "sunShelterSearchTicks": 40,
@@ -641,6 +655,8 @@ class ConfigLoaderTest {
 				  },
 				  "threat": {
 				    "enabled": false,
+				    "hesitateChance": 0.6,
+				    "backOffChance": 0.75,
 				    "threatArmourWeight": 0.5,
 				    "threatAllyWeight": 0.5,
 				    "threatBackOffMargin": 1.0,
@@ -657,6 +673,7 @@ class ConfigLoaderTest {
 				  },
 				  "kiting": {
 				    "enabled": false,
+				    "startChance": 0.85,
 				    "rangedMinDistance": 4,
 				    "rangedMaxDistance": 12,
 				    "rangedMaxDistanceHigh": 16,
@@ -682,6 +699,7 @@ class ConfigLoaderTest {
 				  },
 				  "coverApproach": {
 				    "enabled": false,
+				    "startChance": 0.8,
 				    "coverSearchRadius": 8,
 				    "coverSearchRadiusHigh": 12,
 				    "coverMinDistance": 4,
@@ -696,6 +714,7 @@ class ConfigLoaderTest {
 				  },
 				  "flank": {
 				    "enabled": true,
+				    "startChance": 0.85,
 				    "flankLeaderRadius": 16,
 				    "flankLeaderRadiusHigh": 24,
 				    "flankRadius": 12,
@@ -710,6 +729,7 @@ class ConfigLoaderTest {
 				  },
 				  "packHunt": {
 				    "enabled": true,
+				    "cutOffChance": 0.8,
 				    "packHuntRadius": 16,
 				    "packHuntRadiusHigh": 20,
 				    "packHuntMax": 4,
@@ -740,6 +760,7 @@ class ConfigLoaderTest {
 				  },
 				  "breach": {
 				    "enabled": true,
+				    "orderChance": 0.9,
 				    "breachLeaderRadius": 16,
 				    "breachLeaderRadiusHigh": 24,
 				    "breachMinGroup": 3,

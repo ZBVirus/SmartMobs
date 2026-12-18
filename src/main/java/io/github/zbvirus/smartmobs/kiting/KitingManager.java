@@ -30,6 +30,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
@@ -38,6 +39,7 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 
 /**
@@ -260,6 +262,10 @@ public final class KitingManager {
 		int levelValue = MobDifficulty.level(monster);
 		if (!KitingRules.canStart(tuning, levelValue, distance, false, retreating, backingOff, searching, patrolling,
 				sheltering, givingUp, attackInProgress)) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.KITING_START,
+				ConfigManager.config().get(ConfigOptions.KITING_START_CHANCE), now)) {
 			return;
 		}
 

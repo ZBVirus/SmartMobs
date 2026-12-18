@@ -38,6 +38,7 @@ import net.minecraft.world.phys.Vec3;
 import io.github.zbvirus.smartmobs.ambush.AmbushManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
@@ -48,6 +49,7 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -314,6 +316,10 @@ public final class BreachManager {
 			boolean mobGriefing = level.getGameRules().get(GameRules.MOB_GRIEFING);
 			if (!BreachRules.canStart(tuning, levelValue, typeId, false, leaderNearby, groupSize, true, true,
 					obstacle.isPresent(), otherSteering, mobGriefing)) {
+				continue;
+			}
+			if (!DecisionRolls.roll(creeper, DecisionRolls.BREACH_ORDER,
+					ConfigManager.config().get(ConfigOptions.BREACH_ORDER_CHANCE), now)) {
 				continue;
 			}
 			Active active = new Active(creeper, player.getUUID(), levelValue);

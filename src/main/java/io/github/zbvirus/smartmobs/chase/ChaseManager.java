@@ -24,10 +24,12 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the giving-up mechanic on the server.
@@ -277,12 +279,19 @@ public final class ChaseManager {
 		}
 
 		if (ChaseRules.givesUp(tracked.state, target.getX(), target.getY(), target.getZ(), now, tuning)) {
-			long giveUpUntil = ChaseRules.cooldownEnd(now, tuning);
-			mob.setTarget(null);
-			mob.getNavigation().stop();
-			tracked.state = tracked.state.givenUp(giveUpUntil);
-			if (ChaseRules.shouldDrop(false, giveUpUntil, now)) {
-				state.tracked.remove(id);
+			if (DecisionRolls.roll(mob, DecisionRolls.GIVE_UP_LIMIT,
+					ConfigManager.config().get(ConfigOptions.GIVE_UP_CHANCE), now)) {
+				long giveUpUntil = ChaseRules.cooldownEnd(now, tuning);
+				mob.setTarget(null);
+				mob.getNavigation().stop();
+				tracked.state = tracked.state.givenUp(giveUpUntil);
+				if (ChaseRules.shouldDrop(false, giveUpUntil, now)) {
+					state.tracked.remove(id);
+				}
+			} else {
+				// A failed roll leaves the chase running and restarts its timers from now.
+				tracked.state = ChaseRules.startChase(targetId, mob.getX(), mob.getY(), mob.getZ(),
+						tracked.state.level(), now);
 			}
 		}
 	}

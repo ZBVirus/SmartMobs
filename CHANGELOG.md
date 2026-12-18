@@ -20,6 +20,7 @@ The first pre-release feature set; nothing has been playtested yet.
 - Mobbing: breaching obstacles, on by default (`breach.enabled` true) with the warning that it destroys blocks and can be switched off: a group creeper under a living leader's orders walks to the first low-resistance block between it and the player target and starts its own vanilla fuse, using the current player position when seen or a fresh last-seen position otherwise. Breaching does nothing when the server's `mobGriefing` game rule is false.
 - Leader commands: a leader zombie never fights like an ordinary zombie. It never takes or keeps a player target, keeps between `leaderKeepDistance` (10) and `leaderKeepDistance + leaderFollowBand` (14) from the nearest visible player through its own navigation with the shared danger-aware fallback, and commands from there. The new `leader` config group holds its options, and a living leader's reinforcement alert has its own per-leader cooldown `reinforcements.leaderAlertCooldownTicks` (100), separate from the shared alarm sound cooldown.
 - The `smartmobs-jar` build artifact uploaded on a successful build and kept for 14 days.
+- Decision chances for every mechanic that starts an episode, with one shared per-server roll and retry rule (`general.decisionRetryTicks`, `general.maxDecisionMemory`) so overlapping decisions alternate instead of all starting on the same pass; every chance option is documented in `docs/CONFIG.md` with its range and default.
 
 ### Changed
 
