@@ -18,6 +18,7 @@ import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
 import io.github.zbvirus.smartmobs.difficulty.Difficulty;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.leader.LeaderCommandManager;
 
 /**
  * Recognises vanilla leader zombies and rolls the mod's extra leader chance on fresh
@@ -56,8 +57,17 @@ public final class LeaderManager {
 	}
 
 	private static void onEntityLoad(Entity entity, boolean loadedFromDisk) {
-		if (loadedFromDisk || !(entity instanceof Zombie zombie) || zombie instanceof ZombifiedPiglin || zombie.isRemoved()
+		if (!(entity instanceof Zombie zombie) || zombie instanceof ZombifiedPiglin || zombie.isRemoved()
 				|| !zombie.isAlive()) {
+			return;
+		}
+
+		boolean alreadyLeader = isLeader(zombie);
+		if (alreadyLeader) {
+			// A leader loaded from disk keeps its saved modifier and is still a leader.
+			LeaderCommandManager.trackLeader(zombie);
+		}
+		if (loadedFromDisk) {
 			return;
 		}
 
@@ -81,7 +91,6 @@ public final class LeaderManager {
 			return;
 		}
 
-		boolean alreadyLeader = isLeader(zombie);
 		int level = MobDifficulty.level(zombie);
 		net.minecraft.world.Difficulty difficulty = zombie.level().getDifficulty();
 		boolean normalOrHard = difficulty == net.minecraft.world.Difficulty.NORMAL || difficulty == net.minecraft.world.Difficulty.HARD;
@@ -126,5 +135,6 @@ public final class LeaderManager {
 				AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		zombie.setCanBreakDoors(true);
 		zombie.setHealth(zombie.getMaxHealth());
+		LeaderCommandManager.trackLeader(zombie);
 	}
 }

@@ -17,12 +17,16 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
@@ -47,8 +51,13 @@ import io.github.zbvirus.smartmobs.state.BehaviourStates;
  * attacks, and changes no stats or abilities. Cost, worst case per pass: one bounded box
  * query per player (radius {@code leaderQueryRadius}) plus the active set; each evaluated
  * leader makes at most one per-pass player scan (the already loaded player list), one
- * line-of-sight check and at most seven destination-column checks. Nothing runs per tick
- * and no scan of loaded mobs is made beyond the bounded box per player.
+ * line-of-sight check and at most seven destination-column checks. A per-server set of
+ * tracked leader UUIDs, filled by {@link LeaderManager} on recognition or creation and
+ * cleaned on unload and stop, is walked after each level tick (cost: one entity lookup per
+ * tracked leader per level tick while the set is non-empty) to clear any target a vanilla
+ * target goal gave a leader between passes; damage from a tracked leader is also cancelled
+ * so it can never hurt a player. No scan of loaded mobs is made beyond the set and the
+ * bounded box per player.
  */
 public final class LeaderCommandManager {
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
@@ -61,6 +70,8 @@ public final class LeaderCommandManager {
 	public static void init() {
 		if (INITIALISED.compareAndSet(false, true)) {
 			ServerTickEvents.END_SERVER_TICK.register(LeaderCommandManager::onServerTick);
+			ServerTickEvents.END_LEVEL_TICK.register(LeaderCommandManager::onLevelTick);
+			ServerLivingEntityEvents.ALLOW_DAMAGE.register(LeaderCommandManager::allowDamage);
 			ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 				MinecraftServer server = level.getServer();
 				if (server != null) {
@@ -74,6 +85,49 @@ public final class LeaderCommandManager {
 				}
 			});
 			ServerLifecycleEvents.SERVER_STOPPED.register(BINDING::drop);
+		}
+	}
+
+	/**
+	 * Registers a leader for the per-tick target suppression. Called by
+	 * {@link LeaderManager} when a leader is recognised or created, and by the periodic
+	 * leader query when it finds one.
+	 */
+	public static void trackLeader(Mob leader) {
+		if (leader == null || leader.isRemoved() || !leader.isAlive() || !LeaderManager.isLeader(leader)) {
+			return;
+		}
+		MinecraftServer server = leader.level().getServer();
+		if (server == null) {
+			return;
+		}
+		BINDING.state(server).leaders.add(leader.getUUID());
+	}
+
+	private static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
+		Entity attacker = source.getEntity();
+		if (attacker == null) {
+			attacker = source.getDirectEntity();
+		}
+		if (!(attacker instanceof Mob leader) || !LeaderManager.isLeader(leader)) {
+			return true;
+		}
+		MinecraftServer server = victim.level().getServer();
+		if (server == null) {
+			return true;
+		}
+		return !BINDING.state(server).leaders.contains(leader.getUUID());
+	}
+
+	/** Clears a target acquired during the level tick before the next tick or any test callback sees it. */
+	private static void onLevelTick(ServerLevel level) {
+		MinecraftServer server = level.getServer();
+		if (server == null) {
+			return;
+		}
+		ServerState state = BINDING.state(server);
+		if (!state.leaders.isEmpty() && ConfigManager.config().get(ConfigOptions.LEADER_ENABLED)) {
+			clearTrackedLeaderTargets(server, state);
 		}
 	}
 
@@ -94,6 +148,30 @@ public final class LeaderCommandManager {
 		Set<UUID> evaluated = new HashSet<>();
 		updateActive(server, state, tuning, safeTuning, now, evaluated);
 		queryPlayers(server, state, tuning, safeTuning, now, evaluated);
+	}
+
+	/**
+	 * Clears the target of any tracked leader that has one, with one entity lookup per
+	 * tracked leader and no scan of loaded mobs. Only the tracked leader set is walked.
+	 */
+	private static void clearTrackedLeaderTargets(MinecraftServer server, ServerState state) {
+		ServerLevel overworld = server.overworld();
+		for (UUID id : new ArrayList<>(state.leaders)) {
+			Entity entity = overworld.getEntityInAnyDimension(id);
+			if (!(entity instanceof Mob leader) || leader.isRemoved() || !leader.isAlive()
+					|| !LeaderManager.isLeader(leader)) {
+				state.leaders.remove(id);
+				state.active.remove(id);
+				continue;
+			}
+			if (leader.getTarget() != null) {
+				leader.setTarget(null);
+				if (!state.active.containsKey(id)) {
+					// Stop a vanilla attack chase; an active leader's band navigation is left alone.
+					leader.getNavigation().stop();
+				}
+			}
+		}
 	}
 
 	/** Re-checks every active leader on the same interval, without any entity query. */
@@ -142,6 +220,7 @@ public final class LeaderCommandManager {
 				}
 				considered++;
 				evaluated.add(id);
+				state.leaders.add(id);
 				evaluate(leader, state, tuning, safeTuning, now);
 			}
 		}
@@ -156,8 +235,10 @@ public final class LeaderCommandManager {
 				|| !LeaderManager.isLeader(leader)
 				|| tuning.isSkipped(EntityType.getKey(leader.getType()).toString())) {
 			state.active.remove(id);
+			state.leaders.remove(id);
 			return;
 		}
+		state.leaders.add(id);
 		if (BehaviourStates.busy(leader, now)) {
 			// Another behaviour owns the leader; do not steer it or stop its navigation.
 			state.active.remove(id);
@@ -250,6 +331,7 @@ public final class LeaderCommandManager {
 
 	private static final class ServerState {
 		private final Map<UUID, Mob> active = new HashMap<>();
+		private final Set<UUID> leaders = new HashSet<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
 
@@ -268,6 +350,7 @@ public final class LeaderCommandManager {
 		void remove(MinecraftServer server, UUID id) {
 			if (server == this.server) {
 				state.active.remove(id);
+				state.leaders.remove(id);
 			}
 		}
 
