@@ -29,7 +29,7 @@ Implemented mechanics:
 
 - Core: flee, herd alarm, revenge, reinforcements and leaders, retreat and recovery, giving up, alarm calls.
 - Decision and information: searching, patrolling, strength in numbers (backing off and gathering groups before the attack), threat assessment, place memory, shelter from sunlight, villagers running to golems.
-- Movement and formation: danger-aware pathing, hiding, keeping distance, advancing under cover, hide and ambush, dodging projectiles, front and back line, flanking, pack hunting, mobbing: breaching obstacles.
+- Movement and formation: danger-aware pathing, hiding, keeping distance, advancing under cover, hide and ambush, dodging projectiles, front and back line, flanking, pack hunting, mobbing: breaching obstacles, and leader commands from a distance (a leader never targets or attacks a player, keeps a 10 to 14 block band from the nearest visible player, and has its own alert cooldown).
 
 Threat assessment, keeping distance, advancing under cover, hide and ambush and dodging projectiles are off by default; every mechanic can be switched off in the config. Mobbing: breaching obstacles is on by default by the owner's request; it destroys blocks and can be switched off. [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) gives what each mob does, the levels it runs at and its defaults, and [`docs/MECHANICS.md`](docs/MECHANICS.md) holds the design and grades.
 

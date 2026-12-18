@@ -17,7 +17,8 @@ The first pre-release feature set; nothing has been playtested yet.
 - The config file `config/smartmobs.json` with validated per-mechanic options and the console command `smartmobs reload`; all options are documented in `docs/CONFIG.md` and the player-facing summary in `docs/BEHAVIOUR.md`.
 - Unit tests for the pure rules and options, and headless game tests for the mechanics on a real server, both run by `./gradlew build` and by GitHub Actions on every push and pull request.
 - Design and planning documents: the graded mechanics in `docs/MECHANICS.md`, `docs/TOP-10.md`, `docs/BACKLOG.md` and `docs/DESIGN-PRINCIPLES.md`, plus the contribution guide, changelog, pull request template and README.
-- Mobbing: breaching obstacles, on by default (`breach.enabled` true) with the warning that it destroys blocks and can be switched off: a group creeper under a living leader's orders walks to the first low-resistance block between it and the player target and starts its own vanilla fuse, using the current player position when seen or a fresh last-seen position otherwise.
+- Mobbing: breaching obstacles, on by default (`breach.enabled` true) with the warning that it destroys blocks and can be switched off: a group creeper under a living leader's orders walks to the first low-resistance block between it and the player target and starts its own vanilla fuse, using the current player position when seen or a fresh last-seen position otherwise. Breaching does nothing when the server's `mobGriefing` game rule is false.
+- Leader commands: a leader zombie never fights like an ordinary zombie. It never takes or keeps a player target, keeps between `leaderKeepDistance` (10) and `leaderKeepDistance + leaderFollowBand` (14) from the nearest visible player through its own navigation with the shared danger-aware fallback, and commands from there. The new `leader` config group holds its options, and a living leader's reinforcement alert has its own per-leader cooldown `reinforcements.leaderAlertCooldownTicks` (100), separate from the shared alarm sound cooldown.
 - The `smartmobs-jar` build artifact uploaded on a successful build and kept for 14 days.
 
 ### Changed
@@ -27,6 +28,8 @@ The first pre-release feature set; nothing has been playtested yet.
 - Flee runs from pressure level 1 and prefers hidden escape points; flee and retreat share the hiding and danger-aware candidate choice, the herd alarm chains along line of sight, and alarm sounds share one cooldown and master switch.
 - The game tests remove config files left by earlier runs before the server starts.
 - The advancing-under-cover mechanic now calls place memory and threat assessment directly instead of through reflection.
+- Search does not start while a monster is backing off under strength in numbers or threat assessment (or hesitating); a backoff blocks the start for its whole duration and afterwards a search starts only if a fresh last-seen position is still remembered.
+- A shared `BehaviourStates` helper answers whether another behaviour currently steers a mob, delegating to the managers' public queries; the search start guard uses it first, while the other managers keep their own lists for now.
 
 ### Removed
 
