@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import com.google.gson.JsonObject;
@@ -73,9 +74,8 @@ public class ReinforcementsGameTest {
 
 	@GameTest(environment = LEADER_LOAD, skyAccess = true, maxTicks = 240)
 	public void leaderIsAZombieWithTheLeaderBonusModifierAndANameIsNot(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
 			Mob leader = spawnLeader(context, LEADER_POS);
 			Mob named = spawnNamedZombie(context, SECOND_POS);
 
@@ -83,17 +83,15 @@ public class ReinforcementsGameTest {
 					"A zombie with the leader_zombie_bonus modifier should be a leader");
 			context.assertFalse(LeaderManager.isLeader(named),
 					"A zombie whose custom name is Zombie should not be a leader");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 240)
 	public void skeletonHitWithoutALeaderAlertsUpToTheNoLeaderCap(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.SKELETON, VICTIM_POS);
 			List<Mob> skeletons = new ArrayList<>();
 			skeletons.add(victim);
@@ -106,17 +104,15 @@ public class ReinforcementsGameTest {
 			context.assertTrue(hit(context, victim, player), "The hit should land");
 			int alerted = countTargeting(skeletons, victim, player);
 			context.assertTrue(alerted == 2, "Without a leader the no-leader cap of 2 skeletons should be alerted, not " + alerted);
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = WITH_LEADER, skyAccess = true, maxTicks = 240)
 	public void skeletonHitWithALeaderAlertsUpToTheWithLeaderCap(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
 			spawnLeader(context, new BlockPos(6, 0, 3));
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.SKELETON, VICTIM_POS);
 			List<Mob> skeletons = new ArrayList<>();
@@ -133,17 +129,15 @@ public class ReinforcementsGameTest {
 			int alerted = countTargeting(skeletons, victim, player);
 			context.assertTrue(alerted == 6, "With a leader zombie nearby the cap of 6 skeletons should be alerted, not "
 					+ alerted);
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = DAY_24, skyAccess = true, maxTicks = 240)
 	public void mixedGroupWithALeaderAtStageThreeAlertsAnotherType(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY_24);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY_24);
 			spawnLeader(context, LEADER_POS);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
@@ -153,17 +147,15 @@ public class ReinforcementsGameTest {
 			context.assertTrue(hit(context, victim, player), "The hit should land");
 			context.assertTrue(skeleton.getTarget() == player,
 					"At stage 3 with a leader, a zombie hit by the player should alert a nearby skeleton");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = DAY_8, skyAccess = true, maxTicks = 240)
 	public void mixedGroupBeforeStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY_8);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY_8);
 			spawnLeader(context, LEADER_POS);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
@@ -175,17 +167,15 @@ public class ReinforcementsGameTest {
 					"Before stage 3 a leader must not alert a skeleton for a hit zombie");
 			context.assertTrue(MemoryStore.memory(skeleton).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
 					"Before stage 3 a skeleton must not remember the attacker");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = DAY_24_NO_LEADER, skyAccess = true, maxTicks = 240)
 	public void mixedGroupWithoutALeaderAtStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY_24);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY_24);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob skeleton = context.spawnWithNoFreeWill(EntityTypes.SKELETON, SECOND_POS);
 			context.assertTrue(MobDifficulty.worldStage(context.getLevel()) == 3, "Day 24 should be world stage 3");
@@ -196,17 +186,15 @@ public class ReinforcementsGameTest {
 					"Without a leader at stage 3 a zombie hit must not alert a skeleton");
 			context.assertTrue(MemoryStore.memory(skeleton).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
 					"Without a leader at stage 3 a skeleton must not remember the attacker");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = DAY_24_PIGLIN, skyAccess = true, maxTicks = 240)
 	public void zombifiedPiglinIsNeverAlerted(GameTestHelper context) throws IOException {
-		setClock(context, MIDNIGHT_OF_DAY_24);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY_24);
 			spawnLeader(context, LEADER_POS);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob piglin = context.spawnWithNoFreeWill(EntityTypes.ZOMBIFIED_PIGLIN, SECOND_POS);
@@ -216,17 +204,15 @@ public class ReinforcementsGameTest {
 			context.assertTrue(piglin.getTarget() == null, "A zombified piglin must never be alerted");
 			context.assertTrue(MemoryStore.memory(piglin).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
 					"A zombified piglin must not remember the attacker");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
 	public void nothingIsAlertedAtLevelOne(GameTestHelper context) throws IOException {
-		setClock(context, NOON_OF_DAY);
-		String original = overrideConfig(context);
-		try {
+		withOverrideConfig(context, done -> {
+			setClock(context, NOON_OF_DAY);
 			spawnLeader(context, LEADER_POS);
 			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
 			Mob second = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
@@ -237,21 +223,17 @@ public class ReinforcementsGameTest {
 			context.assertTrue(second.getTarget() == null, "At level 1 no monster is alerted, even with a leader");
 			context.assertTrue(MemoryStore.memory(second).attacker(context.getLevel().getGameTime(), 45L * 20L) == null,
 					"At level 1 no monster is remembered either");
-		} finally {
-			restoreConfig(context, original);
-		}
-		context.succeed();
+			done.run();
+			context.succeed();
+		});
 	}
 
 	@GameTest(environment = ANIMAL, skyAccess = true, maxTicks = 240)
-	public void animalHitByPlayerAlertsNearbyAnimalThatRemembersAndFlees(GameTestHelper context) throws IOException {
-		setClock(context, NOON_OF_DAY);
-		String original = overrideConfig(context);
-		Mob second;
-		double startZ;
-		try {
+	public void animalHitByPlayerAlertsNearbyAnimalThatRemembersAndFlees(GameTestHelper context) {
+		withOverrideConfig(context, done -> {
+			setClock(context, NOON_OF_DAY);
 			Mob first = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 4));
-			second = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 6));
+			Mob second = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 6));
 			context.assertTrue(MobDifficulty.level(first) == 1, "Noon of the first day should be level 1");
 			Player player = spawnPlayer(context, first, 0, -2);
 
@@ -259,13 +241,12 @@ public class ReinforcementsGameTest {
 			UUID attacker = MemoryStore.memory(second).attacker(context.getLevel().getGameTime(), 200);
 			context.assertTrue(player.getUUID().equals(attacker),
 					"The nearby cow of the same type should remember the player who hit its herd-mate");
-			startZ = second.getZ();
-		} finally {
-			restoreConfig(context, original);
-		}
+			double startZ = second.getZ();
+			done.run();
 
-		waitFor(context, "the alerted cow to flee from the player", () -> second.getZ() > startZ + 1.0, 140,
-				() -> context.succeed());
+			waitFor(context, "the alerted cow to flee from the player", () -> second.getZ() > startZ + 1.0, 140,
+					() -> context.succeed());
+		});
 	}
 
 	private static int countTargeting(List<Mob> mobs, Mob victim, Player player) {
@@ -276,6 +257,46 @@ public class ReinforcementsGameTest {
 			}
 		}
 		return count;
+	}
+
+	private interface Scenario {
+		void run(Runnable done) throws Exception;
+	}
+
+	private static void withOverrideConfig(GameTestHelper context, Scenario scenario) {
+		ConfigTestLock.acquire(context, () -> {
+			String[] originalRef = new String[1];
+			AtomicBoolean restored = new AtomicBoolean();
+			Runnable done = () -> {
+				if (restored.compareAndSet(false, true)) {
+					try {
+						restoreConfig(context, originalRef[0]);
+					} finally {
+						ConfigTestLock.release();
+					}
+				}
+			};
+			try {
+				originalRef[0] = overrideConfig(context);
+				scenario.run(done);
+			} catch (Throwable e) {
+				try {
+					if (originalRef[0] != null && !restored.get()) {
+						restoreConfig(context, originalRef[0]);
+					}
+				} catch (RuntimeException ignored) {
+				} finally {
+					ConfigTestLock.release();
+				}
+				if (e instanceof RuntimeException runtime) {
+					throw runtime;
+				}
+				if (e instanceof Error error) {
+					throw error;
+				}
+				throw new RuntimeException(e);
+			}
+		});
 	}
 
 	/** Sets the chances for a deterministic alert and returns the original config text. */
