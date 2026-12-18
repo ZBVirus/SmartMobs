@@ -32,9 +32,9 @@ public class ConfigGameTest {
 
 				context.assertTrue(Files.isRegularFile(file), "The config file " + file + " was not created at server start");
 				var written = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-				var defaults = SmartMobsConfig.defaults(ConfigOptions.SCHEMA).toJson();
-				context.assertTrue(written.equals(defaults),
-						"The config file does not hold the defaults. Written: " + written + " Expected: " + defaults);
+				var expected = GameTestConfig.baseConfig();
+				context.assertTrue(written.equals(expected),
+						"The config file does not hold the game-test base config. Written: " + written + " Expected: " + expected);
 				context.succeed();
 			} catch (Exception e) {
 				throw new RuntimeException(e);
@@ -50,8 +50,8 @@ public class ConfigGameTest {
 			try {
 				SmartMobsConfig config = ConfigManager.config();
 
-				context.assertTrue(config.toJson().equals(SmartMobsConfig.defaults(ConfigOptions.SCHEMA).toJson()),
-						"The loaded config does not report the defaults: " + config.toJson());
+				context.assertTrue(config.toJson().equals(GameTestConfig.baseConfig()),
+						"The loaded config does not report the game-test base config: " + config.toJson());
 				context.assertTrue(config.get(ConfigOptions.TICK_INTERVAL_TICKS) == 10, "tickIntervalTicks is not 10");
 				context.assertTrue(config.get(ConfigOptions.WORLD_STAGE_DAYS).equals(List.of(8, 24, 48)), "worldStageDays is not [8, 24, 48]");
 				context.assertTrue(config.get(ConfigOptions.REVENGE_ENABLED), "revenge.enabled is not true");

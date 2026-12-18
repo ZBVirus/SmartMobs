@@ -210,6 +210,56 @@ public class NumbersGameTest {
 		});
 	}
 
+	@GameTest(environment = "smartmobs-gametest:numbers_chance_zero", skyAccess = true, maxTicks = 360)
+	public void backOffChanceZeroNeverStartsABackoffAndRetryRollsAgainAfterTheWindow(GameTestHelper context) {
+		withNumbersConfig(context, Map.of("backOffChance", 0.0, "numbersBackoffDistance", 4), done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
+			Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE, MOB_POS);
+			context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight of the first day should be level 2, not "
+					+ MobDifficulty.level(zombie));
+			ServerPlayer first = spawnSurvivalPlayer(context, zombie, 2, 0);
+			ServerPlayer second = spawnSurvivalPlayer(context, zombie, 2, 1);
+			ServerPlayer third = spawnSurvivalPlayer(context, zombie, 2, -1);
+			double startX = zombie.getX();
+			Runnable finish = () -> {
+				zombie.discard();
+				MinecraftServer server = context.getLevel().getServer();
+				for (ServerPlayer spawned : List.of(first, second, third)) {
+					server.getPlayerList().remove(spawned);
+				}
+				done.run();
+			};
+
+			context.runAfterDelay(80, () -> {
+				try {
+					context.assertFalse(NumbersManager.isBackingOff(zombie),
+							"With numbers.backOffChance 0 a monster must not back off");
+					context.assertTrue(Math.abs(zombie.getX() - startX) < 0.6,
+							"With numbers.backOffChance 0 a monster must not move away. Moved from x=" + startX
+									+ " to x=" + zombie.getX());
+
+					GameTestConfig.apply(context, Map.of("numbers", Map.of("backOffChance", 1.0)));
+					waitFor(context, finish, "the monster to back off once the chance is restored",
+							() -> NumbersManager.isBackingOff(zombie), 100, () -> {
+								context.assertTrue(NumbersManager.backoffLevel(zombie) == 2,
+										"The retried backoff should keep the level it started with");
+								finish.run();
+								context.succeed();
+							});
+				} catch (Throwable t) {
+					finish.run();
+					if (t instanceof RuntimeException runtime) {
+						throw runtime;
+					}
+					if (t instanceof Error error) {
+						throw error;
+					}
+					throw new RuntimeException(t);
+				}
+			});
+		});
+	}
+
 	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type, BlockPos pos) {
 		Mob mob = context.spawnWithNoFreeWill(type, pos);
 		// The no-free-will spawn removes the migration goals but not the target selector;

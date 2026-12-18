@@ -306,6 +306,66 @@ public class SearchGameTest {
 		});
 	}
 
+	@GameTest(environment = "smartmobs-gametest:search_chance_zero", skyAccess = true, padding = 16, maxTicks = 420)
+	public void searchStartChanceZeroNeverStartsAndRetryRollsAgainAfterTheWindow(GameTestHelper context) {
+		withConfig(context, Map.of(
+				"general", Map.of("decisionRetryTicks", 10),
+				"search", Map.of("startChance", 0.0, "searchDurationTicks", 30, "searchDurationTicksHigh", 60)),
+				done -> {
+					setClock(context, MIDNIGHT_OF_DAY);
+					Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE);
+					context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight of the first day should be level 2");
+					Player player = spawnPlayer(context, zombie, 3, 0);
+					zombie.setTarget(player);
+					Runnable finish = () -> {
+						zombie.discard();
+						if (player instanceof ServerPlayer serverPlayer) {
+							context.getLevel().getServer().getPlayerList().remove(serverPlayer);
+						}
+						done.run();
+					};
+
+					waitForLastSeen(context, finish, zombie, player, () -> {
+						BlockPos wall = context.absolutePos(WALL_POS);
+						buildWall(context, WALL_POS, Blocks.STONE);
+						hidePlayerBehindWall(context, player, wall);
+						context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
+						zombie.setTarget(null);
+
+						// Several retry windows pass with the chance at zero and no search ever starts.
+						context.runAfterDelay(40, () -> {
+							try {
+								context.assertFalse(SearchManager.isSearching(zombie),
+										"With search.startChance 0 a monster must not start searching");
+								context.assertTrue(SearchManager.lastEnd(zombie) == null,
+										"With search.startChance 0 no search should have started or ended");
+
+								// Restoring the chance to 1.0 lets the next roll after the retry window pass.
+								GameTestConfig.apply(context, Map.of("search", Map.of("startChance", 1.0)));
+								waitFor(context, finish,
+										"the search to start once the chance is restored and the retry window passes",
+										() -> SearchManager.isSearching(zombie), 60, () -> {
+											SearchState search = SearchManager.searchState(zombie);
+											context.assertTrue(search != null,
+													"A searching mob must have a search state after the retry");
+											finish.run();
+											context.succeed();
+										});
+							} catch (Throwable t) {
+								finish.run();
+								if (t instanceof RuntimeException runtime) {
+									throw runtime;
+								}
+								if (t instanceof Error error) {
+									throw error;
+								}
+								throw new RuntimeException(t);
+							}
+						});
+					});
+				});
+	}
+
 	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type) {
 		return spawnMonster(context, type, MOB_POS);
 	}

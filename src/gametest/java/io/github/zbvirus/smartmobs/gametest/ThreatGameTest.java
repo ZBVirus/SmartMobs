@@ -233,6 +233,38 @@ public class ThreatGameTest {
 		});
 	}
 
+	@GameTest(environment = "smartmobs-gametest:threat_chance_zero", skyAccess = true, maxTicks = 300)
+	public void hesitateChanceZeroMakesTheMonsterAttackInstead(GameTestHelper context) {
+		withThreatConfig(context, Map.of("enabled", true, "hesitateChance", 0.0, "backOffChance", 0.0), done -> {
+			setClock(context, MIDNIGHT_OF_DAY_8);
+			Mob zombie = context.spawn(EntityTypes.ZOMBIE, MOB_POS);
+			context.assertTrue(MobDifficulty.level(zombie) == 3, "Midnight of day 8 should be level 3, not "
+					+ MobDifficulty.level(zombie));
+			ServerPlayer player = spawnSurvivalPlayer(context, zombie, 2, 0);
+			equipArmouredPlayer(player);
+			Runnable finish = () -> {
+				zombie.discard();
+				context.getLevel().getServer().getPlayerList().remove(player);
+				done.run();
+			};
+
+			waitFor(context, finish, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+				zombie.setTarget(player);
+				waitFor(context, finish, "the zombie to attack instead of hesitating",
+						() -> player.getHealth() < player.getMaxHealth(), 140, () -> {
+							context.assertFalse(ThreatManager.isHesitating(zombie),
+									"With threat.hesitateChance 0 the zombie must not hesitate");
+							context.assertFalse(ThreatManager.isBackingOff(zombie),
+									"With threat.backOffChance 0 the zombie must not back off");
+							context.assertTrue(zombie.getTarget() == player,
+									"With threat.hesitateChance 0 the zombie should keep its target and attack");
+							finish.run();
+							context.succeed();
+						});
+			});
+		});
+	}
+
 	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type, BlockPos pos) {
 		Mob mob = context.spawnWithNoFreeWill(type, pos);
 		// The no-free-will spawn removes the migration goals but not the target selector;
