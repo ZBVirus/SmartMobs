@@ -115,7 +115,7 @@ public final class ReinforcementsManager {
 					mob.isAlive() && !mob.isRemoved(), distanceSq));
 			byId.put(id, mob);
 			if (mob != attacker) {
-				responderCandidates.add(new AlertCandidate(id, sameType, skipped, distanceSq));
+				responderCandidates.add(new AlertCandidate(id, sameType, skipped, distanceSq, mob instanceof Monster));
 			}
 		}
 

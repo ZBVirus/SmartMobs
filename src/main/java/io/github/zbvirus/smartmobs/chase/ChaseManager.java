@@ -23,6 +23,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.phys.AABB;
 
+import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
@@ -89,6 +90,9 @@ public final class ChaseManager {
 	 */
 	public static void onHit(Mob mob, long now) {
 		if (!(mob instanceof Monster)) {
+			return;
+		}
+		if (BreachManager.isBreaching(mob)) {
 			return;
 		}
 		MinecraftServer server = mob.level().getServer();
@@ -203,6 +207,9 @@ public final class ChaseManager {
 				state.tracked.remove(id);
 				continue;
 			}
+			if (BreachManager.isBreaching(mob)) {
+				continue;
+			}
 
 			Entity target = NumbersManager.isWaiting(mob) ? null : mob.getTarget();
 			if (target == null) {
@@ -234,7 +241,7 @@ public final class ChaseManager {
 			AABB box = player.getBoundingBox().inflate(radius);
 			List<Monster> monsters = new ArrayList<>(level.getEntitiesOfClass(Monster.class, box,
 					monster -> monster.isAlive() && !monster.isRemoved() && monster.getTarget() != null
-							&& !NumbersManager.isWaiting(monster)));
+							&& !NumbersManager.isWaiting(monster) && !BreachManager.isBreaching(monster)));
 			monsters.sort(Comparator.comparingDouble(monster -> monster.distanceToSqr(player)));
 
 			int considered = 0;
@@ -242,11 +249,11 @@ public final class ChaseManager {
 				if (considered >= cap) {
 					break;
 				}
-				considered++;
 				UUID id = monster.getUUID();
 				if (seen.contains(id)) {
 					continue;
 				}
+				considered++;
 				seen.add(id);
 
 				String typeId = EntityType.getKey(monster.getType()).toString();

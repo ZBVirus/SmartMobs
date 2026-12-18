@@ -224,11 +224,11 @@ public final class KitingManager {
 				if (considered >= cap) {
 					break;
 				}
-				considered++;
 				UUID id = monster.getUUID();
 				if (evaluated.contains(id)) {
 					continue;
 				}
+				considered++;
 				evaluated.add(id);
 				evaluate(monster, state, tuning, safeTuning, now);
 			}

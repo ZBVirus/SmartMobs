@@ -32,6 +32,12 @@ The first pre-release feature set; nothing has been playtested yet.
 - Search does not start while a monster is backing off under strength in numbers or threat assessment (or hesitating); a backoff blocks the start for its whole duration and afterwards a search starts only if a fresh last-seen position is still remembered.
 - A shared `BehaviourStates` helper answers whether another behaviour currently steers a mob, delegating to the managers' public queries; the search start guard uses it first, while the other managers keep their own lists for now.
 
+### Fixed
+
+- Search keeps watching a monster through busy, giving-up and leader states so it can search once they end while last-seen memory is fresh; revenge re-acquire skips searching, sun-sheltering, breaching, kiting, formation, flanking and pack cut-off states; the chase tracker skips breaching creepers.
+- Reinforcements monster alerts only alert monsters, never nearby animals; active archers no longer consume the kiting per-player cap; removing the newest memory record falls back to the newest remaining last-seen entry for that target instead of erasing the index.
+- Leader targets are cleared every level tick from a tracked leader set (with damage cancelled), so vanilla target goals cannot re-acquire a player and attack between command passes.
+
 ### Removed
 
 - The `reinforcements.reinforcementAlertSoundCooldownTicks` option, replaced by the shared `alarmSounds.alarmSoundCooldownTicks`; an old config file that still contains the removed key gets a warning and the key is ignored.

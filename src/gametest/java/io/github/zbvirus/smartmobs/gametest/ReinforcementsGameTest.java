@@ -63,6 +63,7 @@ public class ReinforcementsGameTest extends IsolatedGameTest {
 	private static final String DAY_24 = "smartmobs-gametest:reinforcements_day_24";
 	private static final String DAY_24_NO_LEADER = "smartmobs-gametest:reinforcements_day_24_no_leader";
 	private static final String DAY_24_PIGLIN = "smartmobs-gametest:reinforcements_day_24_piglin";
+	private static final String MONSTER_ALERT = "smartmobs-gametest:reinforcements_monster_alert";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long MIDNIGHT_OF_DAY_8 = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
@@ -147,6 +148,37 @@ public class ReinforcementsGameTest extends IsolatedGameTest {
 			context.assertTrue(hit(context, victim, player), "The hit should land");
 			context.assertTrue(skeleton.getTarget() == player,
 					"At stage 3 with a leader, a zombie hit by the player should alert a nearby skeleton");
+			done.run();
+			context.succeed();
+		});
+	}
+
+	@GameTest(environment = MONSTER_ALERT, skyAccess = true, maxTicks = 1800)
+	public void monsterHitNearALeaderAtStageThreeAlertsTheZombieNotTheCows(GameTestHelper context) throws IOException {
+		withOverrideConfig(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY_24);
+			spawnLeader(context, LEADER_POS);
+			Mob victim = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, VICTIM_POS);
+			Mob responder = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, SECOND_POS);
+			List<Mob> cows = new ArrayList<>();
+			int[][] offsets = {{1, -1}, {1, 1}, {1, 2}, {2, -1}, {2, 1}, {2, 2}};
+			for (int[] offset : offsets) {
+				cows.add(context.spawnWithNoFreeWill(EntityTypes.COW,
+						new BlockPos(3 + offset[0], 0, 3 + offset[1])));
+			}
+			context.assertTrue(MobDifficulty.worldStage(context.getLevel()) == 3, "Day 24 should be world stage 3");
+			Player player = spawnPlayer(context, victim, 0, -2);
+
+			context.assertTrue(hit(context, victim, player), "The hit should land");
+			context.assertTrue(responder.getTarget() == player,
+					"The same-type zombie should be alerted by the hit near the leader");
+			long now = context.getLevel().getServer().overworld().getGameTime();
+			for (Mob cow : cows) {
+				context.assertTrue(cow.getTarget() == null,
+						"A monster alert must not give a nearby cow the player as a target");
+				context.assertTrue(MemoryStore.memory(cow).attacker(now, 45L * 20L) == null,
+						"A monster alert must not alert or remember the attacker on a nearby cow");
+			}
 			done.run();
 			context.succeed();
 		});

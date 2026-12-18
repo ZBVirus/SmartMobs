@@ -1,5 +1,7 @@
 package io.github.zbvirus.smartmobs.gametest;
 
+import java.util.UUID;
+
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -18,6 +20,7 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
 public class MemoryGameTest extends IsolatedGameTest {
 	private static final String MEMORY_UNLOAD = "smartmobs-gametest:memory_unload";
 	private static final String MEMORY_LOOKUP = "smartmobs-gametest:memory_lookup";
+	private static final String MEMORY_LAST_SEEN = "smartmobs-gametest:memory_last_seen";
 	@GameTest(environment = MEMORY_UNLOAD, maxTicks = 1800)
 	public void recordIsRemovedWhenTheEntityLeavesTheLevel(GameTestHelper context) {
 		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
@@ -46,5 +49,31 @@ public class MemoryGameTest extends IsolatedGameTest {
 		context.assertTrue(store.get(mob.getUUID()) == first, "One hundred lookups of one mob leave one record in the store");
 		context.assertTrue(MemoryStore.of(context.getLevel().getServer()) == store, "The server has one store");
 		context.succeed();
+	}
+
+	@GameTest(environment = MEMORY_LAST_SEEN, maxTicks = 1800)
+	public void lastSeenSurvivesRemovalOfTheNewestRecord(GameTestHelper context) {
+		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
+		Mob newest = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));
+		Mob older = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(4, 0, 2));
+		UUID target = UUID.randomUUID();
+		BlockPos olderPos = new BlockPos(1, 2, 3);
+		BlockPos newestPos = new BlockPos(4, 5, 6);
+		long now = context.getLevel().getServer().overworld().getGameTime();
+		store.getOrCreate(newest.getUUID()).rememberLastSeen(newestPos, target, now + 10);
+		store.getOrCreate(older.getUUID()).rememberLastSeen(olderPos, target, now);
+		context.assertTrue(new MemoryStore.LastSeen(newestPos, now + 10).equals(store.lastSeen(target)),
+				"The newest record should be indexed first");
+
+		context.discard(newest);
+
+		GameTestWait.waitFor(context, "the newest record to be removed",
+				() -> store.get(newest.getUUID()) == null, 200, () -> {
+					context.assertTrue(new MemoryStore.LastSeen(olderPos, now).equals(store.lastSeen(target)),
+							"The older live record should keep the target index when the newest record is removed");
+					context.assertTrue(store.lastSeen(target) != null,
+							"The last-seen position of the older record must survive");
+					context.succeed();
+				});
 	}
 }

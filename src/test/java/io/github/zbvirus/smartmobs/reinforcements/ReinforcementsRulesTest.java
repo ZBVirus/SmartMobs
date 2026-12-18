@@ -29,11 +29,15 @@ class ReinforcementsRulesTest {
 	}
 
 	private static AlertCandidate candidate(UUID id, boolean sameType, double distance) {
-		return new AlertCandidate(id, sameType, false, distance * distance);
+		return new AlertCandidate(id, sameType, false, distance * distance, true);
 	}
 
 	private static AlertCandidate skipped(UUID id, boolean sameType, double distance) {
-		return new AlertCandidate(id, sameType, true, distance * distance);
+		return new AlertCandidate(id, sameType, true, distance * distance, true);
+	}
+
+	private static AlertCandidate animalCandidate(UUID id, boolean sameType, double distance) {
+		return new AlertCandidate(id, sameType, false, distance * distance, false);
 	}
 
 	private static LeaderCandidate leader(UUID id, boolean leader, boolean alive, double distance) {
@@ -189,6 +193,24 @@ class ReinforcementsRulesTest {
 		List<AlertCandidate> animal = ReinforcementsRules.chooseResponders(candidates, 1, false, true, true, tuning(2, 3),
 				fixed(0.0));
 		assertEquals(List.of(A), animal.stream().map(AlertCandidate::id).toList(), "animals stay same-type");
+	}
+
+	@Test
+	void aMonsterAlertOnlyConsidersMonstersEvenInAMixedGroup() {
+		List<AlertCandidate> candidates = List.of(candidate(A, true, 1), animalCandidate(B, false, 2),
+				animalCandidate(C, true, 3));
+
+		List<AlertCandidate> chosen = ReinforcementsRules.chooseResponders(candidates, 3, true, true, true, tuning(2, 3),
+				fixed(0.0));
+
+		assertEquals(List.of(A), chosen.stream().map(AlertCandidate::id).toList(),
+				"a monster alert must not alert animals even with a leader and mixed groups active");
+
+		List<AlertCandidate> animals = List.of(animalCandidate(A, true, 1), animalCandidate(B, false, 2));
+		List<AlertCandidate> animalChosen = ReinforcementsRules.chooseResponders(animals, 1, false, true, true,
+				tuning(2, 3), fixed(0.0));
+		assertEquals(List.of(A), animalChosen.stream().map(AlertCandidate::id).toList(),
+				"the animal alert path still alerts same-type animals");
 	}
 
 	@Test

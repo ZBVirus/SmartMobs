@@ -37,6 +37,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
+import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
@@ -62,6 +63,7 @@ public class SearchGameTest extends IsolatedGameTest {
 	private static final String EARLY_END = "smartmobs-gametest:search_early_end";
 	private static final String NO_RETREAT = "smartmobs-gametest:search_no_retreat";
 	private static final String BACKOFF = "smartmobs-gametest:search_backoff";
+	private static final String GIVE_UP = "smartmobs-gametest:search_give_up";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
@@ -285,6 +287,41 @@ public class SearchGameTest extends IsolatedGameTest {
 										});
 									});
 						});
+			});
+		});
+	}
+
+	@GameTest(environment = GIVE_UP, skyAccess = true, padding = 16, maxTicks = 1800)
+	public void monsterThatGivesUpSearchesAfterTheCooldownWithFreshMemory(GameTestHelper context) {
+		withConfig(context, Map.of(
+				"giveUp", Map.of("giveUpSeconds", 1, "giveUpCheckTicks", 2, "giveUpCooldownTicks", 100),
+				"search", Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120)), done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
+			Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE);
+			context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight of the first day should be level 2");
+			Player player = spawnPlayer(context, zombie, 3, 0);
+			zombie.setTarget(player);
+
+			waitForLastSeen(context, done, zombie, player, () -> {
+				waitFor(context, done, "the monster to give up and enter its cooldown", () -> {
+					long now = context.getLevel().getServer().overworld().getGameTime();
+					return zombie.getTarget() == null && ChaseManager.isGivingUp(zombie, now);
+				}, 200, () -> {
+					long giveUpUntil = ChaseManager.giveUpUntil(zombie);
+					waitFor(context, done, "the giving-up cooldown to end", () -> {
+						long now = context.getLevel().getServer().overworld().getGameTime();
+						return now >= giveUpUntil + 5;
+					}, 300, () -> waitFor(context, done,
+							"the search to start after the cooldown with the fresh last-seen memory",
+							() -> SearchManager.isSearching(zombie), 100, () -> {
+								MobMemory memory = MemoryStore.memory(zombie);
+								long now = context.getLevel().getServer().overworld().getGameTime();
+								context.assertTrue(memory.lastSeenPosition(now, 30L * 20L) != null,
+										"The last-seen position should still be fresh after the cooldown");
+								done.run();
+								context.succeed();
+							}));
+				});
 			});
 		});
 	}

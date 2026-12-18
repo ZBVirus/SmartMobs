@@ -62,6 +62,7 @@ public class LeaderGameTest extends IsolatedGameTest {
 	private static final String HIT_LEVEL_TWO = "smartmobs-gametest:leader_hit_level_two";
 	private static final String ALERT_STRENGTH = "smartmobs-gametest:leader_alert_strength";
 	private static final String ALERT_COOLDOWN = "smartmobs-gametest:leader_alert_cooldown";
+	private static final String TARGET_LEVEL_TWO = "smartmobs-gametest:leader_target_level_two";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos LEADER_POS = new BlockPos(4, 0, 4);
 	private static final BlockPos VICTIM_POS = new BlockPos(3, 0, 3);
@@ -124,6 +125,33 @@ public class LeaderGameTest extends IsolatedGameTest {
 							: leader.getNavigation().getPath().getTarget())
 					+ " leaderFlag=" + LeaderManager.isLeader(leader));
 		});
+	}
+
+	@GameTest(environment = TARGET_LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
+	public void leaderLosesAPlayerTargetItAcquiredAndDoesNotDamageThePlayer(GameTestHelper context) {
+		setClock(context, MIDNIGHT_OF_DAY);
+		Mob leader = spawnLeader(context, LEADER_POS);
+		context.assertTrue(MobDifficulty.level(leader) == 2, "Midnight of the first day should be level 2");
+		ServerPlayer player = spawnSurvivalPlayer(context, leader, 2, 0);
+		buildFloor(context, player.getX(), player.getY(), player.getZ(), 8);
+		leader.setTarget(player);
+		context.assertTrue(leader.getTarget() == player, "The leader should start with the player target");
+		float startHealth = player.getHealth();
+
+		GameTestWait.waitFor(context, "the leader to lose the target it just acquired", () -> leader.getTarget() == null,
+				60, () -> GameTestWait.holdsFor(context, 60, () -> {
+					context.assertTrue(leader.getTarget() == null,
+							"A leader with vanilla target goals must not keep or re-acquire a player target");
+					context.assertTrue(player.getHealth() >= startHealth,
+							"A leader must not damage the player. Health went from " + startHealth + " to "
+									+ player.getHealth());
+				}, () -> {
+					removePlayer(context, player);
+					context.succeed();
+				}, () -> removePlayer(context, player)), () -> {
+					removePlayer(context, player);
+					context.assertTrue(false, "The leader did not lose its target in time: " + leader.getTarget());
+				});
 	}
 
 	@GameTest(environment = ORDINARY_LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
@@ -255,12 +283,15 @@ public class LeaderGameTest extends IsolatedGameTest {
 	}
 
 	private static Mob spawnLeader(GameTestHelper context, BlockPos pos) {
-		Mob mob = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, pos);
-		clearTargetSelector(mob);
-		Zombie leader = (Zombie) mob;
+		ServerLevel level = context.getLevel();
+		Zombie leader = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+		context.assertTrue(leader != null, "The leader should be created");
 		leader.getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE)
 				.addOrReplacePermanentModifier(new AttributeModifier(LeaderManager.LEADER_ZOMBIE_BONUS_ID, 0.75,
 						AttributeModifier.Operation.ADD_VALUE));
+		Vec3 absolute = context.absoluteVec(Vec3.atBottomCenterOf(pos));
+		leader.snapTo(absolute.x, absolute.y, absolute.z, 0.0F, 0.0F);
+		context.assertTrue(level.addFreshEntity(leader), "The leader should be added to the world");
 		context.assertTrue(LeaderManager.isLeader(leader), "The spawned zombie should be a leader");
 		return leader;
 	}
@@ -279,7 +310,6 @@ public class LeaderGameTest extends IsolatedGameTest {
 				.addOrReplacePermanentModifier(new AttributeModifier(LeaderManager.LEADER_ZOMBIE_BONUS_ID, 0.75,
 						AttributeModifier.Operation.ADD_VALUE));
 		leader.snapTo(x, y, z, 0.0F, 0.0F);
-		clearTargetSelector(leader);
 		context.assertTrue(level.addFreshEntity(leader), "The leader should be added to the world");
 		context.assertTrue(LeaderManager.isLeader(leader), "The spawned zombie should be a leader");
 		return leader;
