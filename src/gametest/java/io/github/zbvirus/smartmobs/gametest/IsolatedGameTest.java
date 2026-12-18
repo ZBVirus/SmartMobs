@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -50,6 +51,10 @@ public abstract class IsolatedGameTest implements CustomTestMethodInvoker {
 		ConfigTestLock.restoreIfLeaked(context);
 
 		MinecraftServer server = context.getLevel().getServer();
+		// The leader mechanic rolls an extra leader chance for fresh zombies at Normal or
+		// Hard difficulty. The tests promote their leaders explicitly with the vanilla
+		// modifier, so keep the server on Easy and make that random roll impossible.
+		server.setDifficulty(Difficulty.EASY, true);
 		for (ServerPlayer player : new ArrayList<>(server.getPlayerList().getPlayers())) {
 			server.getPlayerList().remove(player);
 		}
@@ -62,6 +67,14 @@ public abstract class IsolatedGameTest implements CustomTestMethodInvoker {
 				}
 			}
 			level.getGameRules().set(GameRules.MOB_GRIEFING, true, server);
+			// A rainy or thundering sky changes sky light, which the pressure-level tests
+			// read through isBrightOutside(). The game test world is reused between runs, so
+			// clear the saved weather too and stop the weather cycle during the tests.
+			level.getGameRules().set(GameRules.ADVANCE_WEATHER, false, server);
+			level.resetWeatherCycle();
+			level.setRainLevel(0.0F);
+			level.setThunderLevel(0.0F);
+			level.updateSkyBrightness();
 		}
 		MemoryStore.of(server).clear();
 	}

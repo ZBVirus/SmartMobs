@@ -468,8 +468,7 @@ public class SearchGameTest extends IsolatedGameTest {
 			int maxTicks, Runnable then) {
 		waitFor(context, done, what, condition, maxTicks, then, () -> {
 			done.run();
-			context.assertTrue(false, "The game did not settle in time: waited for " + what
-					+ SearchDebug.describe(context));
+			context.assertTrue(false, "The game did not settle in time: waited for " + what);
 		});
 	}
 

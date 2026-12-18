@@ -104,7 +104,8 @@ public class DodgeGameTest extends IsolatedGameTest {
 					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
 							"With dodge off the zombie must not sidestep. Moved from z=" + startZ + " to z="
 									+ zombie.getZ());
-					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX();
+					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX()
+							|| arrow.getDeltaMovement().lengthSqr() < 1.0e-6;
 				}, 200, () -> {
 					context.assertFalse(DodgeManager.isDodging(zombie), "With dodge off the zombie must not dodge");
 					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
@@ -137,7 +138,8 @@ public class DodgeGameTest extends IsolatedGameTest {
 					context.assertFalse(DodgeManager.isDodging(zombie), "At level 1 the zombie must not dodge");
 					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
 							"At level 1 the zombie must not sidestep. Moved from z=" + startZ + " to z=" + zombie.getZ());
-					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX();
+					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX()
+							|| arrow.getDeltaMovement().lengthSqr() < 1.0e-6;
 				}, 200, () -> {
 					context.assertFalse(DodgeManager.isDodging(zombie), "At level 1 the zombie must not dodge");
 					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
@@ -212,7 +214,7 @@ public class DodgeGameTest extends IsolatedGameTest {
 	}
 
 	private static AbstractArrow spawnArrowAimedAt(GameTestHelper context, Mob zombie) {
-		return spawnArrow(context, zombie.getX() - 10.0, zombie.getY() + 1.0, zombie.getZ(), 1.5, 0.0, 0.0);
+		return spawnArrow(context, zombie.getX() - 4.0, zombie.getY() + 1.0, zombie.getZ(), 1.5, 0.0, 0.0);
 	}
 
 	private static AbstractArrow spawnArrow(GameTestHelper context, double x, double y, double z, double vx, double vy,

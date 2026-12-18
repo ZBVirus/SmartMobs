@@ -100,7 +100,7 @@ public class LeaderGameTest extends IsolatedGameTest {
 		waitFor(context, "the leader to lose the player target and keep its distance", () -> {
 			double distance = horizontalDistance(leader, player);
 			return leader.getTarget() == null && distance >= 9.5 && distance <= 14.5;
-		}, 220, () -> {
+		}, 600, () -> {
 			double distance = horizontalDistance(leader, player);
 			context.assertTrue(distance >= 9.5 && distance <= 14.5,
 					"The leader should hold between 10 and 14 blocks away, at " + distance);

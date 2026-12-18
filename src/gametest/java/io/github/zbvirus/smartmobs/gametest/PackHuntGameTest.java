@@ -1,7 +1,6 @@
 package io.github.zbvirus.smartmobs.gametest;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -50,6 +49,9 @@ public class PackHuntGameTest extends IsolatedGameTest {
 	public void twoWildWolvesCutOffTheSheepAndTheOtherChases(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
+		// Keep the prey where the cut-off geometry is measured: a wolf hit would make the
+		// sheep remember its attacker and the flee mechanic would move it away mid-check.
+		sheep.setNoAi(true);
 		Mob nearWolf = spawnControlledWolf(context, NEAR_WOLF_POS);
 		Mob farWolf = spawnChasingWolf(context, FAR_WOLF_POS);
 		farWolf.setNoAi(true);
@@ -66,10 +68,8 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		double sheepZ = sheep.getZ();
 		double startFarDistance = Math.hypot(farWolf.getX() - sheepX, farWolf.getZ() - sheepZ);
 
-		Runnable done = () -> {
-		};
-		waitFor(context, done, "the nearer wolf to take the cut-off role", () -> PackHuntManager.isCuttingOff(nearWolf),
-				200, () -> {
+		GameTestWait.waitFor(context, "the nearer wolf to take the cut-off role",
+				() -> PackHuntManager.isCuttingOff(nearWolf), 200, () -> {
 					context.assertTrue(PackHuntManager.cuttingOffLevel(nearWolf) == 2,
 							"The cut-off should keep the level it started with");
 					PackHuntRules.Point point = PackHuntManager.cutOffPoint(nearWolf);
@@ -89,10 +89,10 @@ public class PackHuntGameTest extends IsolatedGameTest {
 					context.assertTrue(nearWolf.getTarget() == sheep && farWolf.getTarget() == sheep,
 							"Pack hunting must not set or clear a target");
 					farWolf.setNoAi(false);
-					waitFor(context, done, "the cut-off wolf to move laterally and the other wolf to chase", () -> {
+					double startPoint = Math.hypot(startNearX - point.x(), startNearZ - point.z());
+					GameTestWait.waitFor(context, "the cut-off wolf to move laterally and the other wolf to chase", () -> {
 						double lateral = lateral(nearWolf, startNearX, startNearZ, sheepX, sheepZ);
 						double pointNow = Math.hypot(nearWolf.getX() - point.x(), nearWolf.getZ() - point.z());
-						double startPoint = Math.hypot(startNearX - point.x(), startNearZ - point.z());
 						double farDistance = Math.hypot(farWolf.getX() - sheep.getX(), farWolf.getZ() - sheep.getZ());
 						return Math.abs(lateral) > 0.35 && pointNow < startPoint - 0.4 && farDistance < startFarDistance - 0.25;
 					}, 400, () -> {
@@ -238,31 +238,6 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		player.onUpdateAbilities();
 		player.teleportTo(near.getX() + dx, near.getY(), near.getZ() + dz);
 		return player;
-	}
-
-	private static void waitFor(GameTestHelper context, Runnable done, String what, Supplier<Boolean> condition,
-			int maxTicks, Runnable then) {
-		context.runAfterDelay(1, () -> {
-			try {
-				if (condition.get()) {
-					then.run();
-				} else if (maxTicks <= 1) {
-					done.run();
-					context.assertTrue(false, "The game did not settle in time: waited for " + what);
-				} else {
-					waitFor(context, done, what, condition, maxTicks - 1, then);
-				}
-			} catch (Throwable t) {
-				done.run();
-				if (t instanceof RuntimeException runtime) {
-					throw runtime;
-				}
-				if (t instanceof Error error) {
-					throw error;
-				}
-				throw new RuntimeException(t);
-			}
-		});
 	}
 
 	private static void setClock(GameTestHelper context, long clockTicks) {
