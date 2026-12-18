@@ -106,9 +106,10 @@ public final class ReinforcementsRules {
 	 * The mobs a hit alerts. Without a leader (monsters) or for an animal, only same-type
 	 * mobs within the radius are eligible, and monsters use the no-leader chance and cap.
 	 * With a leader, same-type mobs are eligible with the leader chance and cap, and when
-	 * mixed groups are active at the world stage, mobs of every type within the radius are.
-	 * The eligible mobs are shuffled and each is rolled against the chance until the cap is
-	 * reached.
+	 * mixed groups are active at the world stage, monsters of every type within the radius
+	 * are. A monster alert only ever considers monsters; animals have their own alert path
+	 * and only alert the same type. The eligible mobs are shuffled and each is rolled
+	 * against the chance until the cap is reached.
 	 *
 	 * @param monster       whether the mob that was hit is a monster
 	 * @param leaderPresent whether a living leader is within the radius (the victim may be it)
@@ -124,6 +125,9 @@ public final class ReinforcementsRules {
 		boolean mixed = monster && leaderPresent && mixedAllowed;
 		List<AlertCandidate> eligible = new ArrayList<>();
 		for (AlertCandidate candidate : candidates) {
+			if (monster && !candidate.monster()) {
+				continue;
+			}
 			if (!candidate.skipped() && candidate.distanceSq() <= radiusSq && (mixed || candidate.sameType())) {
 				eligible.add(candidate);
 			}
