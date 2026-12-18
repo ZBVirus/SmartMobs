@@ -131,6 +131,25 @@ class MemoryStoreTest {
 	}
 
 	@Test
+	void removingTheNewestRecordFallsBackToTheNewestRemainingLastSeenEntry() {
+		MemoryStore store = new MemoryStore();
+		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");
+		BlockPos older = new BlockPos(1, 2, 3);
+		BlockPos newest = new BlockPos(4, 5, 6);
+		store.getOrCreate(MOB).rememberLastSeen(newest, target, 100);
+		store.getOrCreate(OTHER_MOB).rememberLastSeen(older, target, 90);
+
+		assertEquals(new MemoryStore.LastSeen(newest, 100), store.lastSeen(target));
+		assertTrue(store.remove(MOB), "the newest record existed");
+
+		assertEquals(new MemoryStore.LastSeen(older, 90), store.lastSeen(target),
+				"the remaining live record still holds an older valid last-seen entry");
+
+		assertTrue(store.remove(OTHER_MOB));
+		assertNull(store.lastSeen(target), "removing the last record clears the target index");
+	}
+
+	@Test
 	void replacingTheLastSeenTargetReplacesTheTargetIndex() {
 		MemoryStore store = new MemoryStore();
 		UUID target = UUID.fromString("00000000-0000-0000-0000-000000000010");

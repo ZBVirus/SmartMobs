@@ -115,8 +115,32 @@ public final class MemoryStore {
 		if (record == null) {
 			return false;
 		}
+		UUID target = record.lastSeenTarget();
 		record.forgetLastSeen();
+		if (target != null && !lastSeenByTarget.containsKey(target)) {
+			reindexLastSeen(target);
+		}
 		return true;
+	}
+
+	/** Finds the newest remaining last-seen entry for the target after its indexed record was removed. */
+	private void reindexLastSeen(UUID target) {
+		IndexedLastSeen newest = null;
+		for (Map.Entry<UUID, MobMemory> entry : records.entrySet()) {
+			MobMemory memory = entry.getValue();
+			if (!target.equals(memory.lastSeenTarget())) {
+				continue;
+			}
+			long time = memory.lastSeenTime();
+			if (newest == null || time > newest.time()) {
+				newest = new IndexedLastSeen(entry.getKey(), memory.storedLastSeenPosition(), time);
+			}
+		}
+		if (newest == null) {
+			lastSeenByTarget.remove(target);
+		} else {
+			lastSeenByTarget.put(target, newest);
+		}
 	}
 
 	/** Removes every record. */

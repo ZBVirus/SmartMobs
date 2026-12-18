@@ -149,6 +149,11 @@ public final class MobMemory {
 		return lastSeenPosition == null ? 0 : lastSeenTime;
 	}
 
+	/** The stored last-seen position without an expiry check, for the store's target index. */
+	BlockPos storedLastSeenPosition() {
+		return lastSeenPosition;
+	}
+
 	/** The entity the mob last saw at the remembered position, or null if it is not known. */
 	public UUID lastSeenTarget() {
 		return lastSeenPosition == null ? null : lastSeenTarget;
