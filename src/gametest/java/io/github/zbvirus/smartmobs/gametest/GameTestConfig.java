@@ -54,7 +54,7 @@ final class GameTestConfig {
 	private GameTestConfig() {
 	}
 
-	/** The defaults with every decision chance set to 1.0. */
+	/** The defaults with every decision chance set to 1.0 and no random extra leaders. */
 	static JsonObject baseConfig() {
 		JsonObject root = SmartMobsConfig.defaults(ConfigOptions.SCHEMA).toJson();
 		for (Map.Entry<String, List<String>> group : DECISION_CHANCES.entrySet()) {
@@ -63,6 +63,10 @@ final class GameTestConfig {
 				object.addProperty(key, 1.0);
 			}
 		}
+		// Older-world tests spawn zombies in the day 8 and day 24 worlds. The mod's extra
+		// leader roll would otherwise turn some of them into leaders at random, and a leader
+		// clears any player target it is given, making unrelated tests flaky.
+		root.getAsJsonObject("reinforcements").addProperty("leaderChance", 0.0);
 		return root;
 	}
 
