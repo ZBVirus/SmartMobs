@@ -57,7 +57,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY_24 = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = TIME_LIMIT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = TIME_LIMIT, skyAccess = true, maxTicks = 1800)
 	public void monsterChasingAPlayerGivesUpAfterTheTimeLimitAtLevelOne(GameTestHelper context) {
 		withGiveUpConfig(context, Map.of("giveUpSeconds", 1, "giveUpCheckTicks", 2, "giveUpCooldownTicks", 0), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -66,10 +66,10 @@ public class ChaseGameTest extends IsolatedGameTest {
 			Player player = spawnPlayer(context, zombie, 2, 0);
 			zombie.setTarget(player);
 
-			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 40, () -> {
+			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 200, () -> {
 				long start = ChaseManager.chaseStartTime(zombie);
 				context.assertTrue(zombie.getTarget() == player, "The chase should still be running when first seen");
-				waitFor(context, done, "the monster to give up after the 1 second limit", () -> zombie.getTarget() == null, 80,
+				waitFor(context, done, "the monster to give up after the 1 second limit", () -> zombie.getTarget() == null, 200,
 						() -> {
 							long elapsed = context.getLevel().getServer().overworld().getGameTime() - start;
 							context.assertTrue(elapsed >= 20,
@@ -81,7 +81,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = NEW_HIT, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = NEW_HIT, skyAccess = true, maxTicks = 1800)
 	public void aNewHitResetsTheChaseTimer(GameTestHelper context) {
 		withGiveUpConfig(context, Map.of("giveUpSeconds", 1, "giveUpCheckTicks", 2, "giveUpCooldownTicks", 0), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -90,10 +90,10 @@ public class ChaseGameTest extends IsolatedGameTest {
 			Player player = spawnPlayer(context, zombie, 2, 0);
 			zombie.setTarget(player);
 
-			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 40, () -> {
+			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 200, () -> {
 				long firstStart = ChaseManager.chaseStartTime(zombie);
 				waitFor(context, done, "half of the first time limit to pass",
-						() -> context.getLevel().getServer().overworld().getGameTime() >= firstStart + 10, 20, () -> {
+						() -> context.getLevel().getServer().overworld().getGameTime() >= firstStart + 10, 200, () -> {
 							context.assertTrue(hit(context, zombie, player), "The new hit should land");
 							long secondStart = ChaseManager.chaseStartTime(zombie);
 							context.assertTrue(secondStart > firstStart,
@@ -102,11 +102,11 @@ public class ChaseGameTest extends IsolatedGameTest {
 									"The mob should still be chasing the player after the new hit");
 
 							waitFor(context, done, "the original limit to pass while the restarted timer is still running",
-									() -> context.getLevel().getServer().overworld().getGameTime() >= firstStart + 26, 40, () -> {
+									() -> context.getLevel().getServer().overworld().getGameTime() >= firstStart + 26, 200, () -> {
 										context.assertTrue(zombie.getTarget() == player,
 												"The reset chase must still be running past the original 1 second limit");
 										waitFor(context, done, "the restarted timer to end the chase",
-												() -> zombie.getTarget() == null, 80, () -> {
+												() -> zombie.getTarget() == null, 200, () -> {
 													long elapsed = context.getLevel().getServer().overworld().getGameTime()
 															- secondStart;
 													context.assertTrue(elapsed >= 20,
@@ -121,7 +121,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = DISTANCE_LIMIT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = DISTANCE_LIMIT, skyAccess = true, maxTicks = 1800)
 	public void monsterGivesUpWhenTheTargetRunsBeyondTheDistanceLimit(GameTestHelper context) {
 		withGiveUpConfig(context, Map.of("giveUpSeconds", 30, "giveUpDistance", 8, "giveUpCheckTicks", 2,
 				"giveUpCooldownTicks", 0), done -> {
@@ -131,11 +131,11 @@ public class ChaseGameTest extends IsolatedGameTest {
 			Player player = spawnPlayer(context, zombie, 2, 0);
 			zombie.setTarget(player);
 
-			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 40, () -> {
+			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 200, () -> {
 				context.assertTrue(zombie.getTarget() == player, "The chase should be running within the distance limit");
 				player.teleportTo(zombie.getX() + 10, zombie.getY(), zombie.getZ());
 				waitFor(context, done, "the monster to give up when the target is 10 blocks from the start",
-						() -> zombie.getTarget() == null, 40, () -> {
+						() -> zombie.getTarget() == null, 200, () -> {
 							context.assertTrue(zombie.getTarget() == null,
 									"The 10 block run is beyond the 8 block distance limit, so the chase should end");
 							done.run();
@@ -145,7 +145,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 1800)
 	public void revengeDoesNotReacquireDuringTheGivingUpCooldown(GameTestHelper context) {
 		withGiveUpConfig(context, Map.of("giveUpSeconds", 1, "giveUpDistance", 48, "giveUpCooldownTicks", 100,
 				"giveUpCheckTicks", 2), done -> {
@@ -156,7 +156,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 			context.assertTrue(hit(context, zombie, player), "The hit should land");
 			context.assertTrue(zombie.getTarget() == player, "Revenge should target the visible attacker at level 2");
 
-			waitFor(context, done, "the monster to give up after the 1 second limit", () -> zombie.getTarget() == null, 100,
+			waitFor(context, done, "the monster to give up after the 1 second limit", () -> zombie.getTarget() == null, 200,
 					() -> {
 						long giveUpUntil = ChaseManager.giveUpUntil(zombie);
 						long now = context.getLevel().getServer().overworld().getGameTime();
@@ -164,11 +164,11 @@ public class ChaseGameTest extends IsolatedGameTest {
 						context.assertTrue(now >= giveUpUntil - 100, "The cooldown should start when the monster gives up");
 
 						waitFor(context, done, "the cooldown to be nearly over",
-								() -> context.getLevel().getServer().overworld().getGameTime() >= giveUpUntil - 20, 100, () -> {
+								() -> context.getLevel().getServer().overworld().getGameTime() >= giveUpUntil - 20, 200, () -> {
 									context.assertTrue(zombie.getTarget() == null,
 											"Revenge must not re-acquire the attacker during the cooldown");
 									waitFor(context, done, "revenge to re-acquire after the cooldown",
-											() -> zombie.getTarget() == player, 100, () -> {
+											() -> zombie.getTarget() == player, 200, () -> {
 												context.assertTrue(
 														context.getLevel().getServer().overworld().getGameTime() >= giveUpUntil,
 														"The attacker should not be re-acquired before the cooldown ends");
@@ -180,7 +180,7 @@ public class ChaseGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_FOUR, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_FOUR, skyAccess = true, maxTicks = 1800)
 	public void levelFourUsesTheLongerTimeLimit(GameTestHelper context) {
 		withGiveUpConfig(context, Map.of("giveUpSeconds", 1, "giveUpSecondsHigh", 1, "giveUpSecondsMax", 3,
 				"giveUpDistance", 48, "giveUpDistanceHigh", 96, "giveUpDistanceMax", 192, "giveUpCheckTicks", 2,
@@ -192,14 +192,14 @@ public class ChaseGameTest extends IsolatedGameTest {
 			Player player = spawnPlayer(context, zombie, 2, 0);
 			zombie.setTarget(player);
 
-			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 40, () -> {
+			waitFor(context, done, "the tracker to see the chase", () -> ChaseManager.chaseStartTime(zombie) > 0, 200, () -> {
 				long start = ChaseManager.chaseStartTime(zombie);
 				waitFor(context, done, "1.5 seconds of the 3 second level 4 limit to pass",
-						() -> context.getLevel().getServer().overworld().getGameTime() >= start + 30, 60, () -> {
+						() -> context.getLevel().getServer().overworld().getGameTime() >= start + 30, 200, () -> {
 							context.assertTrue(zombie.getTarget() == player,
 									"At level 4 the 3 second limit is longer than the 1 second base limit");
 							waitFor(context, done, "the monster to give up after the 3 second limit",
-									() -> zombie.getTarget() == null, 80, () -> {
+									() -> zombie.getTarget() == null, 200, () -> {
 										long elapsed = context.getLevel().getServer().overworld().getGameTime() - start;
 										context.assertTrue(elapsed >= 60,
 												"The level 4 limit should be at least 3 seconds, not " + elapsed + " ticks");

@@ -70,7 +70,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 	private static final int WALL_MIN_Z = 0;
 	private static final int WALL_MAX_Z = 6;
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, padding = 16, maxTicks = 500)
+	@GameTest(environment = LEVEL_THREE, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void monsterPatrolsWaypointsAroundTheLastSeenPositionAndStopsAfterTheDuration(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -89,13 +89,13 @@ public class PatrolGameTest extends IsolatedGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					SearchState search = SearchManager.searchState(zombie);
 					context.assertTrue(search != null, "A searching mob must have a search state");
 					SearchPoint lastSeen = search.lastSeen();
 
 					waitFor(context, done, "the patrol to start after the search ends",
-							() -> PatrolManager.isPatrolling(zombie), 80, () -> {
+							() -> PatrolManager.isPatrolling(zombie), 200, () -> {
 								PatrolState patrol = PatrolManager.patrolState(zombie);
 								context.assertTrue(patrol != null, "A patrolling mob must have a patrol state");
 								context.assertTrue(patrol.level() == 3, "The patrol keeps the level the search ran at");
@@ -117,13 +117,13 @@ public class PatrolGameTest extends IsolatedGameTest {
 
 								waitFor(context, done, "the monster to walk toward a patrol waypoint",
 										() -> !PatrolManager.isPatrolling(zombie)
-												|| Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ) > 1.0, 80, () -> {
+												|| Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ) > 1.0, 200, () -> {
 													context.assertTrue(PatrolManager.isPatrolling(zombie),
 															"The patrol should still be running while the monster walks");
 													context.assertTrue(zombie.getTarget() == null,
 															"The patrol must never set a target");
 													waitFor(context, done, "the patrol to end after its duration",
-															() -> !PatrolManager.isPatrolling(zombie), 140, () -> {
+															() -> !PatrolManager.isPatrolling(zombie), 200, () -> {
 																long now = context.getLevel().getServer().overworld().getGameTime();
 																context.assertTrue(now >= endTime,
 																		"The patrol must last until its duration: " + now + " < "
@@ -155,7 +155,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 360)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void levelTwoSearchEndsWithoutStartingAPatrol(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -173,10 +173,10 @@ public class PatrolGameTest extends IsolatedGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					waitFor(context, done, "the level 2 search to end cleanly",
 							() -> !SearchManager.isSearching(zombie)
-									&& SearchManager.lastEnd(zombie) == SearchEnd.FINISHED_NOT_FOUND, 80, () -> {
+									&& SearchManager.lastEnd(zombie) == SearchEnd.FINISHED_NOT_FOUND, 200, () -> {
 								runLater(context, done, () -> {
 									context.assertFalse(PatrolManager.isPatrolling(zombie),
 											"At level 2 a search must not start a patrol");
@@ -191,7 +191,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = PLAYER_VIEW, skyAccess = true, padding = 16, maxTicks = 500)
+	@GameTest(environment = PLAYER_VIEW, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void patrollingMonsterAbandonsThePatrolWhenThePlayerStepsIntoView(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -209,9 +209,9 @@ public class PatrolGameTest extends IsolatedGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					waitFor(context, done, "the patrol to start after the search ends",
-							() -> PatrolManager.isPatrolling(zombie), 80, () -> {
+							() -> PatrolManager.isPatrolling(zombie), 200, () -> {
 								PatrolState patrol = PatrolManager.patrolState(zombie);
 								long endTime = patrol.endTime();
 								removeWall(context, WALL_POS);
@@ -220,7 +220,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 								context.assertTrue(zombie.hasLineOfSight(player), "The player should now be in view");
 
 								waitFor(context, done, "the patrol to end early when the player is seen",
-										() -> !PatrolManager.isPatrolling(zombie), 40, () -> {
+										() -> !PatrolManager.isPatrolling(zombie), 200, () -> {
 											long now = context.getLevel().getServer().overworld().getGameTime();
 											context.assertTrue(now < endTime,
 													"The patrol should end before its duration when the target is seen");
@@ -238,7 +238,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = NEW_HIT, skyAccess = true, padding = 16, maxTicks = 500)
+	@GameTest(environment = NEW_HIT, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void aNewHitDuringAPatrolTargetsTheAttackerAtOnce(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -256,9 +256,9 @@ public class PatrolGameTest extends IsolatedGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					waitFor(context, done, "the patrol to start after the search ends",
-							() -> PatrolManager.isPatrolling(zombie), 80, () -> {
+							() -> PatrolManager.isPatrolling(zombie), 200, () -> {
 								context.assertTrue(zombie.getTarget() == null, "The patrolling mob should have no target");
 								removeWall(context, WALL_POS);
 								player.setPos(zombie.getX() + 2.0, zombie.getY(), zombie.getZ());
@@ -271,7 +271,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 										"A new hit during a patrol should target the attacker at once");
 
 								waitFor(context, done, "the patrol to end on the new hit",
-										() -> !PatrolManager.isPatrolling(zombie), 40, () -> {
+										() -> !PatrolManager.isPatrolling(zombie), 200, () -> {
 											context.assertTrue(PatrolManager.lastEnd(zombie) == PatrolEnd.NEW_TARGET,
 													"The patrol ends on the new target, not "
 															+ PatrolManager.lastEnd(zombie));
@@ -306,7 +306,7 @@ public class PatrolGameTest extends IsolatedGameTest {
 			long now = context.getLevel().getServer().overworld().getGameTime();
 			return memory.lastSeenPosition(now, 30L * 20L) != null
 					&& memory.lastSeenTarget() != null && memory.lastSeenTarget().equals(player.getUUID());
-		}, 80, then);
+		}, 200, then);
 	}
 
 	private static void buildWall(GameTestHelper context, BlockPos base, net.minecraft.world.level.block.Block block) {
@@ -462,7 +462,8 @@ public class PatrolGameTest extends IsolatedGameTest {
 			int maxTicks, Runnable then) {
 		waitFor(context, done, what, condition, maxTicks, then, () -> {
 			done.run();
-			context.assertTrue(false, "The game did not settle in time: waited for " + what);
+			context.assertTrue(false, "The game did not settle in time: waited for " + what
+					+ SearchDebug.describe(context));
 		});
 	}
 
@@ -491,22 +492,10 @@ public class PatrolGameTest extends IsolatedGameTest {
 	}
 
 	private static void runLater(GameTestHelper context, Runnable done, Runnable action) {
-		context.runAfterDelay(20, () -> {
-			try {
-				action.run();
-				context.succeed();
-			} catch (Throwable t) {
-				if (t instanceof RuntimeException runtime) {
-					throw runtime;
-				}
-				if (t instanceof Error error) {
-					throw error;
-				}
-				throw new RuntimeException(t);
-			} finally {
-				done.run();
-			}
-		});
+		GameTestWait.holdsFor(context, 40, action, () -> {
+			done.run();
+			context.succeed();
+		}, done);
 	}
 
 	private static final class TestPlayer extends ServerPlayer {

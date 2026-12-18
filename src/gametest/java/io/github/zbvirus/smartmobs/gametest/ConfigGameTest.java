@@ -25,7 +25,7 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  */
 public class ConfigGameTest extends IsolatedGameTest {
 	private static final String SMOKE = "smartmobs-gametest:smoke";
-	@GameTest(environment = SMOKE, maxTicks = 1200)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void configFileHoldsTheDefaults(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			try {
@@ -45,7 +45,7 @@ public class ConfigGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = SMOKE, maxTicks = 1200)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void loadedConfigReportsTheDefaults(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			try {
@@ -63,7 +63,7 @@ public class ConfigGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = SMOKE, maxTicks = 1200)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void reloadCommandRunsOnTheServer(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> reloadAndCheck(context));
 	}

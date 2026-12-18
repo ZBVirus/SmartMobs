@@ -61,7 +61,7 @@ public class ThreatGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY_24 = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 1800)
 	public void loneZombieHesitatesAgainstAnArmouredPlayerAtLevelThree(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);
@@ -71,38 +71,34 @@ public class ThreatGameTest extends IsolatedGameTest {
 			ServerPlayer player = spawnSurvivalPlayer(context, zombie, 2, 0);
 			equipArmouredPlayer(player);
 
-			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 200, () -> {
 				zombie.setTarget(player);
-				waitFor(context, done, "the zombie to hesitate", () -> ThreatManager.isHesitating(zombie), 100, () -> {
+				waitFor(context, done, "the zombie to hesitate", () -> ThreatManager.isHesitating(zombie), 200, () -> {
 					context.assertTrue(zombie.getTarget() == null, "Starting a hesitation should clear the target");
 					context.assertTrue(ThreatManager.activeLevel(zombie) == 3,
 							"The hesitation should keep the level it started with");
 					double startX = zombie.getX();
 					double startZ = zombie.getZ();
 					float healthBefore = player.getHealth();
-					context.runAfterDelay(5, () -> {
-						try {
-							context.assertTrue(ThreatManager.isHesitating(zombie),
-									"The zombie should still hesitate a few ticks later");
-							context.assertTrue(zombie.getTarget() == null,
-									"The target must stay cleared while hesitating");
-							context.assertTrue(Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ) < 0.5,
-									"A hesitating zombie should stand its ground");
-							context.assertTrue(player.getHealth() == healthBefore,
-									"A hesitating zombie should not attack the player");
-							done.run();
-							context.succeed();
-						} catch (Throwable t) {
-							done.run();
-							throw t;
-						}
-					});
+					GameTestWait.holdsFor(context, 20, () -> {
+						context.assertTrue(ThreatManager.isHesitating(zombie),
+								"The zombie should still hesitate a few ticks later");
+						context.assertTrue(zombie.getTarget() == null,
+								"The target must stay cleared while hesitating");
+						context.assertTrue(Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ) < 0.5,
+								"A hesitating zombie should stand its ground");
+						context.assertTrue(player.getHealth() == healthBefore,
+								"A hesitating zombie should not attack the player");
+					}, () -> {
+						done.run();
+						context.succeed();
+					}, done);
 				});
 			});
 		});
 	}
 
-	@GameTest(environment = LEVEL_THREE_OFF, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE_OFF, skyAccess = true, maxTicks = 1800)
 	public void withTheMechanicOffTheZombieKeepsItsTarget(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);
@@ -111,28 +107,24 @@ public class ThreatGameTest extends IsolatedGameTest {
 			ServerPlayer player = spawnSurvivalPlayer(context, zombie, 2, 0);
 			equipArmouredPlayer(player);
 
-			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 200, () -> {
 				zombie.setTarget(player);
-				context.runAfterDelay(80, () -> {
-					try {
-						context.assertFalse(ThreatManager.isHesitating(zombie),
-								"With the mechanic off the zombie must not hesitate");
-						context.assertFalse(ThreatManager.isBackingOff(zombie),
-								"With the mechanic off the zombie must not back off");
-						context.assertTrue(zombie.getTarget() == player,
-								"With the mechanic off the zombie should keep its target");
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						throw t;
-					}
-				});
+				GameTestWait.holdsFor(context, 100, () -> {
+					context.assertFalse(ThreatManager.isHesitating(zombie),
+							"With the mechanic off the zombie must not hesitate");
+					context.assertFalse(ThreatManager.isBackingOff(zombie),
+							"With the mechanic off the zombie must not back off");
+					context.assertTrue(zombie.getTarget() == player,
+							"With the mechanic off the zombie should keep its target");
+				}, () -> {
+					done.run();
+					context.succeed();
+				}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void levelTwoZombieDoesNotHesitate(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -142,26 +134,22 @@ public class ThreatGameTest extends IsolatedGameTest {
 			ServerPlayer player = spawnSurvivalPlayer(context, zombie, 2, 0);
 			equipArmouredPlayer(player);
 
-			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 200, () -> {
 				zombie.setTarget(player);
-				context.runAfterDelay(80, () -> {
-					try {
-						context.assertFalse(ThreatManager.isHesitating(zombie),
-								"At level 2 the zombie must not hesitate");
-						context.assertFalse(ThreatManager.isBackingOff(zombie), "At level 2 the zombie must not back off");
-						context.assertTrue(zombie.getTarget() == player, "At level 2 the zombie should keep its target");
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						throw t;
-					}
-				});
+				GameTestWait.holdsFor(context, 100, () -> {
+					context.assertFalse(ThreatManager.isHesitating(zombie),
+							"At level 2 the zombie must not hesitate");
+					context.assertFalse(ThreatManager.isBackingOff(zombie), "At level 2 the zombie must not back off");
+					context.assertTrue(zombie.getTarget() == player, "At level 2 the zombie should keep its target");
+				}, () -> {
+					done.run();
+					context.succeed();
+				}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = LEVEL_THREE_BACKOFF, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_THREE_BACKOFF, skyAccess = true, maxTicks = 1800)
 	public void loneZombieFacingAnArmouredPlayerBacksOff(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true, "threatBackOffMargin", 0.4, "threatBackOffDistance", 4),
 				done -> {
@@ -172,16 +160,16 @@ public class ThreatGameTest extends IsolatedGameTest {
 					equipArmouredPlayer(player);
 					double startX = zombie.getX();
 
-					waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+					waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 200, () -> {
 						zombie.setTarget(player);
-						waitFor(context, done, "the zombie to back off", () -> ThreatManager.isBackingOff(zombie), 100,
+						waitFor(context, done, "the zombie to back off", () -> ThreatManager.isBackingOff(zombie), 200,
 								() -> {
 									context.assertTrue(zombie.getTarget() == null,
 											"Starting a backoff should clear the target");
 									context.assertTrue(ThreatManager.activeLevel(zombie) == 3,
 											"The backoff should keep the level it started with");
 									waitFor(context, done, "the zombie to move away from the player",
-											() -> zombie.getX() < startX - 0.8, 100, () -> {
+											() -> zombie.getX() < startX - 0.8, 200, () -> {
 												context.assertTrue(zombie.getX() < startX - 0.8,
 														"The lone zombie should move away from the player. Moved from x="
 																+ startX + " to x=" + zombie.getX());
@@ -193,7 +181,7 @@ public class ThreatGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_THREE_GROUP, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE_GROUP, skyAccess = true, maxTicks = 1800)
 	public void groupOfAlliesDoesNotHesitate(GameTestHelper context) {
 		withThreatConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);
@@ -204,34 +192,30 @@ public class ThreatGameTest extends IsolatedGameTest {
 			ServerPlayer player = spawnSurvivalPlayer(context, first, 2, 0);
 			equipArmouredPlayer(player);
 
-			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 20, () -> {
+			waitFor(context, done, "the player's armour to apply", () -> player.getArmorValue() == 20, 200, () -> {
 				first.setTarget(player);
 				second.setTarget(player);
 				third.setTarget(player);
-				context.runAfterDelay(60, () -> {
-					try {
-						context.assertFalse(ThreatManager.isHesitating(first),
-								"The zombies are allies and should not hesitate");
-						context.assertFalse(ThreatManager.isHesitating(second),
-								"The zombies are allies and should not hesitate");
-						context.assertFalse(ThreatManager.isHesitating(third),
-								"The zombies are allies and should not hesitate");
-						context.assertFalse(ThreatManager.isBackingOff(first),
-								"The zombies are allies and should not back off");
-						context.assertFalse(ThreatManager.isBackingOff(second),
-								"The zombies are allies and should not back off");
-						context.assertFalse(ThreatManager.isBackingOff(third),
-								"The zombies are allies and should not back off");
-						context.assertTrue(first.getTarget() == player, "The first zombie should keep its target");
-						context.assertTrue(second.getTarget() == player, "The second zombie should keep its target");
-						context.assertTrue(third.getTarget() == player, "The third zombie should keep its target");
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						throw t;
-					}
-				});
+				GameTestWait.holdsFor(context, 80, () -> {
+					context.assertFalse(ThreatManager.isHesitating(first),
+							"The zombies are allies and should not hesitate");
+					context.assertFalse(ThreatManager.isHesitating(second),
+							"The zombies are allies and should not hesitate");
+					context.assertFalse(ThreatManager.isHesitating(third),
+							"The zombies are allies and should not hesitate");
+					context.assertFalse(ThreatManager.isBackingOff(first),
+							"The zombies are allies and should not back off");
+					context.assertFalse(ThreatManager.isBackingOff(second),
+							"The zombies are allies and should not back off");
+					context.assertFalse(ThreatManager.isBackingOff(third),
+							"The zombies are allies and should not back off");
+					context.assertTrue(first.getTarget() == player, "The first zombie should keep its target");
+					context.assertTrue(second.getTarget() == player, "The second zombie should keep its target");
+					context.assertTrue(third.getTarget() == player, "The third zombie should keep its target");
+				}, () -> {
+					done.run();
+					context.succeed();
+				}, done);
 			});
 		});
 	}

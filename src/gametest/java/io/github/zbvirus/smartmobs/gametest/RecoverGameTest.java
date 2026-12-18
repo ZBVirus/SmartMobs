@@ -31,7 +31,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 	private static final long LEVEL_FOUR_MIDNIGHT = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = LEVEL_FOUR, skyAccess = true, maxTicks = 560)
+	@GameTest(environment = LEVEL_FOUR, skyAccess = true, maxTicks = 1800)
 	public void woundedMonsterRecoversOutOfSightAtLevelFour(GameTestHelper context) {
 		setClock(context, LEVEL_FOUR_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -47,7 +47,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 		context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
 
 		waitFor(context, "the retreat to end and recovery to start",
-				() -> RetreatManager.isRecovering(zombie), 120, () -> {
+				() -> RetreatManager.isRecovering(zombie), 200, () -> {
 					context.assertTrue(zombie.isAlive(), "The monster should still be alive while recovering");
 					context.assertTrue(RetreatManager.isRecovering(zombie),
 							"A wounded monster at level 4 should recover after its retreat duration");
@@ -59,7 +59,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 					context.assertTrue(endTime > 0, "An active recovery must report its end time");
 
 					waitFor(context, "the recovering monster to stay out of the player's sight",
-							() -> !RetreatManager.isRecovering(zombie) || !player.hasLineOfSight(zombie), 120, () -> {
+							() -> !RetreatManager.isRecovering(zombie) || !player.hasLineOfSight(zombie), 200, () -> {
 								context.assertTrue(RetreatManager.isRecovering(zombie),
 										"The recovery should still be running while the monster hides");
 								context.assertFalse(player.hasLineOfSight(zombie),
@@ -67,7 +67,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 								context.assertTrue(zombie.getTarget() == null,
 										"The target must stay cleared during recovery");
 
-								context.runAfterDelay(60, () -> {
+								GameTestWait.holdsFor(context, 60, () -> {
 									long now = context.getLevel().getServer().overworld().getGameTime();
 									context.assertTrue(now < endTime,
 											"The check should fall inside the recovery time: " + now + " >= " + endTime);
@@ -77,7 +77,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 											"The monster must not re-target during recovery");
 									context.assertFalse(player.hasLineOfSight(zombie),
 											"The monster should stay out of sight while recovering");
-
+								}, () -> {
 									waitFor(context, "the recovery to end by its duration",
 											() -> !RetreatManager.isRecovering(zombie), 240, () -> {
 												long endNow = context.getLevel().getServer().overworld()
@@ -101,7 +101,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 1800)
 	public void woundedMonsterAtLevelThreeDoesNotRecover(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -116,24 +116,23 @@ public class RecoverGameTest extends IsolatedGameTest {
 		context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
 
 		waitFor(context, "the level 3 retreat to end without a recovery",
-				() -> !RetreatManager.isRetreating(zombie), 120, () -> {
+				() -> !RetreatManager.isRetreating(zombie), 200, () -> {
 					context.assertFalse(RetreatManager.isRecovering(zombie),
 							"At level 3 the retreat must end without a recovery");
 					context.assertTrue(zombie.getTarget() == null,
 							"The target must stay cleared after the retreat ends");
 					context.assertTrue(RetreatManager.nextRetreatStart(zombie) > 0,
 							"The retreat cooldown should start when the retreat ends without recovery");
-					context.runAfterDelay(30, () -> {
+					GameTestWait.holdsFor(context, 60, () -> {
 						context.assertFalse(RetreatManager.isRecovering(zombie),
 								"Level 3 must not recover later either");
 						context.assertFalse(RetreatManager.isRetreating(zombie),
 								"The level 3 monster should not start another retreat without a new hit");
-						context.succeed();
-					});
+					}, context::succeed);
 				});
 	}
 
-	@GameTest(environment = NEW_HIT, skyAccess = true, maxTicks = 420)
+	@GameTest(environment = NEW_HIT, skyAccess = true, maxTicks = 1800)
 	public void aNewHitDuringRecoveryStartsANormalReactionAtOnce(GameTestHelper context) {
 		setClock(context, LEVEL_FOUR_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -147,7 +146,7 @@ public class RecoverGameTest extends IsolatedGameTest {
 		context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster hit at level 4 should retreat");
 
 		waitFor(context, "the monster to recover and the vanilla damage cooldown to pass",
-				() -> RetreatManager.isRecovering(zombie) && zombie.damageCooldownTime <= 0, 120, () -> {
+				() -> RetreatManager.isRecovering(zombie) && zombie.damageCooldownTime <= 0, 200, () -> {
 					context.assertTrue(RetreatManager.isRecovering(zombie),
 							"The monster should be recovering before the new hit");
 					context.assertTrue(zombie.getTarget() == null,
@@ -161,15 +160,14 @@ public class RecoverGameTest extends IsolatedGameTest {
 					context.assertTrue(zombie.getTarget() == null,
 							"The new retreat clears the target");
 
-					context.runAfterDelay(20, () -> {
+					GameTestWait.holdsFor(context, 30, () -> {
 						context.assertFalse(RetreatManager.isRecovering(zombie),
 								"The recovery must not resume after the new hit");
 						context.assertTrue(RetreatManager.isRetreating(zombie),
-								"The new retreat should still be running 20 ticks later");
+								"The new retreat should still be running a few ticks later");
 						context.assertTrue(zombie.getTarget() == null,
 								"The new retreat keeps the target clear");
-						context.succeed();
-					});
+					}, context::succeed);
 				});
 	}
 

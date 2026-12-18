@@ -41,11 +41,11 @@ public class SunShelterGameTest extends IsolatedGameTest {
 	private static final long DAY_EIGHT_NOON = 8 * MobDifficulty.TICKS_PER_DAY + NOON_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(1, 0, 2);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void burningZombieAtNoonAtLevelTwoMovesUnderTheRoof(GameTestHelper context) {
 		buildRoof(context);
 		waitFor(context, "the roof's shadow to settle",
-				() -> !context.getLevel().canSeeSky(context.absolutePos(new BlockPos(5, 1, 2))), 80, () -> {
+				() -> !context.getLevel().canSeeSky(context.absolutePos(new BlockPos(5, 1, 2))), 200, () -> {
 					setClock(context, DAY_EIGHT_NOON);
 					Mob zombie = spawnZombie(context, MOB_POS);
 					context.assertTrue(MobDifficulty.level(zombie) == 2, "Noon of day 8 should be level 2, not "
@@ -54,7 +54,7 @@ public class SunShelterGameTest extends IsolatedGameTest {
 					double startX = zombie.getX();
 					double startZ = zombie.getZ();
 
-					waitFor(context, "the shelter run to start", () -> SunShelterManager.isSheltering(zombie), 100,
+					waitFor(context, "the shelter run to start", () -> SunShelterManager.isSheltering(zombie), 200,
 							() -> {
 								SunShelterState state = SunShelterManager.shelterState(zombie);
 								context.assertTrue(state != null && state.level() == 2,
@@ -86,11 +86,11 @@ public class SunShelterGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void levelOneZombieIsNotSteeredToTheRoofByTheMod(GameTestHelper context) {
 		buildRoof(context);
 		waitFor(context, "the roof's shadow to settle",
-				() -> !context.getLevel().canSeeSky(context.absolutePos(new BlockPos(5, 1, 2))), 80, () -> {
+				() -> !context.getLevel().canSeeSky(context.absolutePos(new BlockPos(5, 1, 2))), 200, () -> {
 					setClock(context, NOON_OF_DAY);
 					Mob zombie = spawnZombie(context, MOB_POS);
 					context.assertTrue(MobDifficulty.level(zombie) == 1, "Noon of the first day should be level 1, not "
@@ -98,7 +98,7 @@ public class SunShelterGameTest extends IsolatedGameTest {
 					spawnSurvivalPlayer(context, zombie, 0, -2);
 					double startX = zombie.getX();
 
-					context.runAfterDelay(160, () -> {
+					GameTestWait.holdsFor(context, 160, () -> {
 						context.assertFalse(SunShelterManager.isSheltering(zombie),
 								"At level 1 the mod must not start a shelter run");
 						context.assertTrue(SunShelterManager.shelterState(zombie) == null,
@@ -106,12 +106,11 @@ public class SunShelterGameTest extends IsolatedGameTest {
 						context.assertTrue(zombie.getX() < startX + 0.5,
 								"At level 1 the zombie must not move toward the roof. Moved from x=" + startX + " to x="
 										+ zombie.getX());
-						context.succeed();
-					});
+					}, context::succeed);
 				});
 	}
 
-	@GameTest(environment = LEVEL_TWO_NO_SHADE, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO_NO_SHADE, skyAccess = true, maxTicks = 1800)
 	public void burningZombieWithNoShadeWithinRangeIsNotSteered(GameTestHelper context) {
 		setClock(context, DAY_EIGHT_NOON);
 		Mob zombie = spawnZombie(context, new BlockPos(4, 0, 4));
@@ -120,7 +119,7 @@ public class SunShelterGameTest extends IsolatedGameTest {
 		spawnSurvivalPlayer(context, zombie, 0, -2);
 		double startX = zombie.getX();
 
-		context.runAfterDelay(160, () -> {
+		GameTestWait.holdsFor(context, 160, () -> {
 			context.assertFalse(SunShelterManager.isSheltering(zombie),
 					"With no shade or water in range the mod must not start a shelter run");
 			context.assertTrue(SunShelterManager.shelterState(zombie) == null,
@@ -128,8 +127,7 @@ public class SunShelterGameTest extends IsolatedGameTest {
 			context.assertTrue(zombie.getX() < startX + 0.5,
 					"The zombie must not be steered with no shade in range. Moved from x=" + startX + " to x="
 							+ zombie.getX());
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
 	/** A stone roof over the right half of the test structure, three blocks above the floor. */

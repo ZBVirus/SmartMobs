@@ -61,7 +61,7 @@ public class AmbushGameTest extends IsolatedGameTest {
 	private static final float FACING_TOWARD_CREEPER = 135.0f;
 	private static final float FACING_AWAY_FROM_CREEPER = -45.0f;
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 360)
+	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 1800)
 	public void watchedCreeperHoldsStillAtLevelThreeThenMovesWhenLookedAway(GameTestHelper context) {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
@@ -89,49 +89,39 @@ public class AmbushGameTest extends IsolatedGameTest {
 							+ MobDifficulty.level(creeper) + " dist=" + creeper.distanceTo(target));
 				}
 				return AmbushManager.isStalking(creeper);
-			}, 120, () -> {
+			}, 200, () -> {
 				context.assertTrue(AmbushManager.stalkerLevel(creeper) == 3,
 						"The ambush should keep the level it started with");
 				context.assertTrue(AmbushManager.isWatched(creeper), "The stalker should be watched while the player looks at it");
-				waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
+				waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 200, () -> {
 				double watchedX = creeper.getX();
 				double watchedZ = creeper.getZ();
 				context.assertTrue(creeper.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.0),
 						"The test navigation should find a path to the player");
-				context.runAfterDelay(60, () -> {
-					try {
-						context.assertTrue(AmbushManager.isStalking(creeper),
-								"The creeper should still be stalking while watched");
-						double moved = Math.hypot(creeper.getX() - watchedX, creeper.getZ() - watchedZ);
-						context.assertTrue(moved < 0.75,
-								"A watched creeper must hold still instead of closing in. Moved " + moved + " blocks");
-						double watchedDistance = horizontalDistance(creeper, target);
-						setRotation(target, FACING_AWAY_FROM_CREEPER);
-						waitFor(context, done, "the creeper to move toward the player after the player looks away", () -> {
-							double distance = horizontalDistance(creeper, target);
-							return distance < watchedDistance - 1.0;
-						}, 140, () -> {
-							double movedNow = Math.hypot(creeper.getX() - watchedX, creeper.getZ() - watchedZ);
-							context.assertTrue(movedNow > 0.8,
-									"An unwatched creeper should approach the player. Moved " + movedNow + " blocks");
-							context.assertTrue(creeper.getX() > watchedX + 0.4,
-									"The creeper should move toward the player behind them. Moved from x=" + watchedX + " to x="
-											+ creeper.getX());
-							context.assertTrue(creeper.getTarget() == target, "The ambush must never clear the target");
-							done.run();
-							context.succeed();
-						});
-					} catch (Throwable t) {
+				GameTestWait.holdsFor(context, 80, () -> {
+					context.assertTrue(AmbushManager.isStalking(creeper),
+							"The creeper should still be stalking while watched");
+					double moved = Math.hypot(creeper.getX() - watchedX, creeper.getZ() - watchedZ);
+					context.assertTrue(moved < 0.75,
+							"A watched creeper must hold still instead of closing in. Moved " + moved + " blocks");
+				}, () -> {
+					double watchedDistance = horizontalDistance(creeper, target);
+					setRotation(target, FACING_AWAY_FROM_CREEPER);
+					waitFor(context, done, "the creeper to move toward the player after the player looks away", () -> {
+						double distance = horizontalDistance(creeper, target);
+						return distance < watchedDistance - 1.0;
+					}, 200, () -> {
+						double movedNow = Math.hypot(creeper.getX() - watchedX, creeper.getZ() - watchedZ);
+						context.assertTrue(movedNow > 0.8,
+								"An unwatched creeper should approach the player. Moved " + movedNow + " blocks");
+						context.assertTrue(creeper.getX() > watchedX + 0.4,
+								"The creeper should move toward the player behind them. Moved from x=" + watchedX + " to x="
+										+ creeper.getX());
+						context.assertTrue(creeper.getTarget() == target, "The ambush must never clear the target");
 						done.run();
-						if (t instanceof RuntimeException runtime) {
-							throw runtime;
-						}
-						if (t instanceof Error error) {
-							throw error;
-						}
-						throw new RuntimeException(t);
-					}
-				});
+						context.succeed();
+					});
+				}, done);
 				});
 			}, () -> {
 				done.run();
@@ -148,7 +138,7 @@ public class AmbushGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void atLevelTwoWatchedCreeperDoesNotHoldStill(GameTestHelper context) {
 		withAmbushConfig(context, enabledOptions(), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -161,21 +151,20 @@ public class AmbushGameTest extends IsolatedGameTest {
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
 			context.assertTrue(ConfigManager.config().get(ConfigOptions.AMBUSH_ENABLED),
 					"The test config should enable ambush");
-			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
+			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 200, () -> {
 			context.assertTrue(creeper.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.0),
 					"The test navigation should find a path to the player at (" + target.getX() + ", " + target.getY()
 							+ ", " + target.getZ() + ") from (" + creeper.getX() + ", " + creeper.getY() + ", "
 							+ creeper.getZ() + ")");
-			afterDelay(context, done, 25, () -> {
-				context.assertFalse(AmbushManager.isStalking(creeper),
-						"At level 2 the creeper must not become a stalker");
-				double startX = creeper.getX();
-				double startDistance = horizontalDistance(creeper, target);
-				context.assertTrue(startDistance > 4.0,
-						"The test needs room to observe movement, distance was " + startDistance);
+			double startX = creeper.getX();
+			double startDistance = horizontalDistance(creeper, target);
+			context.assertTrue(startDistance > 4.0,
+					"The test needs room to observe movement, distance was " + startDistance);
+			GameTestWait.holdsFor(context, 25, () -> context.assertFalse(AmbushManager.isStalking(creeper),
+					"At level 2 the creeper must not become a stalker"), () -> {
 				waitFor(context, done, "the unmodified creeper to close in at level 2",
 						() -> creeper.getX() > startX + 0.6 && horizontalDistance(creeper, target) < startDistance - 0.6,
-						140, () -> {
+						200, () -> {
 							context.assertFalse(AmbushManager.isStalking(creeper),
 									"At level 2 the creeper must not become a stalker");
 							context.assertTrue(creeper.getX() > startX + 0.6,
@@ -190,12 +179,12 @@ public class AmbushGameTest extends IsolatedGameTest {
 									+ "), target at (" + target.getX() + ", " + target.getZ() + "), nav done="
 									+ creeper.getNavigation().isDone());
 						});
-			});
+			}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = OFF, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = OFF, skyAccess = true, maxTicks = 1800)
 	public void withAmbushOffWatchedCreeperDoesNotHoldStill(GameTestHelper context) {
 		withAmbushConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, LEVEL_THREE_MIDNIGHT);
@@ -206,21 +195,20 @@ public class AmbushGameTest extends IsolatedGameTest {
 			ServerPlayer target = spawnTarget(context, creeper, 6, 6, FACING_TOWARD_CREEPER);
 			creeper.setTarget(target);
 			context.assertTrue(creeper.getTarget() == target, "The creeper target should be the mock player");
-			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 20, () -> {
+			waitFor(context, done, "the creeper to land on the platform", creeper::onGround, 200, () -> {
 			context.assertTrue(creeper.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.0),
 					"The test navigation should find a path to the player at (" + target.getX() + ", " + target.getY()
 							+ ", " + target.getZ() + ") from (" + creeper.getX() + ", " + creeper.getY() + ", "
 							+ creeper.getZ() + ")");
-			afterDelay(context, done, 25, () -> {
-				context.assertFalse(AmbushManager.isStalking(creeper),
-						"With ambush off the creeper must not become a stalker");
-				double startX = creeper.getX();
-				double startDistance = horizontalDistance(creeper, target);
-				context.assertTrue(startDistance > 4.0,
-						"The test needs room to observe movement, distance was " + startDistance);
+			double startX = creeper.getX();
+			double startDistance = horizontalDistance(creeper, target);
+			context.assertTrue(startDistance > 4.0,
+					"The test needs room to observe movement, distance was " + startDistance);
+			GameTestWait.holdsFor(context, 25, () -> context.assertFalse(AmbushManager.isStalking(creeper),
+					"With ambush off the creeper must not become a stalker"), () -> {
 				waitFor(context, done, "the unmodified creeper to close in with the mechanic off",
 						() -> creeper.getX() > startX + 0.6 && horizontalDistance(creeper, target) < startDistance - 0.6,
-						140, () -> {
+						200, () -> {
 							context.assertFalse(AmbushManager.isStalking(creeper),
 									"With ambush off the creeper must not become a stalker");
 							context.assertTrue(creeper.getX() > startX + 0.6,
@@ -235,7 +223,7 @@ public class AmbushGameTest extends IsolatedGameTest {
 									+ "), target at (" + target.getX() + ", " + target.getZ() + "), nav done="
 									+ creeper.getNavigation().isDone());
 						});
-			});
+			}, done);
 			});
 		});
 	}

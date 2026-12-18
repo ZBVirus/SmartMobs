@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import com.google.gson.JsonObject;
@@ -54,7 +55,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 	private static final BlockPos ZOMBIE_POS = new BlockPos(2, 0, 1);
 	private static final BlockPos HERD_POS = new BlockPos(4, 0, 2);
 
-	@GameTest(environment = HERD_ALARM_COW, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_COW, skyAccess = true, maxTicks = 1800)
 	public void cowNearAFleeingCowAlsoMovesAway(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -65,7 +66,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
 
 		double startDistance = secondCow.distanceTo(zombie);
-		waitFor(context, "the alarmed cow to move away from the threat", () -> secondCow.distanceTo(zombie) > startDistance + 1.0, 140,
+		waitFor(context, "the alarmed cow to move away from the threat", () -> secondCow.distanceTo(zombie) > startDistance + 1.0, 200,
 				() -> {
 					context.assertTrue(secondCow.distanceTo(zombie) > startDistance + 1.0,
 							"The alarmed cow should move away from the threat");
@@ -73,7 +74,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = HERD_ALARM_SOUNDS, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_ALARM_SOUNDS, skyAccess = true, maxTicks = 1800)
 	public void herdAlarmAtLevelTwoRunsWithAlarmSoundsEnabled(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		ConfigTestLock.acquire(context, () -> {
@@ -90,10 +91,11 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 				context.assertTrue(MobDifficulty.level(firstCow) == 2, "Midnight should be level 2");
 
 				double startDistance = secondCow.distanceTo(zombie);
-				finishLater(context, 100, file, original, () -> {
-					context.assertTrue(secondCow.distanceTo(zombie) > startDistance + 0.5,
-							"The herd alarm should still run with alarm sounds enabled and without an error");
-				});
+				waitWhen(context, file, original, "the alarmed cow to move away from the threat",
+						() -> secondCow.distanceTo(zombie) > startDistance + 0.5, () -> {
+							context.assertTrue(secondCow.distanceTo(zombie) > startDistance + 0.5,
+									"The herd alarm should still run with alarm sounds enabled and without an error");
+						});
 			} catch (Throwable e) {
 				try {
 					if (original != null) {
@@ -113,7 +115,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_ALARM_LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void animalStartingToFleeAtLevelOneDoesNotAlarmItsHerdMates(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -126,7 +128,13 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		double firstStartDistance = firstCow.distanceTo(zombie);
 		double secondStartX = secondCow.getX();
 		double secondStartZ = secondCow.getZ();
-		context.runAfterDelay(100, () -> {
+		GameTestWait.waitFor(context, "the cow that sees the zombie to flee at level 1", () -> {
+			double secondMove = Math.hypot(secondCow.getX() - secondStartX, secondCow.getZ() - secondStartZ);
+			context.assertTrue(secondMove < 0.5,
+					"A level 1 flee start must not alarm the herd. The second cow moved from (" + secondStartX + ", "
+							+ secondStartZ + ") to (" + secondCow.getX() + ", " + secondCow.getZ() + ")");
+			return firstCow.distanceTo(zombie) > firstStartDistance + 0.5;
+		}, 400, () -> {
 			context.assertTrue(firstCow.distanceTo(zombie) > firstStartDistance + 0.5,
 					"The cow that sees the zombie should be fleeing at level 1. Distance from "
 							+ firstStartDistance + " to " + firstCow.distanceTo(zombie));
@@ -137,7 +145,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_ALARM_PIG, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HERD_ALARM_PIG, skyAccess = true, maxTicks = 1800)
 	public void pigNearAFleeingCowDoesNotMove(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -150,7 +158,13 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		double firstCowStartZ = firstCow.getZ();
 		double pigStartX = pig.getX();
 		double pigStartZ = pig.getZ();
-		context.runAfterDelay(100, () -> {
+		GameTestWait.waitFor(context, "the cow that sees the zombie to flee", () -> {
+			double pigMove = Math.hypot(pig.getX() - pigStartX, pig.getZ() - pigStartZ);
+			context.assertTrue(pigMove < 0.5,
+					"A pig is not of the cow's type and must not be alarmed. Moved from (" + pigStartX + ", " + pigStartZ
+							+ ") to (" + pig.getX() + ", " + pig.getZ() + ")");
+			return firstCow.getZ() > firstCowStartZ + 0.5;
+		}, 400, () -> {
 			context.assertTrue(firstCow.getZ() > firstCowStartZ + 0.5,
 					"The cow that sees the zombie should be fleeing. Moved from z=" + firstCowStartZ + " to z=" + firstCow.getZ());
 			context.assertTrue(Math.hypot(pig.getX() - pigStartX, pig.getZ() - pigStartZ) < 0.5,
@@ -160,7 +174,7 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = HERD_RADIUS, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_RADIUS, skyAccess = true, maxTicks = 1800)
 	public void animalOutsideTheAlarmRadiusDoesNotMove(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 3, (file, original) -> {
@@ -178,19 +192,24 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 			double nearStart = nearCow.distanceTo(zombie);
 			double farStartX = farCow.getX();
 			double farStartZ = farCow.getZ();
-			finishLater(context, 100, file, original, () -> {
+			waitWhen(context, file, original, "the near cow inside the radius to move away", () -> {
+				double farMove = Math.hypot(farCow.getX() - farStartX, farCow.getZ() - farStartZ);
+				context.assertTrue(farMove < 0.5,
+						"A cow outside the alarm radius with no line of sight to a herd-mate must not move. Moved from ("
+								+ farStartX + ", " + farStartZ + ") to (" + farCow.getX() + ", " + farCow.getZ() + ")");
+				return nearCow.distanceTo(zombie) - nearStart > 0.5;
+			}, () -> {
 				double nearMove = nearCow.distanceTo(zombie) - nearStart;
 				double farMove = Math.hypot(farCow.getX() - farStartX, farCow.getZ() - farStartZ);
-				double farX = farCow.getX();
-				double farZ = farCow.getZ();
 				context.assertTrue(nearMove > 0.5, "The cow inside the radius should be alarmed and move away");
 				context.assertTrue(farMove < 0.5, "A cow outside the alarm radius with no line of sight to a herd-mate "
-						+ "must not move. Moved from (" + farStartX + ", " + farStartZ + ") to (" + farX + ", " + farZ + ")");
+						+ "must not move. Moved from (" + farStartX + ", " + farStartZ + ") to (" + farCow.getX() + ", "
+						+ farCow.getZ() + ")");
 			});
 		});
 	}
 
-	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_CHAIN, skyAccess = true, maxTicks = 1800)
 	public void alarmChainsToAVisibleCowBeyondTheFirstRadius(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 3, (file, original) -> {
@@ -210,19 +229,23 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 			double firstStart = firstCow.distanceTo(zombie);
 			double secondStart = secondCow.distanceTo(zombie);
 			double thirdStart = thirdCow.distanceTo(zombie);
-			finishLater(context, 120, file, original, () -> {
-				double firstMove = firstCow.distanceTo(zombie) - firstStart;
-				double secondMove = secondCow.distanceTo(zombie) - secondStart;
-				double thirdMove = thirdCow.distanceTo(zombie) - thirdStart;
-				context.assertTrue(firstMove > 0.5, "The cow that sees the zombie should move away from it");
-				context.assertTrue(secondMove > 0.5, "The alarmed cow should move away from the threat");
-				context.assertTrue(thirdMove > 0.5,
-						"The third cow should be alarmed along the line-of-sight chain and move away. Move: " + thirdMove);
-			});
+			waitWhen(context, file, original, "the chain to alarm the third cow",
+					() -> firstCow.distanceTo(zombie) - firstStart > 0.5
+							&& secondCow.distanceTo(zombie) - secondStart > 0.5
+							&& thirdCow.distanceTo(zombie) - thirdStart > 0.5, () -> {
+								double firstMove = firstCow.distanceTo(zombie) - firstStart;
+								double secondMove = secondCow.distanceTo(zombie) - secondStart;
+								double thirdMove = thirdCow.distanceTo(zombie) - thirdStart;
+								context.assertTrue(firstMove > 0.5, "The cow that sees the zombie should move away from it");
+								context.assertTrue(secondMove > 0.5, "The alarmed cow should move away from the threat");
+								context.assertTrue(thirdMove > 0.5,
+										"The third cow should be alarmed along the line-of-sight chain and move away. Move: "
+												+ thirdMove);
+							});
 		});
 	}
 
-	@GameTest(environment = HERD_CHAIN_WALL, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_CHAIN_WALL, skyAccess = true, maxTicks = 1800)
 	public void alarmDoesNotCrossAWallBetweenHerdMates(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 3, (file, original) -> {
@@ -240,20 +263,24 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 			double secondStart = secondCow.distanceTo(zombie);
 			double thirdStartX = thirdCow.getX();
 			double thirdStartZ = thirdCow.getZ();
-			finishLater(context, 120, file, original, () -> {
+			waitWhen(context, file, original, "the second cow to be alarmed by the first ring", () -> {
+				double thirdMove = Math.hypot(thirdCow.getX() - thirdStartX, thirdCow.getZ() - thirdStartZ);
+				context.assertTrue(thirdMove < 0.5,
+						"The wall must block the chain, so the third cow must stay put. Moved from (" + thirdStartX + ", "
+								+ thirdStartZ + ") to (" + thirdCow.getX() + ", " + thirdCow.getZ() + ")");
+				return secondCow.distanceTo(zombie) - secondStart > 0.5;
+			}, () -> {
 				double secondMove = secondCow.distanceTo(zombie) - secondStart;
 				double thirdMove = Math.hypot(thirdCow.getX() - thirdStartX, thirdCow.getZ() - thirdStartZ);
-				double thirdX = thirdCow.getX();
-				double thirdZ = thirdCow.getZ();
 				context.assertTrue(secondMove > 0.5, "The second cow should be alarmed by the first ring");
 				context.assertTrue(thirdMove < 0.5,
 						"The wall must block the chain, so the third cow must stay put. Moved from (" + thirdStartX + ", "
-								+ thirdStartZ + ") to (" + thirdX + ", " + thirdZ + ")");
+								+ thirdStartZ + ") to (" + thirdCow.getX() + ", " + thirdCow.getZ() + ")");
 			});
 		});
 	}
 
-	@GameTest(environment = HERD_CHAIN_FIVE, skyAccess = true, maxTicks = 900)
+	@GameTest(environment = HERD_CHAIN_FIVE, skyAccess = true, maxTicks = 1800)
 	public void alarmChainsAlongFiveCowsInALine(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		withHerdAlarmRadius(context, 2, (file, original) -> {
@@ -277,7 +304,17 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 			for (Mob cow : herd) {
 				startDistances.add((double) cow.distanceTo(zombie));
 			}
-			finishLater(context, 180, file, original, () -> {
+			waitWhen(context, file, original, "the chain to reach the last cow", () -> {
+				if (firstCow.distanceTo(zombie) - startDistances.get(0) <= 0.5) {
+					return false;
+				}
+				for (int i = 0; i < herd.size(); i++) {
+					if (herd.get(i).distanceTo(zombie) - startDistances.get(i + 1) <= 0.5) {
+						return false;
+					}
+				}
+				return true;
+			}, () -> {
 				context.assertTrue(firstCow.distanceTo(zombie) - startDistances.get(0) > 0.5,
 						"The cow that sees the zombie should move away from it");
 				for (int i = 0; i < herd.size(); i++) {
@@ -318,19 +355,29 @@ public class HerdAlarmGameTest extends IsolatedGameTest {
 		});
 	}
 
-	private static void finishLater(GameTestHelper context, int delay, Path file, String original, Runnable assertions) {
-		context.runAfterDelay(delay, () -> {
-			try {
-				assertions.run();
-				context.succeed();
-			} finally {
+	private static void waitWhen(GameTestHelper context, Path file, String original, String what,
+			Supplier<Boolean> condition, Runnable assertions) {
+		AtomicBoolean restored = new AtomicBoolean();
+		Runnable finish = () -> {
+			if (restored.compareAndSet(false, true)) {
 				try {
 					restoreConfig(context, file, original);
 				} finally {
 					ConfigTestLock.release();
 				}
 			}
-		});
+		};
+		GameTestWait.waitFor(context, what, condition, 400, () -> {
+			try {
+				assertions.run();
+				context.succeed();
+			} finally {
+				finish.run();
+			}
+		}, () -> {
+			finish.run();
+			context.assertTrue(false, "The game did not settle in time: waited for " + what);
+		}, finish);
 	}
 
 	@FunctionalInterface

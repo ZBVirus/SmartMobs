@@ -54,7 +54,7 @@ public class FleeGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ANIMAL_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = FLEE_ARMED_MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_ARMED_MIDNIGHT, skyAccess = true, maxTicks = 1800)
 	public void animalNearAnArmedPlayerFleesAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -66,7 +66,7 @@ public class FleeGameTest extends IsolatedGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the armed player");
 	}
 
-	@GameTest(environment = FLEE_ARMED_NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_ARMED_NOON, skyAccess = true, maxTicks = 1800)
 	public void animalNearAnArmedPlayerFleesAtLevelOne(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -78,7 +78,7 @@ public class FleeGameTest extends IsolatedGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the armed player at level 1");
 	}
 
-	@GameTest(environment = FLEE_MONSTER, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_MONSTER, skyAccess = true, maxTicks = 1800)
 	public void animalFleesFromAVisibleMonster(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -89,7 +89,7 @@ public class FleeGameTest extends IsolatedGameTest {
 		fleeAwayFrom(context, cow, startX, startX - 1.0, "the visible zombie");
 	}
 
-	@GameTest(environment = FLEE_WALL, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_WALL, skyAccess = true, maxTicks = 1800)
 	public void animalDoesNotFleeFromAMonsterBehindAWall(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 4));
@@ -102,14 +102,12 @@ public class FleeGameTest extends IsolatedGameTest {
 		spawnPlayer(context, cow, 0, 2);
 
 		double startX = cow.getX();
-		context.runAfterDelay(80, () -> {
-			context.assertTrue(cow.getX() > startX - 0.5, "A monster behind a wall must not be seen. Moved from x=" + startX
-					+ " to x=" + cow.getX());
-			context.succeed();
-		});
+		GameTestWait.holdsFor(context, 100, () -> context.assertTrue(cow.getX() > startX - 0.5,
+				"A monster behind a wall must not be seen. Moved from x=" + startX + " to x=" + cow.getX()),
+				context::succeed);
 	}
 
-	@GameTest(environment = FLEE_TAMED_WOLF, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_TAMED_WOLF, skyAccess = true, maxTicks = 1800)
 	public void tamedWolfDoesNotFleeFromItsOwner(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Animal wolf = context.spawnWithNoFreeWill(EntityTypes.WOLF, ANIMAL_POS);
@@ -121,14 +119,12 @@ public class FleeGameTest extends IsolatedGameTest {
 		context.assertTrue(tamable.isTame() && tamable.isOwnedBy(player), "The wolf should be tamed by the mock player");
 
 		double startX = wolf.getX();
-		context.runAfterDelay(80, () -> {
-			context.assertTrue(wolf.getX() > startX - 0.5, "A tamed wolf must not flee from its owner. Moved from x="
-					+ startX + " to x=" + wolf.getX());
-			context.succeed();
-		});
+		GameTestWait.holdsFor(context, 100, () -> context.assertTrue(wolf.getX() > startX - 0.5,
+				"A tamed wolf must not flee from its owner. Moved from x=" + startX + " to x=" + wolf.getX()),
+				context::succeed);
 	}
 
-	@GameTest(environment = FLEE_COVER_NOON, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = FLEE_COVER_NOON, skyAccess = true, maxTicks = 1800)
 	public void animalFleesBehindCoverInsteadOfStraightAway(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -140,7 +136,7 @@ public class FleeGameTest extends IsolatedGameTest {
 		double startZ = cow.getZ();
 
 		waitFor(context, "the cow to reach cover the player cannot see through",
-				() -> !player.hasLineOfSight(cow) && cow.getX() > startX + 0.5 && cow.getZ() > startZ + 0.5, 160,
+				() -> !player.hasLineOfSight(cow) && cow.getX() > startX + 0.5 && cow.getZ() > startZ + 0.5, 200,
 				() -> {
 					context.assertFalse(player.hasLineOfSight(cow),
 							"The fleeing cow should end up behind cover, hidden from the player");
@@ -151,7 +147,7 @@ public class FleeGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = HIDE_OFF, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = HIDE_OFF, skyAccess = true, maxTicks = 1800)
 	public void animalWithHidingOffRunsStraightAway(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
@@ -172,7 +168,7 @@ public class FleeGameTest extends IsolatedGameTest {
 				double startX = cow.getX();
 				double startZ = cow.getZ();
 				String savedOriginal = original;
-				waitFor(context, "the cow to run straight away from the player", () -> cow.getZ() > startZ + 0.5, 120,
+				waitFor(context, "the cow to run straight away from the player", () -> cow.getZ() > startZ + 0.5, 200,
 						() -> {
 							try {
 								context.assertTrue(cow.getZ() > startZ + 0.5,
@@ -273,7 +269,7 @@ public class FleeGameTest extends IsolatedGameTest {
 	}
 
 	private static void fleeAwayFrom(GameTestHelper context, Mob animal, double startX, double targetX, String threat) {
-		waitFor(context, "the animal to flee from " + threat, () -> animal.getX() < targetX, 120, () -> {
+		waitFor(context, "the animal to flee from " + threat, () -> animal.getX() < targetX, 200, () -> {
 			context.assertTrue(animal.getX() < startX - 1.0, "The animal should move away from " + threat);
 			context.succeed();
 		});

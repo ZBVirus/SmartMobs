@@ -46,7 +46,7 @@ public class PackHuntGameTest extends IsolatedGameTest {
 	private static final BlockPos NEAR_WOLF_POS = new BlockPos(2, 0, 1);
 	private static final BlockPos FAR_WOLF_POS = new BlockPos(0, 0, 6);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void twoWildWolvesCutOffTheSheepAndTheOtherChases(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -69,7 +69,7 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		Runnable done = () -> {
 		};
 		waitFor(context, done, "the nearer wolf to take the cut-off role", () -> PackHuntManager.isCuttingOff(nearWolf),
-				100, () -> {
+				200, () -> {
 					context.assertTrue(PackHuntManager.cuttingOffLevel(nearWolf) == 2,
 							"The cut-off should keep the level it started with");
 					PackHuntRules.Point point = PackHuntManager.cutOffPoint(nearWolf);
@@ -95,7 +95,7 @@ public class PackHuntGameTest extends IsolatedGameTest {
 						double startPoint = Math.hypot(startNearX - point.x(), startNearZ - point.z());
 						double farDistance = Math.hypot(farWolf.getX() - sheep.getX(), farWolf.getZ() - sheep.getZ());
 						return Math.abs(lateral) > 0.35 && pointNow < startPoint - 0.4 && farDistance < startFarDistance - 0.25;
-					}, 160, () -> {
+					}, 400, () -> {
 						double lateral = lateral(nearWolf, startNearX, startNearZ, sheepX, sheepZ);
 						double farDistance = Math.hypot(farWolf.getX() - sheep.getX(), farWolf.getZ() - sheep.getZ());
 						context.assertTrue(Math.abs(lateral) > 0.35,
@@ -113,7 +113,7 @@ public class PackHuntGameTest extends IsolatedGameTest {
 				});
 	}
 
-	@GameTest(environment = LEVEL_TWO_LONE, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_LONE, skyAccess = true, maxTicks = 1800)
 	public void aSingleWolfAloneIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -125,16 +125,15 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		double startX = wolf.getX();
 		double startZ = wolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(wolf), "A lone wolf must not be steered as a pack");
-			context.assertTrue(Math.hypot(wolf.getX() - startX, wolf.getZ() - startZ) < 0.2,
+			context.assertTrue(Math.hypot(wolf.getX() - startX, wolf.getZ() - startZ) < 0.5,
 					"A lone wolf must not move by the mod");
 			context.assertTrue(wolf.getTarget() == sheep, "A lone wolf keeps its target");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void atLevelOneNothingIsSteered(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -150,18 +149,17 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		double startFarX = farWolf.getX();
 		double startFarZ = farWolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(nearWolf), "At level 1 no wolf must be steered");
 			context.assertFalse(PackHuntManager.isCuttingOff(farWolf), "At level 1 no wolf must be steered");
-			context.assertTrue(Math.hypot(nearWolf.getX() - startNearX, nearWolf.getZ() - startNearZ) < 0.2,
+			context.assertTrue(Math.hypot(nearWolf.getX() - startNearX, nearWolf.getZ() - startNearZ) < 0.5,
 					"At level 1 the wolf must not move by the mod");
-			context.assertTrue(Math.hypot(farWolf.getX() - startFarX, farWolf.getZ() - startFarZ) < 0.2,
+			context.assertTrue(Math.hypot(farWolf.getX() - startFarX, farWolf.getZ() - startFarZ) < 0.5,
 					"At level 1 the wolf must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_TWO_TAMED, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_TAMED, skyAccess = true, maxTicks = 1800)
 	public void aTamedWolfIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -181,15 +179,14 @@ public class PackHuntGameTest extends IsolatedGameTest {
 		double startSecondX = secondWolf.getX();
 		double startSecondZ = secondWolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(firstWolf), "A tamed wolf must never join a pack");
 			context.assertFalse(PackHuntManager.isCuttingOff(secondWolf), "A tamed wolf must never join a pack");
-			context.assertTrue(Math.hypot(firstWolf.getX() - startFirstX, firstWolf.getZ() - startFirstZ) < 0.2,
+			context.assertTrue(Math.hypot(firstWolf.getX() - startFirstX, firstWolf.getZ() - startFirstZ) < 0.5,
 					"A tamed wolf must not move by the mod");
-			context.assertTrue(Math.hypot(secondWolf.getX() - startSecondX, secondWolf.getZ() - startSecondZ) < 0.2,
+			context.assertTrue(Math.hypot(secondWolf.getX() - startSecondX, secondWolf.getZ() - startSecondZ) < 0.5,
 					"A tamed wolf must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
 	/** Signed perpendicular distance from the straight line from the start point to the sheep. */

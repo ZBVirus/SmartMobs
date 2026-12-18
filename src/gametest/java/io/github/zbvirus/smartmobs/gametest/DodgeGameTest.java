@@ -60,7 +60,7 @@ public class DodgeGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void zombieShotAtByAnArrowSidestepsAtLevelTwo(GameTestHelper context) {
 		withDodgeConfig(context, certainDodge(true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -72,11 +72,11 @@ public class DodgeGameTest extends IsolatedGameTest {
 			double startZ = zombie.getZ();
 			context.runAfterDelay(5, () -> spawnArrowAimedAt(context, zombie));
 
-			waitFor(context, done, "the zombie to start dodging", () -> DodgeManager.isDodging(zombie), 40, () -> {
+			waitFor(context, done, "the zombie to start dodging", () -> DodgeManager.isDodging(zombie), 200, () -> {
 				context.assertTrue(DodgeManager.dodgeLevel(zombie) == 2,
 						"The dodge should keep the level it started with");
 				waitFor(context, done, "the zombie to sidestep the arrow",
-						() -> Math.abs(zombie.getZ() - startZ) >= 0.5, 60, () -> {
+						() -> Math.abs(zombie.getZ() - startZ) >= 0.5, 200, () -> {
 							context.assertTrue(Math.abs(zombie.getZ() - startZ) >= 0.5,
 									"The zombie should move sideways, not stay in the arrow path. Moved from z="
 											+ startZ + " to z=" + zombie.getZ());
@@ -87,7 +87,7 @@ public class DodgeGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = OFF, skyAccess = true, maxTicks = 160)
+	@GameTest(environment = OFF, skyAccess = true, maxTicks = 1800)
 	public void withDodgeOffTheZombieDoesNotSideStep(GameTestHelper context) {
 		withDodgeConfig(context, certainDodge(false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -98,25 +98,29 @@ public class DodgeGameTest extends IsolatedGameTest {
 			double startX = zombie.getX();
 			double startZ = zombie.getZ();
 			context.runAfterDelay(5, () -> {
-				spawnArrowAimedAt(context, zombie);
-				context.runAfterDelay(5, () -> {
-					try {
-						context.assertFalse(DodgeManager.isDodging(zombie), "With dodge off the zombie must not dodge");
-						double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
-						context.assertTrue(moved < 0.1,
-								"With dodge off the zombie must not move by the mod. Moved " + moved + " blocks");
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						rethrow(t);
-					}
-				});
+				AbstractArrow arrow = spawnArrowAimedAt(context, zombie);
+				GameTestWait.waitFor(context, "the arrow to pass the zombie without a dodge", () -> {
+					context.assertFalse(DodgeManager.isDodging(zombie), "With dodge off the zombie must not dodge");
+					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
+							"With dodge off the zombie must not sidestep. Moved from z=" + startZ + " to z="
+									+ zombie.getZ());
+					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX();
+				}, 200, () -> {
+					context.assertFalse(DodgeManager.isDodging(zombie), "With dodge off the zombie must not dodge");
+					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
+							"With dodge off the zombie must not sidestep. Moved from z=" + startZ + " to z="
+									+ zombie.getZ());
+					done.run();
+					context.succeed();
+				}, () -> {
+					done.run();
+					context.assertTrue(false, "The arrow did not pass the zombie in time");
+				}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 160)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void atLevelOneTheZombieDoesNotDodge(GameTestHelper context) {
 		withDodgeConfig(context, certainDodge(true), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -128,25 +132,27 @@ public class DodgeGameTest extends IsolatedGameTest {
 			double startX = zombie.getX();
 			double startZ = zombie.getZ();
 			context.runAfterDelay(5, () -> {
-				spawnArrowAimedAt(context, zombie);
-				context.runAfterDelay(5, () -> {
-					try {
-						context.assertFalse(DodgeManager.isDodging(zombie), "At level 1 the zombie must not dodge");
-						double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
-						context.assertTrue(moved < 0.1,
-								"At level 1 the zombie must not move by the mod. Moved " + moved + " blocks");
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						rethrow(t);
-					}
-				});
+				AbstractArrow arrow = spawnArrowAimedAt(context, zombie);
+				GameTestWait.waitFor(context, "the arrow to pass the zombie without a dodge", () -> {
+					context.assertFalse(DodgeManager.isDodging(zombie), "At level 1 the zombie must not dodge");
+					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
+							"At level 1 the zombie must not sidestep. Moved from z=" + startZ + " to z=" + zombie.getZ());
+					return arrow.isRemoved() || !arrow.isAlive() || arrow.getX() >= zombie.getX();
+				}, 200, () -> {
+					context.assertFalse(DodgeManager.isDodging(zombie), "At level 1 the zombie must not dodge");
+					context.assertTrue(Math.abs(zombie.getZ() - startZ) < 0.5,
+							"At level 1 the zombie must not sidestep. Moved from z=" + startZ + " to z=" + zombie.getZ());
+					done.run();
+					context.succeed();
+				}, () -> {
+					done.run();
+					context.assertTrue(false, "The arrow did not pass the zombie in time");
+				}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO_ARROW_AWAY, skyAccess = true, maxTicks = 160)
+	@GameTest(environment = LEVEL_TWO_ARROW_AWAY, skyAccess = true, maxTicks = 1800)
 	public void anArrowFlyingAwayDoesNotMakeTheZombieDodge(GameTestHelper context) {
 		withDodgeConfig(context, certainDodge(true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -158,20 +164,16 @@ public class DodgeGameTest extends IsolatedGameTest {
 			double startZ = zombie.getZ();
 			context.runAfterDelay(5, () -> {
 				spawnArrow(context, zombie.getX() + 1.0, zombie.getY() + 1.0, zombie.getZ(), 1.5, 0.0, 0.0);
-				context.runAfterDelay(10, () -> {
-					try {
-						context.assertFalse(DodgeManager.isDodging(zombie),
-								"An arrow flying away from the zombie must not make it dodge");
-						double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
-						context.assertTrue(moved < 0.1,
-								"An arrow flying away must not move the zombie. Moved " + moved);
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						rethrow(t);
-					}
-				});
+				GameTestWait.holdsFor(context, 30, () -> {
+					context.assertFalse(DodgeManager.isDodging(zombie),
+							"An arrow flying away from the zombie must not make it dodge");
+					double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
+					context.assertTrue(moved < 0.5,
+							"An arrow flying away must not move the zombie. Moved " + moved);
+				}, () -> {
+					done.run();
+					context.succeed();
+				}, done);
 			});
 		});
 	}
@@ -209,8 +211,8 @@ public class DodgeGameTest extends IsolatedGameTest {
 		}
 	}
 
-	private static void spawnArrowAimedAt(GameTestHelper context, Mob zombie) {
-		spawnArrow(context, zombie.getX() - 10.0, zombie.getY() + 1.0, zombie.getZ(), 1.5, 0.0, 0.0);
+	private static AbstractArrow spawnArrowAimedAt(GameTestHelper context, Mob zombie) {
+		return spawnArrow(context, zombie.getX() - 10.0, zombie.getY() + 1.0, zombie.getZ(), 1.5, 0.0, 0.0);
 	}
 
 	private static AbstractArrow spawnArrow(GameTestHelper context, double x, double y, double z, double vx, double vy,

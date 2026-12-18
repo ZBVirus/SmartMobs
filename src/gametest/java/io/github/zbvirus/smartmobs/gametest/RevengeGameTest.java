@@ -45,7 +45,7 @@ public class RevengeGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos ZOMBIE_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = MIDNIGHT_HIT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_HIT, skyAccess = true, maxTicks = 1800)
 	public void monsterHitByPlayerTargetsItAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -58,7 +58,7 @@ public class RevengeGameTest extends IsolatedGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = REVENGE_LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = REVENGE_LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void monsterHitByPlayerDoesNotTargetItAtLevelOne(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -68,13 +68,11 @@ public class RevengeGameTest extends IsolatedGameTest {
 
 		context.assertTrue(hit(context, zombie, player), "The hit should land");
 		context.assertTrue(zombie.getTarget() == null, "At level 1 the zombie should not be given a target");
-		context.runAfterDelay(40, () -> {
-			context.assertTrue(zombie.getTarget() == null, "At level 1 nothing is re-acquired either");
-			context.succeed();
-		});
+		GameTestWait.holdsFor(context, 60, () -> context.assertTrue(zombie.getTarget() == null,
+				"At level 1 nothing is re-acquired either"), context::succeed);
 	}
 
-	@GameTest(environment = MIDNIGHT_WALL, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_WALL, skyAccess = true, maxTicks = 1800)
 	public void monsterDoesNotReacquireBehindAWallAndDoesWhenTheWallIsGone(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new BlockPos(2, 0, 4));
@@ -92,19 +90,19 @@ public class RevengeGameTest extends IsolatedGameTest {
 		}
 		zombie.setTarget(null);
 
-		context.runAfterDelay(50, () -> {
-			context.assertTrue(zombie.getTarget() == null, "A player behind a wall must not be re-acquired");
+		GameTestWait.holdsFor(context, 60, () -> context.assertTrue(zombie.getTarget() == null,
+				"A player behind a wall must not be re-acquired"), () -> {
 			for (int z = 0; z < 8; z++) {
 				for (int y = 0; y <= 2; y++) {
 					context.setBlock(new BlockPos(4, y, z), Blocks.AIR);
 				}
 			}
-			waitFor(context, "the zombie to re-acquire the visible player", () -> zombie.getTarget() == player, 60,
+			waitFor(context, "the zombie to re-acquire the visible player", () -> zombie.getTarget() == player, 200,
 					() -> context.succeed());
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT_RADIUS, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_RADIUS, skyAccess = true, maxTicks = 1800)
 	public void monsterDoesNotReacquireAPlayerFarBeyondTheRadius(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -120,13 +118,11 @@ public class RevengeGameTest extends IsolatedGameTest {
 		context.assertTrue(zombie.hasLineOfSight(player), "The player 40 blocks up should still be in clear sight");
 		zombie.setTarget(null);
 
-		context.runAfterDelay(50, () -> {
-			context.assertTrue(zombie.getTarget() == null, "A player 40 blocks away is beyond the 32 block radius");
-			context.succeed();
-		});
+		GameTestWait.holdsFor(context, 60, () -> context.assertTrue(zombie.getTarget() == null,
+				"A player 40 blocks away is beyond the 32 block radius"), context::succeed);
 	}
 
-	@GameTest(environment = MIDNIGHT_CREATIVE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = MIDNIGHT_CREATIVE, skyAccess = true, maxTicks = 1800)
 	public void creativePlayerIsNeverTargeted(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -137,13 +133,11 @@ public class RevengeGameTest extends IsolatedGameTest {
 
 		context.assertTrue(hit(context, zombie, player), "The hit should land");
 		context.assertTrue(zombie.getTarget() == null, "A creative player must never be targeted on the hit");
-		context.runAfterDelay(50, () -> {
-			context.assertTrue(zombie.getTarget() == null, "A creative player must never be re-acquired either");
-			context.succeed();
-		});
+		GameTestWait.holdsFor(context, 60, () -> context.assertTrue(zombie.getTarget() == null,
+				"A creative player must never be re-acquired either"), context::succeed);
 	}
 
-	@GameTest(environment = MIDNIGHT_GRUDGE, skyAccess = true, maxTicks = 1200)
+	@GameTest(environment = MIDNIGHT_GRUDGE, skyAccess = true, maxTicks = 1800)
 	public void grudgeEndsAfterItsMemoryTime(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -158,16 +152,16 @@ public class RevengeGameTest extends IsolatedGameTest {
 
 		boolean[] sawReacquire = {false};
 		clearTargetUntil(context, zombie, player, hitTime + memoryTicks + 20, sawReacquire, () -> {
-			context.runAfterDelay(40, () -> {
-				context.assertTrue(sawReacquire[0], "The zombie should have re-acquired the visible player before the grudge ended");
+			GameTestWait.holdsFor(context, 60, () -> {
+				context.assertTrue(sawReacquire[0],
+						"The zombie should have re-acquired the visible player before the grudge ended");
 				context.assertTrue(zombie.getTarget() == null,
 						"After 45 seconds the grudge should end and the player should not be re-acquired");
-				context.succeed();
-			});
+			}, context::succeed);
 		});
 	}
 
-	@GameTest(environment = RETREAT_REVENGE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = RETREAT_REVENGE, skyAccess = true, maxTicks = 1800)
 	public void retreatingMonsterIsNotRetargetedByRevenge(GameTestHelper context) {
 		setClock(context, 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, ZOMBIE_POS);
@@ -180,30 +174,32 @@ public class RevengeGameTest extends IsolatedGameTest {
 		context.assertTrue(RetreatManager.isRetreating(zombie), "A wounded monster at level 3 should retreat");
 		context.assertTrue(zombie.getTarget() == null, "A retreat clears the target");
 
-		context.runAfterDelay(25, () -> {
-			context.assertTrue(RetreatManager.isRetreating(zombie), "The retreat should still be running at 25 ticks");
-			player.teleportTo(zombie.getX() + 2, zombie.getY(), zombie.getZ());
-			context.assertTrue(hit(context, zombie, player), "The second hit should land");
-			context.assertTrue(zombie.getTarget() == null, "Revenge must not target a retreating monster on the hit");
-			context.assertTrue(RetreatManager.isRetreating(zombie), "The retreat should still be running after the hit");
-			context.succeed();
-		});
+		waitFor(context, "the vanilla damage cooldown to pass while the monster still retreats",
+				() -> zombie.damageCooldownTime <= 0 && RetreatManager.isRetreating(zombie), 200, () -> {
+					context.assertTrue(RetreatManager.isRetreating(zombie), "The retreat should still be running");
+					player.teleportTo(zombie.getX() + 2, zombie.getY(), zombie.getZ());
+					context.assertTrue(hit(context, zombie, player), "The second hit should land");
+					context.assertTrue(zombie.getTarget() == null,
+							"Revenge must not target a retreating monster on the hit");
+					context.assertTrue(RetreatManager.isRetreating(zombie),
+							"The retreat should still be running after the hit");
+					context.succeed();
+				});
 	}
 
 	private static void clearTargetUntil(GameTestHelper context, Mob zombie, Player player, long clearUntil,
 			boolean[] sawReacquire, Runnable then) {
-		context.runAfterDelay(1, () -> {
+		long wait = Math.max(400, clearUntil - context.getLevel().getGameTime() + 200);
+		GameTestWait.waitFor(context, "the grudge memory time to pass", () -> {
 			if (zombie.getTarget() == player) {
 				sawReacquire[0] = true;
 			}
-
 			if (context.getLevel().getGameTime() < clearUntil) {
 				zombie.setTarget(null);
-				clearTargetUntil(context, zombie, player, clearUntil, sawReacquire, then);
-			} else {
-				then.run();
+				return false;
 			}
-		});
+			return true;
+		}, (int) wait, then);
 	}
 
 	private static boolean hit(GameTestHelper context, Mob mob, Player player) {

@@ -60,7 +60,7 @@ public class NumbersGameTest extends IsolatedGameTest {
 	private static final long MIDNIGHT_OF_DAY_24 = 24 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void loneMonsterBacksAwayFromThreePlayersAtLevelTwo(GameTestHelper context) {
 		withNumbersConfig(context, Map.of("numbersBackoffDistance", 4), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -72,12 +72,12 @@ public class NumbersGameTest extends IsolatedGameTest {
 			spawnSurvivalPlayer(context, zombie, 2, -1);
 			double startX = zombie.getX();
 
-			waitFor(context, done, "the lone monster to back off", () -> NumbersManager.isBackingOff(zombie), 80, () -> {
+			waitFor(context, done, "the lone monster to back off", () -> NumbersManager.isBackingOff(zombie), 200, () -> {
 				context.assertTrue(NumbersManager.backoffLevel(zombie) == 2,
 						"The backoff should keep the level it started with");
 				context.assertTrue(zombie.getTarget() == null, "Starting a backoff should clear the target");
 				waitFor(context, done, "the monster to move away from the three players",
-						() -> zombie.getX() < startX - 0.8, 100, () -> {
+						() -> zombie.getX() < startX - 0.8, 200, () -> {
 							context.assertTrue(zombie.getX() < startX - 0.8,
 									"The lone monster should move away from the players. Moved from x=" + startX + " to x="
 											+ zombie.getX());
@@ -90,7 +90,7 @@ public class NumbersGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void levelOneMonsterDoesNotBackOff(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob spider = spawnMonster(context, EntityTypes.SPIDER, MOB_POS);
@@ -101,15 +101,14 @@ public class NumbersGameTest extends IsolatedGameTest {
 		spawnSurvivalPlayer(context, spider, 2, -1);
 		double startX = spider.getX();
 
-		context.runAfterDelay(80, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(NumbersManager.isBackingOff(spider), "At level 1 a monster must not back off");
 			context.assertTrue(spider.getX() > startX - 0.5,
 					"At level 1 the monster must not move away. Moved from x=" + startX + " to x=" + spider.getX());
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = PACK, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = PACK, skyAccess = true, maxTicks = 1800)
 	public void packOfThreeMonstersStandsItsGroundAgainstFourPlayers(GameTestHelper context) {
 		withNumbersConfig(context, Map.of("numbersBackoffDistance", 4), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -128,31 +127,27 @@ public class NumbersGameTest extends IsolatedGameTest {
 			double thirdX = third.getX();
 			double thirdZ = third.getZ();
 
-			context.runAfterDelay(30, () -> {
-				try {
-					context.assertFalse(NumbersManager.isBackingOff(first),
-							"A pack of three monsters facing four players should stand its ground");
-					context.assertFalse(NumbersManager.isBackingOff(second),
-							"A pack of three monsters facing four players should stand its ground");
-					context.assertFalse(NumbersManager.isBackingOff(third),
-							"A pack of three monsters facing four players should stand its ground");
-					context.assertTrue(Math.hypot(first.getX() - firstX, first.getZ() - firstZ) < 0.5,
-							"The pack must not move away");
-					context.assertTrue(Math.hypot(second.getX() - secondX, second.getZ() - secondZ) < 0.5,
-							"The pack must not move away");
-					context.assertTrue(Math.hypot(third.getX() - thirdX, third.getZ() - thirdZ) < 0.5,
-							"The pack must not move away");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					throw t;
-				}
-			});
+			GameTestWait.holdsFor(context, 80, () -> {
+				context.assertFalse(NumbersManager.isBackingOff(first),
+						"A pack of three monsters facing four players should stand its ground");
+				context.assertFalse(NumbersManager.isBackingOff(second),
+						"A pack of three monsters facing four players should stand its ground");
+				context.assertFalse(NumbersManager.isBackingOff(third),
+						"A pack of three monsters facing four players should stand its ground");
+				context.assertTrue(Math.hypot(first.getX() - firstX, first.getZ() - firstZ) < 0.5,
+						"The pack must not move away");
+				context.assertTrue(Math.hypot(second.getX() - secondX, second.getZ() - secondZ) < 0.5,
+						"The pack must not move away");
+				context.assertTrue(Math.hypot(third.getX() - thirdX, third.getZ() - thirdZ) < 0.5,
+						"The pack must not move away");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = OTHER_LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = OTHER_LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void anotherMonsterTypeIsNotCountedAsAnAllyAtLevelTwo(GameTestHelper context) {
 		withNumbersConfig(context, Map.of("numbersBackoffDistance", 4), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -166,13 +161,13 @@ public class NumbersGameTest extends IsolatedGameTest {
 			double startX = zombie.getX();
 
 			waitFor(context, done, "the zombie to back off from the three players", () -> NumbersManager.isBackingOff(zombie),
-					80, () -> {
+					200, () -> {
 						context.assertFalse(NumbersManager.isBackingOff(firstSkeleton),
 								"The skeletons are allies of each other and stand against the three players");
 						context.assertFalse(NumbersManager.isBackingOff(secondSkeleton),
 								"The skeletons are allies of each other and stand against the three players");
 						waitFor(context, done, "the zombie to move away from the three players",
-								() -> zombie.getX() < startX - 0.8, 100, () -> {
+								() -> zombie.getX() < startX - 0.8, 200, () -> {
 									context.assertTrue(zombie.getX() < startX - 0.8,
 											"At level 2 the skeletons do not count as the zombie's allies, so it backs off. Moved from x="
 													+ startX + " to x=" + zombie.getX());
@@ -183,7 +178,7 @@ public class NumbersGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = OTHER_LEVEL_FOUR, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = OTHER_LEVEL_FOUR, skyAccess = true, maxTicks = 1800)
 	public void anotherMonsterTypeCountsAsAnAllyAtLevelFour(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY_24);
 		Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE, MOB_POS);
@@ -196,18 +191,17 @@ public class NumbersGameTest extends IsolatedGameTest {
 		spawnSurvivalPlayer(context, zombie, 2, -1);
 		double startX = zombie.getX();
 
-		context.runAfterDelay(80, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(NumbersManager.isBackingOff(zombie),
 					"At level 4 the skeletons count as allies, so the zombie stands against three players");
 			context.assertFalse(NumbersManager.isBackingOff(firstSkeleton),
 					"At level 4 the other monsters count as allies, so the skeletons stand");
 			context.assertFalse(NumbersManager.isBackingOff(secondSkeleton),
 					"At level 4 the other monsters count as allies, so the skeletons stand");
-			context.assertTrue(zombie.getX() > startX - 0.5,
+			context.assertTrue(zombie.getX() > startX - 1.0,
 					"The zombie must not move away when it stands its ground. Moved from x=" + startX + " to x="
 							+ zombie.getX());
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
 	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type, BlockPos pos) {

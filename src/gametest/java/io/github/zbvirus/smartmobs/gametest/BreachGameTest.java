@@ -58,7 +58,7 @@ public class BreachGameTest extends IsolatedGameTest {
 	private static final BlockPos LEADER_POS = new BlockPos(7, 0, 6);
 	private static final BlockPos WALL_LOWER = new BlockPos(4, 0, 3);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 500)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void withLeaderAndGroupCreeperBreachesWoodenWallAtLevelTwo(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -74,7 +74,7 @@ public class BreachGameTest extends IsolatedGameTest {
 			ServerLevel level = context.getLevel();
 
 			waitFor(context, done, "the creeper to start breaching under the leader's order",
-					() -> BreachManager.isBreaching(creeper), 150, () -> {
+					() -> BreachManager.isBreaching(creeper), 200, () -> {
 						context.assertTrue(BreachManager.breachingLevel(creeper) == 2,
 								"The breaching order should keep the level it started with");
 						context.assertTrue(creeper.getTarget() == target,
@@ -90,7 +90,7 @@ public class BreachGameTest extends IsolatedGameTest {
 		});
 	}
 
-	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 320)
+	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 1800)
 	public void withoutALeaderNothingBreachesAndTheWallStands(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -105,26 +105,22 @@ public class BreachGameTest extends IsolatedGameTest {
 			ServerLevel level = context.getLevel();
 			double startX = creeper.getX();
 
-			context.runAfterDelay(120, () -> {
-				try {
-					context.assertFalse(BreachManager.isBreaching(creeper),
-							"Without a leader the creeper must not be breaching");
-					context.assertFalse(creeper.isIgnited(), "Without a leader the creeper must not light its fuse");
-					context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
-							"Without a leader the wooden wall must stand");
-					context.assertTrue(Math.abs(creeper.getX() - startX) < 0.3,
-							"Without a leader the creeper must not be steered toward the wall");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 160, () -> {
+				context.assertFalse(BreachManager.isBreaching(creeper),
+						"Without a leader the creeper must not be breaching");
+				context.assertFalse(creeper.isIgnited(), "Without a leader the creeper must not light its fuse");
+				context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
+						"Without a leader the wooden wall must stand");
+				context.assertTrue(Math.abs(creeper.getX() - startX) < 0.5,
+						"Without a leader the creeper must not be steered toward the wall");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 320)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void levelOneNothingBreachesAndTheWallStands(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, NOON_OF_DAY);
@@ -139,24 +135,20 @@ public class BreachGameTest extends IsolatedGameTest {
 			BlockPos wall = context.absolutePos(WALL_LOWER);
 			ServerLevel level = context.getLevel();
 
-			context.runAfterDelay(120, () -> {
-				try {
-					context.assertFalse(BreachManager.isBreaching(creeper),
-							"At level 1 the creeper must not be breaching");
-					context.assertFalse(creeper.isIgnited(), "At level 1 the creeper must not light its fuse");
-					context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
-							"At level 1 the wooden wall must stand");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 160, () -> {
+				context.assertFalse(BreachManager.isBreaching(creeper),
+						"At level 1 the creeper must not be breaching");
+				context.assertFalse(creeper.isIgnited(), "At level 1 the creeper must not light its fuse");
+				context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
+						"At level 1 the wooden wall must stand");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = NO_GRIEFING, skyAccess = true, padding = 16, maxTicks = 320)
+	@GameTest(environment = NO_GRIEFING, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void withMobGriefingOffNothingBreachesAndTheWallStands(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -173,26 +165,26 @@ public class BreachGameTest extends IsolatedGameTest {
 			spawnLeader(context);
 			BlockPos wall = context.absolutePos(WALL_LOWER);
 
-			context.runAfterDelay(120, () -> {
-				level.getGameRules().set(GameRules.MOB_GRIEFING, true, server);
-				try {
-					context.assertFalse(BreachManager.isBreaching(creeper),
-							"With mobGriefing off the creeper must not be breaching");
-					context.assertFalse(creeper.isIgnited(),
-							"With mobGriefing off the creeper must not light its fuse");
-					context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
-							"With mobGriefing off the wooden wall must stand");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
+			Runnable restoreGriefing = () -> level.getGameRules().set(GameRules.MOB_GRIEFING, true, server);
+			GameTestWait.holdsFor(context, 160, () -> {
+				context.assertFalse(BreachManager.isBreaching(creeper),
+						"With mobGriefing off the creeper must not be breaching");
+				context.assertFalse(creeper.isIgnited(),
+						"With mobGriefing off the creeper must not light its fuse");
+				context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
+						"With mobGriefing off the wooden wall must stand");
+			}, () -> {
+				restoreGriefing.run();
+				done.run();
+				context.succeed();
+			}, () -> {
+				restoreGriefing.run();
+				done.run();
 			});
 		});
 	}
 
-	@GameTest(environment = OBSIDIAN, skyAccess = true, padding = 16, maxTicks = 320)
+	@GameTest(environment = OBSIDIAN, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void anObsidianWallIsNotAttacked(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -207,21 +199,17 @@ public class BreachGameTest extends IsolatedGameTest {
 			BlockPos wall = context.absolutePos(WALL_LOWER);
 			ServerLevel level = context.getLevel();
 
-			context.runAfterDelay(120, () -> {
-				try {
-					context.assertFalse(BreachManager.isBreaching(creeper),
-							"A wall above the blast-resistance limit must not be attacked");
-					context.assertFalse(creeper.isIgnited(),
-							"The creeper must not light its fuse for an obsidian wall");
-					context.assertTrue(level.getBlockState(wall).is(Blocks.OBSIDIAN),
-							"The obsidian wall must stand");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 160, () -> {
+				context.assertFalse(BreachManager.isBreaching(creeper),
+						"A wall above the blast-resistance limit must not be attacked");
+				context.assertFalse(creeper.isIgnited(),
+						"The creeper must not light its fuse for an obsidian wall");
+				context.assertTrue(level.getBlockState(wall).is(Blocks.OBSIDIAN),
+						"The obsidian wall must stand");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 

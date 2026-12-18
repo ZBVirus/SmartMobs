@@ -12,19 +12,19 @@ import io.github.zbvirus.smartmobs.Startup;
  */
 public class SmartMobsGameTest extends IsolatedGameTest {
 	private static final String SMOKE = "smartmobs-gametest:smoke";
-	@GameTest(environment = SMOKE)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void modIsLoaded(GameTestHelper context) {
 		context.assertTrue(FabricLoader.getInstance().isModLoaded(SmartMobs.MOD_ID), "Mod '" + SmartMobs.MOD_ID + "' is not loaded");
 		context.succeed();
 	}
 
-	@GameTest(environment = SMOKE)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void startupHookRan(GameTestHelper context) {
 		context.assertTrue(Startup.hasStarted(), "The server entrypoint did not run before the game tests");
 		context.succeed();
 	}
 
-	@GameTest(environment = SMOKE)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void startupHookUsedTheModVersion(GameTestHelper context) {
 		String actual = Startup.startedVersion().orElse("");
 		String expected = SmartMobs.version();
