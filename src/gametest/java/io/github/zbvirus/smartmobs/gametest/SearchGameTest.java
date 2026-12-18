@@ -69,7 +69,7 @@ public class SearchGameTest {
 	private static final BlockPos BACKOFF_POS = new BlockPos(3, 0, 3);
 	private static final BlockPos WALL_POS = new BlockPos(5, 0, 3);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 300)
 	public void monsterThatLostItsTargetWalksToTheLastSeenPositionAndStopsAfterTheDuration(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -115,7 +115,7 @@ public class SearchGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 240)
 	public void levelOneMonsterDoesNotSearch(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -146,7 +146,7 @@ public class SearchGameTest {
 		});
 	}
 
-	@GameTest(environment = EARLY_END, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = EARLY_END, skyAccess = true, padding = 16, maxTicks = 300)
 	public void searchEndsEarlyWhenThePlayerStepsBackIntoView(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -185,7 +185,7 @@ public class SearchGameTest {
 		});
 	}
 
-	@GameTest(environment = NO_RETREAT, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = NO_RETREAT, skyAccess = true, padding = 16, maxTicks = 300)
 	public void searchingMonsterDoesNotChaseThroughTheWallOrStartARetreatAndAbandonsTheSearchOnRetreat(
 			GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 80, "searchDurationTicksHigh", 120), done -> {
@@ -239,7 +239,7 @@ public class SearchGameTest {
 	}
 
 
-	@GameTest(environment = BACKOFF, skyAccess = true, maxTicks = 420)
+	@GameTest(environment = BACKOFF, skyAccess = true, padding = 16, maxTicks = 420)
 	public void monsterThatBacksOffWithNoFreshLastSeenDoesNotWalkBackTowardThePlayer(GameTestHelper context) {
 		withConfig(context, Map.of(
 				"numbers", Map.of("numbersBackoffDistance", 4),

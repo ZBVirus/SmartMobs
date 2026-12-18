@@ -70,7 +70,7 @@ public class PatrolGameTest {
 	private static final int WALL_MIN_Z = 0;
 	private static final int WALL_MAX_Z = 6;
 
-	@GameTest(environment = LEVEL_THREE, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = LEVEL_THREE, skyAccess = true, padding = 16, maxTicks = 500)
 	public void monsterPatrolsWaypointsAroundTheLastSeenPositionAndStopsAfterTheDuration(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -155,7 +155,7 @@ public class PatrolGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 360)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 360)
 	public void levelTwoSearchEndsWithoutStartingAPatrol(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -191,7 +191,7 @@ public class PatrolGameTest {
 		});
 	}
 
-	@GameTest(environment = PLAYER_VIEW, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = PLAYER_VIEW, skyAccess = true, padding = 16, maxTicks = 500)
 	public void patrollingMonsterAbandonsThePatrolWhenThePlayerStepsIntoView(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
@@ -238,7 +238,7 @@ public class PatrolGameTest {
 		});
 	}
 
-	@GameTest(environment = NEW_HIT, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = NEW_HIT, skyAccess = true, padding = 16, maxTicks = 500)
 	public void aNewHitDuringAPatrolTargetsTheAttackerAtOnce(GameTestHelper context) {
 		withPatrolConfig(context, Map.of(
 				"search", Map.of("searchDurationTicks", 20, "searchDurationTicksHigh", 20),
