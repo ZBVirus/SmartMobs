@@ -48,7 +48,7 @@ public class FlankGameTest {
 	private static final BlockPos ZOMBIE_C_POS = new BlockPos(3, 0, 6);
 	private static final BlockPos LEADER_POS = new BlockPos(0, 0, 1);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400, padding = 16)
 	public void threeZombiesWithALeaderApproachFromDifferentSides(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -133,7 +133,7 @@ public class FlankGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 260, padding = 16)
 	public void levelOneNothingIsSteered(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);

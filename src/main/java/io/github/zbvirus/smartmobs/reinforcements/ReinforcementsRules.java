@@ -89,6 +89,20 @@ public final class ReinforcementsRules {
 	}
 
 	/**
+	 * Whether the leader may issue a reinforcement alert now. While the per-leader cooldown
+	 * is running, the hit raises no alert at all: monsters are not alerted and no sound
+	 * plays.
+	 */
+	public static boolean leaderMayAlert(long now, long nextAllowedTime) {
+		return now >= nextAllowedTime;
+	}
+
+	/** The earliest game time at which the leader may issue its next alert after one at {@code now}. */
+	public static long nextLeaderAlertTime(long now, int cooldownTicks) {
+		return now + cooldownTicks;
+	}
+
+	/**
 	 * The mobs a hit alerts. Without a leader (monsters) or for an animal, only same-type
 	 * mobs within the radius are eligible, and monsters use the no-leader chance and cap.
 	 * With a leader, same-type mobs are eligible with the leader chance and cap, and when

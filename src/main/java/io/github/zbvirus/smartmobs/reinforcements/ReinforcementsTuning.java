@@ -29,11 +29,12 @@ import io.github.zbvirus.smartmobs.difficulty.Difficulty;
  * @param fleeLevels              the flee steps; animals alert from its first entry
  * @param ageStep                 the world's age step taken at the hit
  * @param worldStage              the world's stage taken at the hit
+ * @param leaderAlertCooldownTicks how long one leader waits before it may issue another alert
  */
 public record ReinforcementsTuning(boolean enabled, int radius, double chance, int max, double chanceHigh, int maxHigh,
 		double chanceMax, int maxMax, double chanceNoLeader, int maxNoLeader, List<Integer> levels, double leaderChance,
 		double leaderChanceMax, int mixedGroupsFromStage, List<String> skippedTypes,
-		List<Integer> fleeLevels, long ageStep, int worldStage) {
+		List<Integer> fleeLevels, long ageStep, int worldStage, int leaderAlertCooldownTicks) {
 	public ReinforcementsTuning {
 		levels = List.copyOf(levels);
 		skippedTypes = List.copyOf(skippedTypes);
@@ -68,6 +69,10 @@ public record ReinforcementsTuning(boolean enabled, int radius, double chance, i
 		if (worldStage < 1 || worldStage > 4) {
 			throw new IllegalArgumentException("The world stage is from 1 to 4, not " + worldStage);
 		}
+		if (leaderAlertCooldownTicks < 1 || leaderAlertCooldownTicks > 1200) {
+			throw new IllegalArgumentException("The leader alert cooldown must be from 1 to 1200 ticks: "
+					+ leaderAlertCooldownTicks);
+		}
 	}
 
 	/** Reads the reinforcements options from the loaded config and the stage and age step taken with the hit. */
@@ -80,7 +85,8 @@ public record ReinforcementsTuning(boolean enabled, int radius, double chance, i
 				config.get(ConfigOptions.MAX_REINFORCEMENTS_NO_LEADER), config.get(ConfigOptions.REINFORCEMENTS_LEVELS),
 				config.get(ConfigOptions.LEADER_CHANCE), config.get(ConfigOptions.LEADER_CHANCE_MAX),
 				config.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE),
-				config.get(ConfigOptions.REVENGE_SKIPPED_TYPES), config.get(ConfigOptions.FLEE_LEVELS), ageStep, worldStage);
+				config.get(ConfigOptions.REVENGE_SKIPPED_TYPES), config.get(ConfigOptions.FLEE_LEVELS), ageStep, worldStage,
+				config.get(ConfigOptions.LEADER_ALERT_COOLDOWN_TICKS));
 	}
 
 	/** The lowest pressure level at which monsters alert others and the base step runs. */

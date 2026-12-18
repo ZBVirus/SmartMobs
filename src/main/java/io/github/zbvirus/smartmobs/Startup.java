@@ -18,12 +18,14 @@ import io.github.zbvirus.smartmobs.flank.FlankManager;
 import io.github.zbvirus.smartmobs.flee.FleeManager;
 import io.github.zbvirus.smartmobs.formation.BattleLinesManager;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
+import io.github.zbvirus.smartmobs.leader.LeaderCommandManager;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.pack.PackHuntManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
+import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -48,6 +50,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		ChaseManager.init();
 		AlarmSounds.init();
 		RevengeManager.init();
+		ReinforcementsManager.init();
 		ThreatManager.init();
 		LeaderManager.init();
 		FleeManager.init();
@@ -66,6 +69,7 @@ public final class Startup implements DedicatedServerModInitializer {
 		PlaceMemoryManager.init();
 		AmbushManager.init();
 		BreachManager.init();
+		LeaderCommandManager.init();
 	}
 
 	/**
