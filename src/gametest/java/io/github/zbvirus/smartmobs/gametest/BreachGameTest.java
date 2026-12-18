@@ -232,15 +232,22 @@ public class BreachGameTest extends IsolatedGameTest {
 	public void breachingCreeperIsNotGivenUp(GameTestHelper context) {
 		withConfig(context, Map.of(
 				"giveUp", Map.of("giveUpSeconds", 1, "giveUpCheckTicks", 2, "giveUpCooldownTicks", 100),
-				"breach", Map.of("breachCheckTicks", 2, "breachSpeed", 0.5)), done -> {
+				"breach", Map.of("breachCheckTicks", 2, "breachSpeed", 0.5, "breachMinGroup", 1),
+				"numbers", Map.of("enabled", false),
+				"leader", Map.of("enabled", false)), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
 			buildArena(context, Blocks.OAK_PLANKS);
 			Creeper creeper = spawnCreeper(context);
+			creeper.setNoAi(true);
 			context.assertTrue(MobDifficulty.level(creeper) == 2, "Midnight of the first day should be level 2, not "
 					+ MobDifficulty.level(creeper));
 			Player target = spawnTarget(context, creeper);
 			creeper.setTarget(target);
-			spawnGroup(context, target);
+			// A skipped monster on the player's side provides the line of sight to the player for the
+			// breach target position without being tracked by giving up or counting as a group member.
+			Mob witness = context.spawnWithNoFreeWill(EntityTypes.ZOMBIFIED_PIGLIN, new BlockPos(6, 0, 2));
+			clearTargetSelector(witness);
+			witness.setTarget(target);
 			spawnLeader(context);
 
 			waitFor(context, done, "the creeper to start breaching under the leader's order",
