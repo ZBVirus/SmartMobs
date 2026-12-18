@@ -1,6 +1,8 @@
 # Smart Mobs: Mechanics and Design Notes
 
-This is a design document for a mod that has not been built yet. The target is Minecraft 26.3, Java 25 and Fabric API 0.169.0+26.3. Nothing in this document is based on playtesting.
+**Status.** This is the original design and grading record, kept for reference; what is built is described concisely in [BEHAVIOUR.md](BEHAVIOUR.md) and [ARCHITECTURE.md](ARCHITECTURE.md). All mechanics with grade records are implemented except Parents defend young; breaching is implemented and on by default. Grades were judgements before building and have not been re-scored.
+
+This is the design and grading record written before the mod was built, kept for reference. The target is Minecraft 26.3, Java 25 and Fabric API 0.169.0+26.3. Nothing in this document is based on playtesting.
 
 ## Contents
 
@@ -248,7 +250,7 @@ A leader is the game's own leader zombie: a zombie that is not a zombified pigli
 
 ## 4. New mechanic ideas
 
-The ideas below are sketches, not commitments. None of them has a difficulty paragraph yet; each one receives it, with its steps, its numbers per pressure level and its in-world reason, when it is implemented. Each one lists the player-facing effect, a technical sketch, the main risks, suggested config options and grades. Where I am unsure whether the current Minecraft or Fabric API makes something cheap, the sketch says so. The grades use the criteria and weights from section 2.
+The ideas below are sketches, not commitments. Each one has since received its difficulty paragraph, with its steps, numbers per pressure level and in-world reason, when it was implemented; the built behaviour is summarized in [BEHAVIOUR.md](BEHAVIOUR.md) and [ARCHITECTURE.md](ARCHITECTURE.md). Each one lists the player-facing effect, a technical sketch, the main risks, suggested config options and grades. Where I was unsure whether the current Minecraft or Fabric API makes something cheap, the sketch says so. The grades use the criteria and weights from section 2.
 
 ### 4.1 Flanking and encircling
 
