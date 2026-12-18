@@ -50,6 +50,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -513,6 +514,10 @@ public final class NumbersManager {
 					counts.otherGroupMembers, counts.arrivedCount, targetSize, counts.othersComing)) {
 				continue;
 			}
+			if (!DecisionRolls.roll(mob, DecisionRolls.NUMBERS_GATHER,
+					ConfigManager.config().get(ConfigOptions.NUMBERS_GATHER_CHANCE), now)) {
+				continue;
+			}
 			startWaiting(state, mob, player, levelValue, now, gather);
 		}
 	}
@@ -638,6 +643,10 @@ public final class NumbersManager {
 			return;
 		}
 		if (!counts.hasPlayer()) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.NUMBERS_BACK_OFF,
+				ConfigManager.config().get(ConfigOptions.NUMBERS_BACK_OFF_CHANCE), now)) {
 			return;
 		}
 

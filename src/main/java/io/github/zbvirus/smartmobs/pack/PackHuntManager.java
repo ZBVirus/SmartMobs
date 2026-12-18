@@ -36,6 +36,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
@@ -47,6 +48,7 @@ import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -282,6 +284,10 @@ public final class PackHuntManager {
 		List<PackHuntRules.Hunter> others = otherMembers(selection, hunter.getId());
 		Optional<PackHuntRules.Point> point = chooseInterceptPoint(level, hunter, target, others, tuning, safeTuning);
 		if (point.isEmpty()) {
+			return;
+		}
+		if (!DecisionRolls.roll(hunter, DecisionRolls.PACK_HUNT_CUT_OFF,
+				ConfigManager.config().get(ConfigOptions.PACK_HUNT_CUT_OFF_CHANCE), now)) {
 			return;
 		}
 

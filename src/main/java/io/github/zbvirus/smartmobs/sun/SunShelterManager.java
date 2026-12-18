@@ -36,7 +36,9 @@ import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterRules.Candidate;
 import io.github.zbvirus.smartmobs.sun.SunShelterRules.Point;
 import io.github.zbvirus.smartmobs.sun.SunShelterRules.ShelterFact;
@@ -294,6 +296,10 @@ public final class SunShelterManager {
 		}
 		if (!SunShelterRules.canStart(tuning, levelValue, typeId, false, daylight, skyReaches, inWaterOrRain, false,
 				true, now, nextAllowed)) {
+			return;
+		}
+		if (!DecisionRolls.roll(mob, DecisionRolls.SUN_SHELTER_START,
+				ConfigManager.config().get(ConfigOptions.SUN_SHELTER_START_CHANCE), now)) {
 			return;
 		}
 

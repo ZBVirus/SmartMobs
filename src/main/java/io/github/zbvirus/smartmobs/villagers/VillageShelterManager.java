@@ -30,7 +30,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.villagers.VillageShelterRules.GolemCandidate;
 import io.github.zbvirus.smartmobs.villagers.VillageShelterRules.StandingPoint;
 
@@ -233,6 +235,10 @@ public final class VillageShelterManager {
 			return;
 		}
 		if (!VillageShelterRules.canStart(tuning, levelValue, true, false, now, nextAllowed, true)) {
+			return;
+		}
+		if (!DecisionRolls.roll(villager, DecisionRolls.VILLAGE_SHELTER_START,
+				ConfigManager.config().get(ConfigOptions.VILLAGE_SHELTER_START_CHANCE), now)) {
 			return;
 		}
 

@@ -15,9 +15,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * The server side of the herd alarm. The first ring is one bounded distance-only query
@@ -90,7 +93,9 @@ final class HerdAlarm {
 	 */
 	private static FleeState alarmedState(ServerLevel level, Animal mate, double threatX, double threatZ,
 			Vec3 threatEye, int levelValue, long now, FleeTuning fleeTuning, SafePathingTuning safeTuning) {
-		boolean tryToHide = fleeTuning.tryToHide();
+		boolean tryToHide = fleeTuning.tryToHide()
+				&& DecisionRolls.roll(mate, DecisionRolls.FLEE_HIDE,
+						ConfigManager.config().get(ConfigOptions.FLEE_HIDE_CHANCE), now);
 		boolean[] hidden = tryToHide
 				? HideSight.hiddenAngles(level, threatEye, mate, threatX, threatZ, fleeTuning.fleeDistance())
 				: new boolean[HidePoint.CANDIDATE_COUNT];

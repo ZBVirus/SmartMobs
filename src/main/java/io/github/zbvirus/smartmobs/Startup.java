@@ -29,6 +29,7 @@ import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 import io.github.zbvirus.smartmobs.villagers.VillageShelterManager;
@@ -46,6 +47,7 @@ public final class Startup implements DedicatedServerModInitializer {
 	public void onInitializeServer() {
 		start(SmartMobs.version(), SmartMobs.LOGGER);
 		ConfigManager.init();
+		DecisionRolls.init();
 		MemoryStore.init();
 		ChaseManager.init();
 		AlarmSounds.init();

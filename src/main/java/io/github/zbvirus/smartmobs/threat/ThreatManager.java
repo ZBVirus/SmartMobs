@@ -35,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
@@ -44,6 +45,7 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the threat-assessment mechanic on the server without adding goals to mobs.
@@ -329,6 +331,10 @@ public final class ThreatManager {
 		}
 
 		if (decision == ThreatDecision.WAIT) {
+			if (!DecisionRolls.roll(monster, DecisionRolls.THREAT_HESITATE,
+					ConfigManager.config().get(ConfigOptions.THREAT_HESITATE_CHANCE), now)) {
+				return;
+			}
 			long endTime = now + tuning.hesitationTicks();
 			state.active.put(id, new Active(monster, ThreatMode.HESITATE, levelValue, endTime, target.getUUID(), allies));
 			// The monster has cleared its target on purpose; forget the last-seen position so the
@@ -340,6 +346,10 @@ public final class ThreatManager {
 			return;
 		}
 
+		if (!DecisionRolls.roll(monster, DecisionRolls.THREAT_BACK_OFF,
+				ConfigManager.config().get(ConfigOptions.THREAT_BACK_OFF_CHANCE), now)) {
+			return;
+		}
 		double[] point = destination(level, monster, target, tuning, safeTuning, levelValue, now);
 		long endTime = now + tuning.backOffTicks();
 		state.active.put(id, new Active(monster, ThreatMode.BACK_OFF, levelValue, endTime, target.getUUID(), 0));
