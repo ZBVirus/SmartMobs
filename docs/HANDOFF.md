@@ -6,7 +6,7 @@ Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob
 
 - All graded mechanics in [`MECHANICS.md`](MECHANICS.md) are implemented except Parents defend young: flee, herd alarm, revenge, reinforcements, retreat, recovery, giving up, alarm sounds, danger-aware pathing, keeping distance, search, patrol, strength in numbers (backoff and gathering), place memory, front/back line, flanking, pack hunting, villagers to golems, threat assessment, sun shelter, hide and ambush, advancing under cover, dodging and breaching.
 - Leaders (`leader_zombie_bonus` recognition and extra old-world spawn chance), leader commands from a 10-14 block distance band, and per-leader alert cooldown.
-- Decision chances: every mechanic start rolls a chance option once per opportunity and retries after `general.decisionRetryTicks` (60); option list in [`BEHAVIOUR.md`](BEHAVIOUR.md) and [`CONFIG.md`](CONFIG.md).
+- Decision chances: every mechanic start rolls a chance option once per opportunity and retries after `general.decisionRetryTicks` (60); retry entries are capped by `general.maxDecisionMemory` (4096); option list in [`BEHAVIOUR.md`](BEHAVIOUR.md) and [`CONFIG.md`](CONFIG.md).
 - Config schema/validation/reload (`/smartmobs reload`, console only); per-server `MemoryStore`/`MobMemory`; difficulty and age step; shared `BehaviourStates.busy`; danger-aware pathing; hidden-point and alarm helpers.
 - Validation: about 1320 unit tests, 131 headless-server game tests, GitHub CI with `smartmobs-jar` artifact (14 days).
 - Off by default: threat assessment, keeping distance, advancing under cover, hide and ambush, dodging projectiles. Breaching is on by default (destroys blocks, respects `mobGriefing`). Everything else is on by default.
@@ -28,14 +28,14 @@ Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob
 
 - `BehaviourStates.busy` adoption is partial: search and leader commands use it first; other managers still keep their own state lists/queries.
 - Arbitration between flanking and front/back line when both steer the same group is still open.
-- Two game tests are sensitive under heavy parallel build load: pack hunting and retreat cooldown.
+- Game tests are isolated: each environment runs alone, condition-based waits replace fixed sleeps, and tests sharing state use dedicated environments or `ConfigTestLock`.
 - Some brain-driven mobs (villagers, hoglins) move through brain walk targets instead of navigation goals.
 - `packHunt` foxes and hoglins are covered by unit tests only.
 - Breaching terrain damage and leader band tuning have not been playtested.
 
 ## Where things are
 
-- Latest `main` commit: `<COMMIT_HASH>` (fill in the head of `main` after this docs PR and the randomness PR are merged).
+- Latest `main` commit: `180eee0`.
 - Docs map: [`BEHAVIOUR.md`](BEHAVIOUR.md) player/server reference; [`CONFIG.md`](CONFIG.md) option reference; [`ARCHITECTURE.md`](ARCHITECTURE.md) code map and patterns; [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md) rules; [`MECHANICS.md`](MECHANICS.md) original grading record; `TOP-10.md` and `BACKLOG.md` historical design lists; [`CONTRIBUTING.md`](../CONTRIBUTING.md) workflow and releases.
 - Root [`README.md`](../README.md): overview, build/test commands and project layout.
 
