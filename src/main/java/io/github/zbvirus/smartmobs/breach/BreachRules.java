@@ -94,18 +94,19 @@ public final class BreachRules {
 
 	/**
 	 * Whether a creeper may start a breaching order now. It needs the mechanic active at the
-	 * pressure level, a non-skipped type, no other breaching order on it, a living leader
-	 * near it, at least {@code minGroup} monsters (counting the creeper) sharing its target
-	 * nearby, a player target, a resolved target position, a breakable first blocking block
-	 * and no other behaviour steering it.
+	 * pressure level, the server's {@code mobGriefing} game rule on (otherwise the creeper
+	 * would ignite and open nothing), a non-skipped type, no other breaching order on it, a
+	 * living leader near it, at least {@code minGroup} monsters (counting the creeper)
+	 * sharing its target nearby, a player target, a resolved target position, a breakable
+	 * first blocking block and no other behaviour steering it.
 	 */
 	public static boolean canStart(BreachTuning tuning, int level, String entityTypeId, boolean alreadyBreaching,
 			boolean leaderNearby, int groupSize, boolean hasTarget, boolean targetResolved,
-			boolean obstacleEligible, boolean otherSteering) {
+			boolean obstacleEligible, boolean otherSteering, boolean mobGriefing) {
 		if (!tuning.activeAt(level) || tuning.isSkipped(entityTypeId) || alreadyBreaching) {
 			return false;
 		}
-		if (!leaderNearby || groupSize < tuning.minGroup()) {
+		if (!mobGriefing || !leaderNearby || groupSize < tuning.minGroup()) {
 			return false;
 		}
 		if (!hasTarget || !targetResolved || !obstacleEligible || otherSteering) {
@@ -116,14 +117,14 @@ public final class BreachRules {
 
 	/**
 	 * The next step of one breaching order. In the approach phase the order continues only
-	 * while the mechanic is on, the creeper is alive and in the level, all order conditions
-	 * still hold and the obstacle is still breakable; it starts the fuse once within
-	 * {@link #IGNITE_DISTANCE} of the obstacle. Once the fuse has started it is never
-	 * stopped by conditions changing: only the creeper dying or leaving, or the mechanic
-	 * being switched off, ends the mod's bookkeeping.
+	 * while the mechanic is on, the creeper is alive and in the level, {@code mobGriefing}
+	 * is on, all order conditions still hold and the obstacle is still breakable; it starts
+	 * the fuse once within {@link #IGNITE_DISTANCE} of the obstacle. Once the fuse has
+	 * started it is never stopped by conditions changing: only the creeper dying or leaving,
+	 * or the mechanic being switched off, ends the mod's bookkeeping.
 	 */
 	public static OrderStep nextStep(OrderPhase phase, boolean mechanicEnabled, boolean alive, boolean inLevel,
-			boolean conditionsHold, boolean obstacleEligible, double distanceToObstacle) {
+			boolean mobGriefing, boolean conditionsHold, boolean obstacleEligible, double distanceToObstacle) {
 		Objects.requireNonNull(phase, "phase");
 		if (!mechanicEnabled || !alive || !inLevel) {
 			return OrderStep.STOP;
@@ -131,7 +132,7 @@ public final class BreachRules {
 		if (phase == OrderPhase.FUSE) {
 			return OrderStep.WAIT_FUSE;
 		}
-		if (!conditionsHold || !obstacleEligible) {
+		if (!mobGriefing || !conditionsHold || !obstacleEligible) {
 			return OrderStep.STOP;
 		}
 		if (distanceToObstacle <= IGNITE_DISTANCE) {
