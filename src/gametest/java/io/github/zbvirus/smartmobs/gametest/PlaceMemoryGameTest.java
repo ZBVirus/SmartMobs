@@ -46,16 +46,18 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
  * selector cleared so vanilla goals do not move them behind the mechanic's back, and the
  * mock-player helper puts the target at the far side of the spot.
  */
-public class PlaceMemoryGameTest {
+public class PlaceMemoryGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:place_memory_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:place_memory_level_one";
+	private static final String LEVEL_TWO_OTHER_MOB = "smartmobs-gametest:place_memory_other_mob";
+	private static final String LEVEL_TWO_DECAY = "smartmobs-gametest:place_memory_decay";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos SPOT_POS = new BlockPos(3, 0, 3);
 	private static final BlockPos CHASER_POS = new BlockPos(0, 0, 3);
 	private static final double TEST_RADIUS = 2.0;
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void killingThreeZombiesCreatesADangerSpotAndAChasingZombieDetoursAtLevelTwo(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -71,7 +73,7 @@ public class PlaceMemoryGameTest {
 					"Three zombie deaths in one spot must create one active danger spot");
 
 			waitFor(context, done, "the zombie to start detouring around the danger spot",
-					() -> PlaceMemoryManager.isDetouring(chaser), 100, () -> {
+					() -> PlaceMemoryManager.isDetouring(chaser), 200, () -> {
 						context.assertTrue(PlaceMemoryManager.detourLevel(chaser) == 2,
 								"The detour should keep the level it started with");
 						HidePoint.Point waypoint = PlaceMemoryManager.detourTarget(chaser);
@@ -83,7 +85,7 @@ public class PlaceMemoryGameTest {
 						context.assertTrue(chaser.getTarget() == player,
 								"A detour must never clear or replace the target");
 						waitFor(context, done, "the zombie to move sideways around the danger spot",
-								() -> Math.abs(chaser.getZ() - startZ) > 0.8, 100, () -> {
+								() -> Math.abs(chaser.getZ() - startZ) > 0.8, 200, () -> {
 									context.assertTrue(Math.abs(chaser.getZ() - startZ) > 0.8,
 											"The zombie should detour sideways, not walk through the spot. Moved from z="
 													+ startZ + " to z=" + chaser.getZ());
@@ -99,7 +101,7 @@ public class PlaceMemoryGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void levelOneZombieDoesNotDetour(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -115,24 +117,20 @@ public class PlaceMemoryGameTest {
 					PlaceMemoryManager.hasActiveSpotNear(chaser, 2, "minecraft:zombie", spot[0], spot[1]),
 					"Kills at pressure level 1 must not create a danger spot");
 
-			context.runAfterDelay(80, () -> {
-				try {
-					context.assertFalse(PlaceMemoryManager.isDetouring(chaser),
-							"At level 1 a zombie must not detour around a danger spot");
-					context.assertTrue(Math.hypot(chaser.getX() - startX, chaser.getZ() - startZ) < 0.5,
-							"At level 1 the zombie must not be steered by place memory");
-					context.assertTrue(chaser.getTarget() == player, "The target must be untouched");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					throw t;
-				}
-			});
+			GameTestWait.holdsFor(context, 120, () -> {
+				context.assertFalse(PlaceMemoryManager.isDetouring(chaser),
+						"At level 1 a zombie must not detour around a danger spot");
+				context.assertTrue(Math.hypot(chaser.getX() - startX, chaser.getZ() - startZ) < 0.5,
+						"At level 1 the zombie must not be steered by place memory");
+				context.assertTrue(chaser.getTarget() == player, "The target must be untouched");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_TWO_OTHER_MOB, skyAccess = true, maxTicks = 1800)
 	public void anotherMobTypeIsNotSteeredByTheZombieDangerSpot(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -147,24 +145,20 @@ public class PlaceMemoryGameTest {
 					PlaceMemoryManager.hasActiveSpotNear(skeleton, 2, "minecraft:zombie", spot[0], spot[1]),
 					"The zombie deaths must have created the danger spot");
 
-			context.runAfterDelay(80, () -> {
-				try {
-					context.assertFalse(PlaceMemoryManager.isDetouring(skeleton),
-							"A skeleton must not be steered by a zombie danger spot");
-					context.assertTrue(Math.hypot(skeleton.getX() - startX, skeleton.getZ() - startZ) < 0.5,
-							"Another mob type must not be moved by the zombie spot");
-					context.assertTrue(skeleton.getTarget() == player, "The target must be untouched");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					throw t;
-				}
-			});
+			GameTestWait.holdsFor(context, 120, () -> {
+				context.assertFalse(PlaceMemoryManager.isDetouring(skeleton),
+						"A skeleton must not be steered by a zombie danger spot");
+				context.assertTrue(Math.hypot(skeleton.getX() - startX, skeleton.getZ() - startZ) < 0.5,
+						"Another mob type must not be moved by the zombie spot");
+				context.assertTrue(skeleton.getTarget() == player, "The target must be untouched");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO_DECAY, skyAccess = true, maxTicks = 1800)
 	public void afterTheDecayTimeTheSpotIsGoneAndTheZombieIsNotSteered(GameTestHelper context) {
 		withPlaceConfig(context, Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2, "placeMemoryDecaySeconds", 1),
 				done -> {
@@ -177,7 +171,7 @@ public class PlaceMemoryGameTest {
 
 					waitFor(context, done, "the danger spot to decay after its one second",
 							() -> !PlaceMemoryManager.hasActiveSpotNear(marker, 2, "minecraft:zombie", spot[0], spot[1]),
-							80, () -> {
+							200, () -> {
 								Mob chaser = spawnMonster(context, EntityTypes.ZOMBIE, CHASER_POS);
 								context.assertTrue(MobDifficulty.level(chaser) == 2,
 										"Midnight of the first day should be level 2");
@@ -185,20 +179,16 @@ public class PlaceMemoryGameTest {
 								chaser.setTarget(player);
 								double startX = chaser.getX();
 								double startZ = chaser.getZ();
-								context.runAfterDelay(80, () -> {
-									try {
-										context.assertFalse(PlaceMemoryManager.isDetouring(chaser),
-												"After the decay time the zombie must not detour");
-										context.assertTrue(
-												Math.hypot(chaser.getX() - startX, chaser.getZ() - startZ) < 0.5,
-												"After the decay time the zombie must not be steered by place memory");
-										done.run();
-										context.succeed();
-									} catch (Throwable t) {
-										done.run();
-										throw t;
-									}
-								});
+								GameTestWait.holdsFor(context, 120, () -> {
+									context.assertFalse(PlaceMemoryManager.isDetouring(chaser),
+											"After the decay time the zombie must not detour");
+									context.assertTrue(
+											Math.hypot(chaser.getX() - startX, chaser.getZ() - startZ) < 0.5,
+											"After the decay time the zombie must not be steered by place memory");
+								}, () -> {
+									done.run();
+									context.succeed();
+								}, done);
 							});
 				});
 	}

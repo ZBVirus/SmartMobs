@@ -34,6 +34,7 @@ import net.minecraft.world.phys.AABB;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
@@ -46,6 +47,7 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -259,6 +261,10 @@ public final class FlankManager {
 		boolean selected = group.selection().contains(monster.getId());
 		if (!FlankRules.canStart(tuning, levelValue, typeId, true, hasLeader, selected, distance, yielding,
 				vanillaBusy)) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.FLANK_START,
+				ConfigManager.config().get(ConfigOptions.FLANK_START_CHANCE), now)) {
 			return;
 		}
 		int slot = group.selection().slotOf(monster.getId());

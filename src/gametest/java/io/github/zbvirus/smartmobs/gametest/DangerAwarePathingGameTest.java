@@ -39,14 +39,14 @@ import io.github.zbvirus.smartmobs.flee.HidePoint;
  * {@code safePathing.enabled} off it picks the old straight-away destination exactly. Each
  * test sets its own clock and has its own environment.
  */
-public class DangerAwarePathingGameTest {
+public class DangerAwarePathingGameTest extends IsolatedGameTest {
 	private static final String LAVA = "smartmobs-gametest:safe_pathing_lava";
 	private static final String SAFE_PATH_OFF = "smartmobs-gametest:safe_pathing_off";
 	private static final long NOON_OF_DAY = 6000;
 	private static final double FLEE_DISTANCE = 10.0;
 	private static final BlockPos ANIMAL_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = LAVA, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LAVA, skyAccess = true, maxTicks = 1800)
 	public void fleeingAnimalRunsToTheSafeCandidateInsteadOfIntoTheLava(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob cow = context.spawnWithNoFreeWill(EntityTypes.COW, ANIMAL_POS);
@@ -57,14 +57,14 @@ public class DangerAwarePathingGameTest {
 		List<HidePoint.Point> candidates = prepareHazards(context, cow, player);
 		double startZ = cow.getZ();
 
-		waitFor(context, "the cow to choose its escape point", () -> FleeManager.fleeTarget(cow) != null, 120, () -> {
+		waitFor(context, "the cow to choose its escape point", () -> FleeManager.fleeTarget(cow) != null, 200, () -> {
 			HidePoint.Point target = FleeManager.fleeTarget(cow);
 			HidePoint.Point straight = candidates.get(0);
 			HidePoint.Point safe = candidates.get(1);
 			assertNotPoint("The cow must not choose the lava destination", target, straight);
 			assertPoint("The cow should choose the next safe candidate", safe, target);
 
-			waitFor(context, "the cow to move toward the safe candidate", () -> cow.getZ() < startZ - 0.5, 100, () -> {
+			waitFor(context, "the cow to move toward the safe candidate", () -> cow.getZ() < startZ - 0.5, 200, () -> {
 				context.assertTrue(cow.getZ() < startZ - 0.5,
 						"The cow should move sideways toward the safe candidate, not into the lava. Moved from z=" + startZ
 								+ " to z=" + cow.getZ());
@@ -73,7 +73,7 @@ public class DangerAwarePathingGameTest {
 		});
 	}
 
-	@GameTest(environment = SAFE_PATH_OFF, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = SAFE_PATH_OFF, skyAccess = true, maxTicks = 1800)
 	public void withSafePathingOffTheOldLavaDestinationIsChosen(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
@@ -93,7 +93,7 @@ public class DangerAwarePathingGameTest {
 
 				List<HidePoint.Point> candidates = prepareHazards(context, cow, player);
 				String savedOriginal = original;
-				waitFor(context, "the cow to choose the old escape point", () -> FleeManager.fleeTarget(cow) != null, 120,
+				waitFor(context, "the cow to choose the old escape point", () -> FleeManager.fleeTarget(cow) != null, 200,
 						() -> {
 							try {
 								HidePoint.Point target = FleeManager.fleeTarget(cow);

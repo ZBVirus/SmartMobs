@@ -15,8 +15,10 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
  * of one batch run at the same time and share the store, so they only check their own mob's
  * record; how many records the store holds is covered by the unit tests.
  */
-public class MemoryGameTest {
-	@GameTest
+public class MemoryGameTest extends IsolatedGameTest {
+	private static final String MEMORY_UNLOAD = "smartmobs-gametest:memory_unload";
+	private static final String MEMORY_LOOKUP = "smartmobs-gametest:memory_lookup";
+	@GameTest(environment = MEMORY_UNLOAD, maxTicks = 1800)
 	public void recordIsRemovedWhenTheEntityLeavesTheLevel(GameTestHelper context) {
 		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
 		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));
@@ -27,13 +29,11 @@ public class MemoryGameTest {
 		context.discard(mob);
 
 		// The unload reaches the store when the level processes the removal, in this tick or the next.
-		context.runAfterDelay(1, () -> {
-			context.assertTrue(store.get(mob.getUUID()) == null, "The record of a removed entity must be dropped");
-			context.succeed();
-		});
+		GameTestWait.waitFor(context, "the record of the removed entity to be dropped",
+				() -> store.get(mob.getUUID()) == null, 200, context::succeed);
 	}
 
-	@GameTest
+	@GameTest(environment = MEMORY_LOOKUP, maxTicks = 1800)
 	public void repeatedLookupsDoNotGrowTheStore(GameTestHelper context) {
 		MemoryStore store = MemoryStore.of(context.getLevel().getServer());
 		Mob mob = context.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(2, 0, 2));

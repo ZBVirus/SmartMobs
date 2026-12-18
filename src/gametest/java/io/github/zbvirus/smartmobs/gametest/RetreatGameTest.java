@@ -22,17 +22,18 @@ import io.github.zbvirus.smartmobs.retreat.RetreatManager;
  * burn. The monsters are spawned without free will so random wandering does not blur the
  * movement check, and the player hits them through the vanilla damage path.
  */
-public class RetreatGameTest {
+public class RetreatGameTest extends IsolatedGameTest {
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String WOUNDED = "smartmobs-gametest:midnight_retreat_wounded";
 	private static final String LEVEL_TWO = "smartmobs-gametest:midnight_retreat_level2";
 	private static final String FULL_HEALTH = "smartmobs-gametest:midnight_retreat_full";
 	private static final String COOLDOWN = "smartmobs-gametest:midnight_retreat_cooldown";
+	private static final String RETREAT_COVER = "smartmobs-gametest:retreat_cover";
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = WOUNDED, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = WOUNDED, skyAccess = true, maxTicks = 1800)
 	public void woundedMonsterRetreatsFromThePlayerAtLevelThree(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -48,7 +49,7 @@ public class RetreatGameTest {
 		context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
 
 		double startX = zombie.getX();
-		waitFor(context, "the monster to move away from the player", () -> zombie.getX() < startX - 1.0, 40, () -> {
+		waitFor(context, "the monster to move away from the player", () -> zombie.getX() < startX - 1.0, 200, () -> {
 			context.assertTrue(zombie.getX() < startX - 1.0,
 					"The monster should move away from the player. Moved from x=" + startX + " to x=" + zombie.getX());
 			context.assertTrue(zombie.getTarget() == null, "The target must stay cleared while the retreat runs");
@@ -56,7 +57,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 120)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void woundedMonsterDoesNotRetreatAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -70,18 +71,21 @@ public class RetreatGameTest {
 		context.assertFalse(RetreatManager.isRetreating(zombie), "At level 2 the hit must not start a retreat");
 
 		// The vanilla hit knocks the monster back; let the knockback settle before measuring.
-		context.runAfterDelay(20, () -> {
-			double startX = zombie.getX();
-			context.runAfterDelay(15, () -> {
-				context.assertFalse(RetreatManager.isRetreating(zombie), "At level 2 the hit must not start a retreat");
-				context.assertTrue(zombie.getX() > startX - 0.5,
-						"At level 2 the monster must not move away. Moved from x=" + startX + " to x=" + zombie.getX());
-				context.succeed();
-			});
-		});
+		waitFor(context, "the knockback to settle",
+				() -> Math.abs(zombie.getDeltaMovement().x) < 0.01 && Math.abs(zombie.getDeltaMovement().z) < 0.01,
+				200, () -> {
+					double startX = zombie.getX();
+					GameTestWait.holdsFor(context, 40, () -> {
+						context.assertFalse(RetreatManager.isRetreating(zombie),
+								"At level 2 the hit must not start a retreat");
+						context.assertTrue(zombie.getX() > startX - 0.5,
+								"At level 2 the monster must not move away. Moved from x=" + startX + " to x="
+										+ zombie.getX());
+					}, context::succeed);
+				});
 	}
 
-	@GameTest(environment = FULL_HEALTH, skyAccess = true, maxTicks = 140)
+	@GameTest(environment = FULL_HEALTH, skyAccess = true, maxTicks = 1800)
 	public void fullHealthMonsterDoesNotRetreat(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -94,18 +98,21 @@ public class RetreatGameTest {
 		context.assertFalse(RetreatManager.isRetreating(zombie), "A monster at full health must not retreat");
 
 		// The vanilla hit knocks the monster back; let the knockback settle before measuring.
-		context.runAfterDelay(20, () -> {
-			double startX = zombie.getX();
-			context.runAfterDelay(15, () -> {
-				context.assertFalse(RetreatManager.isRetreating(zombie), "A monster at full health must not retreat");
-				context.assertTrue(zombie.getX() > startX - 0.5,
-						"A monster at full health must not move away. Moved from x=" + startX + " to x=" + zombie.getX());
-				context.succeed();
-			});
-		});
+		waitFor(context, "the knockback to settle",
+				() -> Math.abs(zombie.getDeltaMovement().x) < 0.01 && Math.abs(zombie.getDeltaMovement().z) < 0.01,
+				200, () -> {
+					double startX = zombie.getX();
+					GameTestWait.holdsFor(context, 40, () -> {
+						context.assertFalse(RetreatManager.isRetreating(zombie),
+								"A monster at full health must not retreat");
+						context.assertTrue(zombie.getX() > startX - 0.5,
+								"A monster at full health must not move away. Moved from x=" + startX + " to x="
+										+ zombie.getX());
+					}, context::succeed);
+				});
 	}
 
-	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = COOLDOWN, skyAccess = true, maxTicks = 1800)
 	public void monsterRetreatsAgainOnlyAfterTheCooldown(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -116,11 +123,11 @@ public class RetreatGameTest {
 		hitByPlayer(context, zombie, player, 2.0F);
 		context.assertTrue(RetreatManager.isRetreating(zombie), "The first hit should start a retreat");
 
-		waitFor(context, "the first retreat to end", () -> !RetreatManager.isRetreating(zombie), 120, () -> {
+		waitFor(context, "the first retreat to end", () -> !RetreatManager.isRetreating(zombie), 200, () -> {
 			long cooldownEnd = RetreatManager.nextRetreatStart(zombie);
 			context.assertTrue(cooldownEnd > 0, "The retreat end should record the cooldown start");
 			// Wait for vanilla's damage cooldown, then hit well inside the retreat cooldown.
-			waitFor(context, "the vanilla damage cooldown", () -> zombie.damageCooldownTime <= 0, 40, () -> {
+			waitFor(context, "the vanilla damage cooldown", () -> zombie.damageCooldownTime <= 0, 200, () -> {
 				long hitTime = context.getLevel().getServer().overworld().getGameTime();
 				context.assertTrue(hitTime < cooldownEnd,
 						"The second hit should happen inside the retreat cooldown, at " + hitTime + " before " + cooldownEnd);
@@ -147,7 +154,7 @@ public class RetreatGameTest {
 		});
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = RETREAT_COVER, skyAccess = true, maxTicks = 1800)
 	public void retreatingMonsterRunsBehindCoverInsteadOfStraightAway(GameTestHelper context) {
 		setClock(context, LEVEL_THREE_MIDNIGHT);
 		Mob zombie = context.spawnWithNoFreeWill(EntityTypes.ZOMBIE, MOB_POS);
@@ -165,7 +172,7 @@ public class RetreatGameTest {
 		context.assertTrue(zombie.getTarget() == null, "Starting a retreat should clear the target");
 
 		waitFor(context, "the monster to reach cover the player cannot see through",
-				() -> !player.hasLineOfSight(zombie) && zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5, 160,
+				() -> !player.hasLineOfSight(zombie) && zombie.getX() > startX + 0.5 && zombie.getZ() > startZ + 0.5, 200,
 				() -> {
 					context.assertFalse(player.hasLineOfSight(zombie),
 							"The retreating monster should end up behind cover, hidden from the player");

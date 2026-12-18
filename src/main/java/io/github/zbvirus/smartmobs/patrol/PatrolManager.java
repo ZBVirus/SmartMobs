@@ -32,6 +32,7 @@ import io.github.zbvirus.smartmobs.search.SearchPoint;
 import io.github.zbvirus.smartmobs.search.SearchRules;
 import io.github.zbvirus.smartmobs.search.SearchState;
 import io.github.zbvirus.smartmobs.search.SearchTuning;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the "patrolling the last-seen area" mechanic on the server without adding goals to
@@ -152,6 +153,10 @@ public final class PatrolManager {
 		long cooldownUntil = state.cooldownUntil.getOrDefault(id, 0L);
 		if (!PatrolRules.canStart(tuning, end, search.level(), typeId, hasTarget, retreating, backingOff, givingUp, now,
 				cooldownUntil)) {
+			return;
+		}
+		if (!DecisionRolls.roll(mob, DecisionRolls.PATROL_START,
+				config.get(ConfigOptions.PATROL_START_CHANCE), now)) {
 			return;
 		}
 

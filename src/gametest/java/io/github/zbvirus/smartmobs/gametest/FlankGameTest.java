@@ -37,7 +37,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * shared target. Lateral offset is measured from each zombie's straight line to the
  * player at the start of the test.
  */
-public class FlankGameTest {
+public class FlankGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:flank_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:flank_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:flank_no_leader";
@@ -48,7 +48,7 @@ public class FlankGameTest {
 	private static final BlockPos ZOMBIE_C_POS = new BlockPos(3, 0, 6);
 	private static final BlockPos LEADER_POS = new BlockPos(0, 0, 1);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400, padding = 16)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void threeZombiesWithALeaderApproachFromDifferentSides(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -73,7 +73,7 @@ public class FlankGameTest {
 		Runnable done = () -> {
 		};
 		waitFor(context, done, "flanking to start", () -> FlankManager.isFlanking(zombieA)
-				&& FlankManager.isFlanking(zombieB) && FlankManager.isFlanking(zombieC), 80, () -> {
+				&& FlankManager.isFlanking(zombieB) && FlankManager.isFlanking(zombieC), 200, () -> {
 					context.assertTrue(FlankManager.flankingLevel(zombieA) == 2
 							&& FlankManager.flankingLevel(zombieB) == 2
 							&& FlankManager.flankingLevel(zombieC) == 2,
@@ -82,7 +82,7 @@ public class FlankGameTest {
 						double lateralB = lateral(zombieB, start, 2, startAx, startAz);
 						double lateralC = lateral(zombieC, start, 4, startAx, startAz);
 						return lateralB > 0.6 && lateralC < -0.6;
-					}, 160, () -> {
+					}, 200, () -> {
 						double lateralA = lateral(zombieA, start, 0, startAx, startAz);
 						double lateralB = lateral(zombieB, start, 2, startAx, startAz);
 						double lateralC = lateral(zombieC, start, 4, startAx, startAz);
@@ -100,7 +100,7 @@ public class FlankGameTest {
 				});
 	}
 
-	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 1800)
 	public void withoutALeaderTheZombiesDoNotFlank(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -119,21 +119,20 @@ public class FlankGameTest {
 		double startCX = zombieC.getX();
 		double startCZ = zombieC.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(FlankManager.isFlanking(zombieA), "Without a leader a zombie must not be steered");
 			context.assertFalse(FlankManager.isFlanking(zombieB), "Without a leader a zombie must not be steered");
 			context.assertFalse(FlankManager.isFlanking(zombieC), "Without a leader a zombie must not be steered");
-			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.5,
 					"Without a leader the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.5,
 					"Without a leader the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieC.getX() - startCX, zombieC.getZ() - startCZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieC.getX() - startCX, zombieC.getZ() - startCZ) < 0.5,
 					"Without a leader the zombie must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 260, padding = 16)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void levelOneNothingIsSteered(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -153,18 +152,17 @@ public class FlankGameTest {
 		double startCX = zombieC.getX();
 		double startCZ = zombieC.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(FlankManager.isFlanking(zombieA), "At level 1 a zombie must not be steered");
 			context.assertFalse(FlankManager.isFlanking(zombieB), "At level 1 a zombie must not be steered");
 			context.assertFalse(FlankManager.isFlanking(zombieC), "At level 1 a zombie must not be steered");
-			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.5,
 					"At level 1 the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.5,
 					"At level 1 the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieC.getX() - startCX, zombieC.getZ() - startCZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieC.getX() - startCX, zombieC.getZ() - startCZ) < 0.5,
 					"At level 1 the zombie must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
 	/**

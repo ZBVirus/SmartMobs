@@ -20,7 +20,9 @@ The file as it is created:
     "tickIntervalTicks": 10,
     "worldStageDays": [8, 24, 48],
     "worldAgeStepDays": 24,
-    "levelRefreshTicks": 200
+    "levelRefreshTicks": 200,
+    "decisionRetryTicks": 60,
+    "maxDecisionMemory": 4096
   },
   "revenge": {
     "enabled": true,
@@ -52,6 +54,7 @@ The file as it is created:
   },
   "retreat": {
     "enabled": true,
+    "retreatChance": 0.85,
     "tryToHide": true,
     "retreatHealthFraction": 0.35,
     "retreatDurationTicks": 50,
@@ -65,6 +68,7 @@ The file as it is created:
   },
   "recover": {
     "enabled": true,
+    "startChance": 0.8,
     "recoverHealthFraction": 0.6,
     "recoverMaxTicks": 200,
     "recoverSafeDistance": 16,
@@ -74,6 +78,7 @@ The file as it is created:
   "flee": {
     "enabled": true,
     "tryToHide": true,
+    "hideChance": 0.85,
     "passiveFleeRadius": 10,
     "waryPlayerRadius": 7,
     "waryPlayerRadiusHigh": 10,
@@ -97,6 +102,7 @@ The file as it is created:
   },
   "giveUp": {
     "enabled": true,
+    "giveUpChance": 0.9,
     "giveUpSeconds": 30,
     "giveUpDistance": 48,
     "giveUpSecondsHigh": 60,
@@ -116,6 +122,7 @@ The file as it is created:
   },
   "search": {
     "enabled": true,
+    "startChance": 0.85,
     "searchMemorySeconds": 30,
     "searchDurationTicks": 100,
     "searchDurationTicksHigh": 200,
@@ -128,6 +135,7 @@ The file as it is created:
   },
   "patrol": {
     "enabled": true,
+    "startChance": 0.8,
     "patrolRadius": 8,
     "patrolRadiusHigh": 12,
     "patrolPoints": 3,
@@ -140,6 +148,8 @@ The file as it is created:
   },
   "numbers": {
     "enabled": true,
+    "backOffChance": 0.75,
+    "gatherChance": 0.7,
     "numbersRadius": 12,
     "numbersAdvantage": 2,
     "numbersAdvantageHigh": 1,
@@ -149,10 +159,20 @@ The file as it is created:
     "numbersBackoffSpeed": 1.1,
     "numbersCooldownTicks": 100,
     "numbersCheckTicks": 20,
-    "maxAffectedMobs": 16
+    "maxAffectedMobs": 16,
+    "numbersGatherEnabled": true,
+    "numbersGatherLevels": [2, 4],
+    "numbersGatherRadius": 12,
+    "numbersGatherGroupSize": 3,
+    "numbersGatherGroupSizeHigh": 4,
+    "numbersGatherLeaderBonus": 2,
+    "numbersGatherWaitTicks": 80,
+    "numbersGatherWaitTicksHigh": 120,
+    "numbersHoldDistance": 6
   },
   "placeMemory": {
     "enabled": true,
+    "detourChance": 0.9,
     "placeMemoryRadius": 8,
     "placeMemoryRadiusHigh": 12,
     "placeMemoryDecaySeconds": 300,
@@ -168,6 +188,7 @@ The file as it is created:
   },
   "villageShelter": {
     "enabled": true,
+    "startChance": 0.9,
     "golemSearchRadius": 24,
     "golemSearchRadiusHigh": 32,
     "villagerShelterDuration": 200,
@@ -179,6 +200,7 @@ The file as it is created:
   },
   "battleLines": {
     "enabled": true,
+    "startChance": 0.85,
     "leaderRadius": 16,
     "leaderRadiusHigh": 24,
     "rangedStandoffDistance": 8,
@@ -194,6 +216,7 @@ The file as it is created:
   },
   "sunShelter": {
     "enabled": true,
+    "startChance": 0.9,
     "sunShelterRadius": 8,
     "sunShelterRadiusHigh": 12,
     "sunShelterSearchTicks": 40,
@@ -208,6 +231,8 @@ The file as it is created:
   },
   "threat": {
     "enabled": false,
+    "hesitateChance": 0.6,
+    "backOffChance": 0.75,
     "threatArmourWeight": 0.5,
     "threatAllyWeight": 0.5,
     "threatBackOffMargin": 1.0,
@@ -224,6 +249,7 @@ The file as it is created:
   },
   "kiting": {
     "enabled": false,
+    "startChance": 0.85,
     "rangedMinDistance": 4,
     "rangedMaxDistance": 12,
     "rangedMaxDistanceHigh": 16,
@@ -249,6 +275,7 @@ The file as it is created:
   },
   "coverApproach": {
     "enabled": false,
+    "startChance": 0.8,
     "coverSearchRadius": 8,
     "coverSearchRadiusHigh": 12,
     "coverMinDistance": 4,
@@ -263,6 +290,7 @@ The file as it is created:
   },
   "flank": {
     "enabled": true,
+    "startChance": 0.85,
     "flankLeaderRadius": 16,
     "flankLeaderRadiusHigh": 24,
     "flankRadius": 12,
@@ -277,6 +305,7 @@ The file as it is created:
   },
   "packHunt": {
     "enabled": true,
+    "cutOffChance": 0.8,
     "packHuntRadius": 16,
     "packHuntRadiusHigh": 20,
     "packHuntMax": 4,
@@ -307,6 +336,7 @@ The file as it is created:
   },
   "breach": {
     "enabled": true,
+    "orderChance": 0.9,
     "breachLeaderRadius": 16,
     "breachLeaderRadiusHigh": 24,
     "breachMinGroup": 3,
@@ -382,8 +412,14 @@ Shared by every mechanic. The group is `general`.
 | `worldStageDays` | The first game day of world stages 2, 3 and 4, in that order. Stage 1 is everything before the first entry. | Three whole numbers, each from 0 to 100000, each greater than the one before | `[8, 24, 48]` |
 | `worldAgeStepDays` | How many game days past the last entry of `worldStageDays` add one age step. The age step starts at `worldStage - 1` (0 in stage 1, 1 in stage 2, 2 in stage 3, 3 in stage 4) and rises without limit with this many days per step. It raises only numbers that are already options, up to their maxima, and never changes the pressure level (see [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md) rule 5). | 1 to 1000 | `24` |
 | `levelRefreshTicks` | How old a mob's stored pressure level may be, in server ticks, before it is computed again the next time a mechanic asks for it. 20 ticks are one second. The level is never computed on its own; it is only computed when a mechanic asks for it and the stored level is at least this old. A behaviour keeps the level it started with until it ends. | 20 to 1200 | `200` |
+| `decisionRetryTicks` | How long, in server ticks, a mechanic waits after a failed decision roll before it may roll the same decision for the same mob again. 20 ticks are one second. | 10 to 400 | `60` |
+| `maxDecisionMemory` | Cap on the per-server map of mob decision retry entries. When the map is full, the oldest entry is evicted first. | 1 to 65536 | `4096` |
 
 The world stages and the pressure levels they lead to are described in [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md). The default days are starting points and have not been playtested.
+
+#### Shared decision rolls
+
+Every mechanic that newly starts an episode first rolls its start chance through one shared rule. The roll happens only when the mechanic's own start conditions are met and only for a new start, never on a continuation pass, so an active behaviour is not interrupted by a failed roll. A passing roll lets the mechanic start as before and clears any pending retry for that mob and mechanic. A failing roll leaves that mechanic not started this time; other mechanics still roll their own chances, so overlapping decisions can alternate. It records a retry time `decisionRetryTicks` from now for that mob and mechanic, and that mechanic does not roll for that mob again until the retry time has passed. The retry entries live in one map per server, keyed by mob and mechanic, capped at `maxDecisionMemory` entries with the oldest evicted first; entries are removed when the mob unloads or the server stops. The lookup costs one map get per start check and no entity query or per-tick work. Flee is the exception to "not started": a failed `flee.hideChance` roll still starts the flee but uses the straight-away safe destination; ambush and dodge already have their own chance options and keep them. The leader, alarm sounds and the reinforcement alert itself add no roll.
 
 #### How the place tier is read
 
@@ -464,6 +500,7 @@ The group is `retreat`. The mechanic is described in [MECHANICS.md](MECHANICS.md
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the retreat mechanic runs. | `true` or `false` | `true` |
+| `retreatChance` | Chance that a hurt monster below the health fraction and past its cooldown starts a retreat on a hit. A failed roll leaves the monster to react normally. | 0.0 to 1.0 | `0.85` |
 | `tryToHide` | Whether the monster prefers an escape point the threat cannot see. When true it checks the seven points at `retreatDistance` from the threat in order (straight away, then 30, 60 and 90 degrees to either side), takes the first the threat cannot see, and uses straight away when none is hidden; when false it runs straight away with no visibility raycasts. Barrier blocks do not count as cover. Danger-aware pathing skips dangerous candidates among the seven when `safePathing.enabled` is on. | `true` or `false` | `true` |
 | `retreatHealthFraction` | Health fraction below which a hurt monster starts a retreat. The fraction must be strictly below this value. | 0.05 to 1.0 | `0.35` |
 | `retreatDurationTicks` | How long a retreat lasts, in server ticks. 20 ticks are one second. | 1 to 1200 | `50` |
@@ -484,6 +521,7 @@ The group is `recover`. The mechanic is described in [MECHANICS.md 4.5](MECHANIC
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the recovery extension runs. When false a retreat ending by its duration sets its cooldown as before and no recovery starts, and an active recovery ends. | `true` or `false` | `true` |
+| `startChance` | Chance that a retreat ending by its duration with health still below the fraction and at the recovery level enters recovery. A failed roll leaves the monster to return as before. | 0.0 to 1.0 | `0.8` |
 | `recoverHealthFraction` | Health fraction below which a retreat that ended by its duration enters recovery instead of returning. The fraction must be strictly below this value. | 0.05 to 1.0 | `0.6` |
 | `recoverMaxTicks` | How long a recovery lasts at most, in server ticks. 20 ticks are one second. | 20 to 1200 | `200` |
 | `recoverSafeDistance` | Distance in blocks from the threat beyond which the recovery ends early. The threat being gone ends it too. | 1 to 64 | `16` |
@@ -498,6 +536,7 @@ The group is `flee`. The mechanic is described in [MECHANICS.md](MECHANICS.md#34
 | --- | --- | --- | --- |
 | `enabled` | Whether the flee mechanic runs. | `true` or `false` | `true` |
 | `tryToHide` | Whether a fleeing animal prefers an escape point the threat cannot see. When true it checks the seven points at `fleeDistance` from the threat in order (straight away, then 30, 60 and 90 degrees to either side), takes the first the threat cannot see, and uses straight away when none is hidden; when false it runs straight away with no visibility raycasts. Alarmed animals and chained alarms use the same rule. Barrier blocks do not count as cover. Danger-aware pathing skips dangerous candidates among the seven when `safePathing.enabled` is on. | `true` or `false` | `true` |
+| `hideChance` | Chance that a new flee start attempts the hiding choice its `tryToHide` option describes. On a failed roll the animal still flees but uses the straight-away safe destination; normal hiding resumes at the next flee start whose roll passes. Alarmed animals and chained alarms roll it too. | 0.0 to 1.0 | `0.85` |
 | `passiveFleeRadius` | Radius in blocks for a remembered attacker and a monster to count as a threat. | 1 to 64 | `10` |
 | `waryPlayerRadius` | Radius in blocks for a threatening player at the base step. A player counts when sprinting or, when `waryOfArmedPlayers` is on, holding a sword or axe in the main hand. | 1 to 64 | `7` |
 | `waryPlayerRadiusHigh` | The wider player radius at the stronger step (`fleeLevels`' second entry). | 1 to 64 | `10` |
@@ -533,6 +572,7 @@ The time limit ends a chase that has lasted for at least `giveUpSeconds` at pres
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the giving-up mechanic runs. When false, no chase is tracked and no cooldown is kept. | `true` or `false` | `true` |
+| `giveUpChance` | Chance, checked when a chase reaches its time or distance limit, that the monster gives up. On a failed roll the chase continues and its timers restart from that moment. | 0.0 to 1.0 | `0.9` |
 | `giveUpSeconds` | How long a chase lasts at the base step (every pressure level below the first entry of `giveUpLevels`), in seconds. 20 ticks are one second. | 1 to 300 | `30` |
 | `giveUpDistance` | How far the target may get from where the mob was when the chase started at the base step, in blocks. The chase ends when the target is farther than this. | 1 to 256 | `48` |
 | `giveUpSecondsHigh` | How long a chase lasts at the stronger step (the first entry of `giveUpLevels` and up), in seconds. | 1 to 300 | `60` |
@@ -554,6 +594,7 @@ The group is `search`. The mechanic is described in [MECHANICS.md 4.3](MECHANICS
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the last-seen search runs. When false no search starts and any running search ends and stops navigating. | `true` or `false` | `true` |
+| `startChance` | Chance that a monster that lost its target starts searching its fresh last-seen position. A failed roll leaves it not searching this time. | 0.0 to 1.0 | `0.85` |
 | `searchMemorySeconds` | How long a last-seen position stays fresh enough to start a search, in seconds. 20 ticks are one second. | 1 to 300 | `30` |
 | `searchDurationTicks` | How long a search lasts at the base step (the first entry of `searchLevels` up to the step before the second entry), in server ticks. 20 ticks are one second. | 1 to 1200 | `100` |
 | `searchDurationTicksHigh` | How long a search lasts at the stronger step (the second entry of `searchLevels` and up), in server ticks. | 1 to 1200 | `200` |
@@ -573,6 +614,7 @@ The group is `patrol`. The mechanic is described in [MECHANICS.md 4.21](MECHANIC
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the last-seen patrol runs. When false no patrol starts and any running patrol ends and stops navigating. | `true` or `false` | `true` |
+| `startChance` | Chance that a search that ended cleanly without finding its target starts a patrol. A failed roll leaves the monster idle. | 0.0 to 1.0 | `0.8` |
 | `patrolRadius` | Radius in blocks of the ring of waypoints around the last-seen position at the base step (the first entry of `patrolLevels` up to the step before the second entry). | 1 to 64 | `8` |
 | `patrolRadiusHigh` | Radius in blocks of the waypoint ring at the stronger step (the second entry of `patrolLevels` and up). | 1 to 64 | `12` |
 | `patrolPoints` | How many waypoints are spaced evenly around the last-seen position. | 1 to 4 | `3` |
@@ -594,6 +636,8 @@ The same pass gathers groups before the attack, with its own `numbersGatherEnabl
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the strength-in-numbers backoff runs. When false any running backoff ends, stops navigating and the cooldown is cleared; gathering has its own flag. | `true` or `false` | `true` |
+| `backOffChance` | Chance that an outnumbered monster starts a backoff on an evaluation pass. A failed roll leaves it attacking normally. | 0.0 to 1.0 | `0.75` |
+| `gatherChance` | Chance that a melee monster or creeper that otherwise qualifies starts waiting for nearby allies to gather. A failed roll leaves it to attack normally. | 0.0 to 1.0 | `0.7` |
 | `numbersRadius` | Radius in blocks around a monster and around a player for counting players and allies and for finding monsters to evaluate. | 1 to 64 | `12` |
 | `numbersAdvantage` | The advantage in extra players at the base step (below the second `numbersLevels` entry): the monster is outnumbered only when visible players are strictly more than visible allies plus this. Equal is not outnumbered. | 0 to 16 | `2` |
 | `numbersAdvantageHigh` | The advantage in extra players at the second `numbersLevels` entry and above. | 0 to 16 | `1` |
@@ -625,6 +669,7 @@ Every `placeMemoryCheckTicks`, each player has the monsters within `placeMemoryC
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the place memory mechanic runs. When false no death is recorded, no detour starts and any running detour ends and stops navigating. | `true` or `false` | `true` |
+| `detourChance` | Chance that a monster whose path crosses an active danger spot starts a detour. A failed roll leaves it on its normal path this time. | 0.0 to 1.0 | `0.9` |
 | `placeMemoryRadius` | Radius in blocks at the base step (below the second `placeMemoryLevels` entry): deaths within this distance of a spot's centre join it, and the detour waypoint lies this far from the spot's centre. Also the radius for the other mechanics' candidate skip and the spot radius for a detour started at this step. | 1 to 64 | `8` |
 | `placeMemoryRadiusHigh` | The radius in blocks at the second `placeMemoryLevels` entry and up. | 1 to 64 | `12` |
 | `placeMemoryDecaySeconds` | How long a spot lasts after its newest death at the base step (below the second `placeMemoryLevels` entry), in seconds. 20 ticks are one second. | 1 to 3600 | `300` |
@@ -649,6 +694,7 @@ A ranged monster with a target and at least one melee ally sharing that target m
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the front-and-back-line mechanic runs. When false any running formation ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `startChance` | Chance that a ranged or melee monster that otherwise qualifies joins its leader's formation. A failed roll leaves it to fight normally. | 0.0 to 1.0 | `0.85` |
 | `leaderRadius` | Radius in blocks around a monster for the living leader check at the base step (below the second `battleLinesLevels` entry). | 1 to 64 | `16` |
 | `leaderRadiusHigh` | The leader check radius at the second `battleLinesLevels` entry and up. | 1 to 64 | `24` |
 | `rangedStandoffDistance` | Distance in blocks from the target of the standing point behind the nearest melee ally at the base step. Also the radius around a ranged monster for finding allies sharing its target. | 1 to 64 | `8` |
@@ -673,6 +719,7 @@ Villagers are brain-based mobs, so the mod sets the villager's brain `WALK_TARGE
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the village shelter mechanic runs. When false any running shelter run ends and its movement is cleared. | `true` or `false` | `true` |
+| `startChance` | Chance that a panicking villager with a golem in range starts running to the nearest iron golem. A failed roll leaves it to panic as vanilla. | 0.0 to 1.0 | `0.9` |
 | `golemSearchRadius` | Radius in blocks around a villager in which the nearest living iron golem is found at the base step (below the second `villageShelterLevels` entry). | 1 to 64 | `24` |
 | `golemSearchRadiusHigh` | The golem search radius at the second `villageShelterLevels` entry and up. The per-player query that finds villagers to evaluate also uses this radius around the player. | 1 to 64 | `32` |
 | `villagerShelterDuration` | How long a shelter run lasts at most, in server ticks. 20 ticks are one second. | 1 to 1200 | `200` |
@@ -691,6 +738,7 @@ The search samples a fixed set of candidate standing positions around the mob at
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the sun shelter mechanic runs. When false any running shelter run ends and stops navigating. | `true` or `false` | `true` |
+| `startChance` | Chance that a sun-burning undead that found a shelter point starts moving to it. A failed roll leaves it to burn and behave normally this time. | 0.0 to 1.0 | `0.9` |
 | `sunShelterRadius` | Search radius in blocks at the base step (below the second `sunShelterLevels` entry): how far from the mob sampled standing points and water are checked. | 1 to 64 | `8` |
 | `sunShelterRadiusHigh` | Search radius in blocks at the second `sunShelterLevels` entry and up. The per-player query that finds mobs to evaluate also uses this radius around the player. | 1 to 64 | `12` |
 | `sunShelterSearchTicks` | How many server ticks pass between two runs of the sun shelter check. 20 ticks are one second. | 4 to 400 | `40` |
@@ -723,6 +771,7 @@ The monster walks to the waypoint through its own navigation at the `coverSpeed`
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the advancing-under-cover mechanic runs. Off by default as section 6 recommends until the cover search is shown not to stall mobs. When false no steering starts and active steering stops its navigation. | `true` or `false` | `false` |
+| `startChance` | Chance that a monster that otherwise qualifies starts steering under cover. A failed roll leaves it to approach normally. | 0.0 to 1.0 | `0.8` |
 | `coverSearchRadius` | Radius in blocks of the candidate standing points around the monster at the base step (below the second `coverLevels` entry). Eight directions are sampled at half and full radius, at most 16 candidates. | 1 to 64 | `8` |
 | `coverSearchRadiusHigh` | Radius in blocks of the candidate standing points at the second `coverLevels` entry and up. | 1 to 64 | `12` |
 | `coverMinDistance` | Horizontal distance in blocks at or below which cover steering stops and vanilla attack takes over. A waypoint is chosen only when the target is farther than this and not in melee range. | 1 to 64 | `4` |
@@ -748,6 +797,8 @@ Every `threatCheckTicks`, each player has the monsters with a target within `thr
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the threat-assessment mechanic runs. When false no monster is assessed and any running hesitation or backoff ends. | `true` or `false` | `false` |
+| `hesitateChance` | Chance that an assessed monster whose decision is WAIT hesitates. A failed roll means it attacks as normal this time. | 0.0 to 1.0 | `0.6` |
+| `backOffChance` | Chance that an assessed monster whose decision is BACK_OFF backs off. A failed roll means it attacks as normal this time. | 0.0 to 1.0 | `0.75` |
 | `threatArmourWeight` | Weight of the opponent's armour points in `opponentStrength`: full 20 armour points add this value (`armourPoints / 20 * threatArmourWeight`). | 0.0 to 2.0 | `0.5` |
 | `threatAllyWeight` | Weight of each counted nearby ally in `ownStrength`, capped at six allies. | 0.0 to 2.0 | `0.5` |
 | `threatBackOffMargin` | The margin above which the monster backs off instead of waiting. A margin at or below this value but above 0 waits; 0 or below attacks. | 0.0 to 10.0 | `1.0` |
@@ -819,6 +870,7 @@ The group is `kiting`. The mechanic is described in [MECHANICS.md 4.11](MECHANIC
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the keeping-distance mechanic runs. Off by default as section 6 recommends. When false no kiting move starts and active moves stop their navigation. | `true` or `false` | `false` |
+| `startChance` | Chance that a ranged monster that otherwise qualifies starts a kiting move. A failed roll leaves it to fight at range normally. | 0.0 to 1.0 | `0.85` |
 | `rangedMinDistance` | Horizontal distance in blocks below which a target starts a kiting move. | 1 to 64 | `4` |
 | `rangedMaxDistance` | Horizontal distance in blocks from the target at which the base kiting move ends. | 1 to 64 | `12` |
 | `rangedMaxDistanceHigh` | Horizontal distance in blocks from the target at which the kiting move ends from the second `kitingLevels` entry and up. | 1 to 64 | `16` |
@@ -857,6 +909,7 @@ The group is `flank`. The mechanic is described in [MECHANICS.md 4.1](MECHANICS.
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the flanking mechanic runs. When false any running flanking ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `startChance` | Chance that a monster selected as a flanker starts flanking. A failed roll leaves it to approach normally. | 0.0 to 1.0 | `0.85` |
 | `flankLeaderRadius` | Radius in blocks around the target in which a living leader zombie enables flanking at the base step (below the second `flankLevels` entry). | 1 to 64 | `16` |
 | `flankLeaderRadiusHigh` | The leader radius around the target from the second `flankLevels` entry and up. | 1 to 64 | `24` |
 | `flankRadius` | Radius in blocks around the target within which monsters sharing the target form the flanking group. The target-centred group query uses `max(flankRadius, leaderRadius)`. | 1 to 64 | `12` |
@@ -878,6 +931,7 @@ The group is `packHunt`. The mechanic is described in [MECHANICS.md 4.17](MECHAN
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the pack hunting mechanic runs. When false any running cut-off ends, stops navigating and is cleared. | `true` or `false` | `true` |
+| `cutOffChance` | Chance that the hunter selected to cut off the prey starts its cut-off move. A failed roll leaves it to chase normally. | 0.0 to 1.0 | `0.8` |
 | `packHuntRadius` | Radius in blocks around the prey in which same-type wild hunters form a pack at the base step (below the second `packHuntLevels` entry). | 1 to 64 | `16` |
 | `packHuntRadiusHigh` | The pack radius around the prey from the second `packHuntLevels` entry and up. | 1 to 64 | `20` |
 | `packHuntMax` | Cap on pack hunters nearest the prey at the base step; only the nearest one cuts off and the rest keep their normal chase. | 1 to 16 | `4` |
@@ -924,6 +978,7 @@ The creeper moves through its own navigation at the `breachSpeed` multiplier (no
 | Key | Meaning | Range | Default |
 | --- | --- | --- | --- |
 | `enabled` | Whether the breaching mechanic runs. On by default at the owner's request: it destroys blocks and can be switched off. When false no new order starts and active ones stop steering (a fuse already started still explodes as vanilla). | `true` or `false` | `true` |
+| `orderChance` | Chance that a creeper under a leader's order and otherwise qualified starts breaching an obstacle. Rolled once per creeper per obstacle/order attempt, not per pass; a failed roll means the creeper ignores this order and still moves only when a roll passes. | 0.0 to 1.0 | `0.9` |
 | `breachLeaderRadius` | Radius in blocks around the creeper for the living leader zombie check at the base step (below the second `breachLevels` entry). | 1 to 64 | `16` |
 | `breachLeaderRadiusHigh` | The leader check radius from the second `breachLevels` entry and up. | 1 to 64 | `24` |
 | `breachMinGroup` | Minimum number of non-skipped monsters sharing the creeper's player target, counting the creeper, within `breachGroupRadius`. | 1 to 12 | `3` |

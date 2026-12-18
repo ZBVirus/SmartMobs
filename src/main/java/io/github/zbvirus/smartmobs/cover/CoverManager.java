@@ -36,6 +36,7 @@ import net.minecraft.world.phys.Vec3;
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.cover.CoverRules.Candidate;
 import io.github.zbvirus.smartmobs.cover.CoverRules.Point;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -49,6 +50,7 @@ import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 import io.github.zbvirus.smartmobs.sun.SunShelterManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
@@ -329,6 +331,10 @@ public final class CoverManager {
 		if (!CoverRules.canStart(tuning, levelValue, typeId, false, hasTarget, targetDistance, inMeleeRange, retreating,
 				recovering, searching, patrolling, backingOff, hesitating, sheltering, kiting, givingUp, vanillaBusy,
 				now, nextAllowed)) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.COVER_START,
+				ConfigManager.config().get(ConfigOptions.COVER_START_CHANCE), now)) {
 			return;
 		}
 

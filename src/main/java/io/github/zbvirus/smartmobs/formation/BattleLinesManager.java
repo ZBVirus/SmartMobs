@@ -28,12 +28,14 @@ import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Member;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Point;
 import io.github.zbvirus.smartmobs.formation.BattleLinesRules.Selection;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
 import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the "front and back line" formation on the server without adding goals to mobs.
@@ -329,6 +331,10 @@ public final class BattleLinesManager {
 		}
 
 		if (PlaceMemoryManager.isBlockedFor(monster, levelValue, point.x(), point.z(), now)) {
+			return;
+		}
+		if (!DecisionRolls.roll(monster, DecisionRolls.BATTLE_LINES_START,
+				ConfigManager.config().get(ConfigOptions.BATTLE_LINES_START_CHANCE), now)) {
 			return;
 		}
 		state.active.put(id, new Active(monster, levelValue, ranged));

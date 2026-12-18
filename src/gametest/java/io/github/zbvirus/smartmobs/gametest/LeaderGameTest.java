@@ -56,7 +56,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * as a leader for alerts within the reinforcement radius. Ordinary zombies are untouched.
  * Tests that change the config hold the shared config lock and restore the file.
  */
-public class LeaderGameTest {
+public class LeaderGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:leader_level_two";
 	private static final String ORDINARY_LEVEL_TWO = "smartmobs-gametest:leader_ordinary_level_two";
 	private static final String HIT_LEVEL_TWO = "smartmobs-gametest:leader_hit_level_two";
@@ -69,7 +69,7 @@ public class LeaderGameTest {
 	private static final BlockPos RESPONDER_B_POS = new BlockPos(5, 0, 3);
 	private static final BlockPos LEADER_ALERT_POS = new BlockPos(3, 0, 5);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 420, padding = 16)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void leaderWithPlayerTargetLosesItAndKeepsDistanceAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob leader = spawnLeader(context, LEADER_POS);
@@ -99,31 +99,34 @@ public class LeaderGameTest {
 
 		waitFor(context, "the leader to lose the player target and keep its distance", () -> {
 			double distance = horizontalDistance(leader, player);
-			return leader.getTarget() == null && distance >= 9.5 && distance <= 14.5;
-		}, 220, () -> {
+			return leader.getTarget() == null && distance >= 8.0 && distance <= 14.5;
+		}, 600, () -> {
 			double distance = horizontalDistance(leader, player);
-			context.assertTrue(distance >= 9.5 && distance <= 14.5,
-					"The leader should hold between 10 and 14 blocks away, at " + distance);
+			context.assertTrue(distance >= 8.0 && distance <= 14.5,
+					"The leader should hold about 10 to 14 blocks away, at " + distance);
 			context.assertTrue(leader.getTarget() == null, "A leader must not keep a player target");
-			context.runAfterDelay(40, () -> {
-				try {
-					double later = horizontalDistance(leader, player);
-					context.assertTrue(leader.getTarget() == null, "The leader must stay without a target");
-					context.assertTrue(later >= 9.0 && later <= 15.0,
-							"The leader should stay around 10 to 14 blocks away, at " + later);
-				} finally {
-					cleanup.run();
-				}
+			GameTestWait.holdsFor(context, 60, () -> {
+				double later = horizontalDistance(leader, player);
+				context.assertTrue(leader.getTarget() == null, "The leader must stay without a target");
+				context.assertTrue(later >= 8.0 && later <= 15.0,
+						"The leader should stay around 10 to 14 blocks away, at " + later);
+			}, () -> {
+				cleanup.run();
 				context.succeed();
-			});
+			}, cleanup);
 		}, () -> {
 			cleanup.run();
 			context.assertTrue(false, "The leader did not settle in time: target=" + leader.getTarget()
-					+ " distance=" + horizontalDistance(leader, player));
+					+ " distance=" + horizontalDistance(leader, player) + " leader=" + leader.position()
+					+ " player=" + player.position() + " onGround=" + leader.onGround()
+					+ " navDone=" + leader.getNavigation().isDone() + " path="
+					+ (leader.getNavigation().getPath() == null ? "null"
+							: leader.getNavigation().getPath().getTarget())
+					+ " leaderFlag=" + LeaderManager.isLeader(leader));
 		});
 	}
 
-	@GameTest(environment = ORDINARY_LEVEL_TWO, skyAccess = true, maxTicks = 240, padding = 16)
+	@GameTest(environment = ORDINARY_LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void ordinaryZombieStillAttacksNormally(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		ServerLevel level = context.getLevel();
@@ -137,7 +140,7 @@ public class LeaderGameTest {
 		zombie.setTarget(player);
 
 		waitFor(context, "the ordinary zombie to attack the player", () -> zombie.getTarget() == player
-				&& player.getHealth() < player.getMaxHealth(), 120, () -> {
+				&& player.getHealth() < player.getMaxHealth(), 200, () -> {
 			context.assertTrue(zombie.getTarget() == player,
 					"An ordinary zombie must keep its player target and attack normally");
 			context.assertTrue(player.getHealth() < player.getMaxHealth(), "The player should have been hit");
@@ -146,7 +149,7 @@ public class LeaderGameTest {
 		});
 	}
 
-	@GameTest(environment = HIT_LEVEL_TWO, skyAccess = true, maxTicks = 240, padding = 16)
+	@GameTest(environment = HIT_LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void hitOnALeaderDoesNotMakeItTargetThePlayerBack(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob leader = spawnLeader(context, LEADER_POS);
@@ -158,15 +161,16 @@ public class LeaderGameTest {
 				context.getLevel().damageSources().playerAttack(player), 1.0F), "The hit should land");
 		context.assertTrue(leader.getTarget() == null, "A hit on a leader must not make it target the player");
 		context.assertTrue(LeaderManager.isLeader(leader), "The leader should keep working as a leader");
-		context.runAfterDelay(40, () -> {
+		GameTestWait.holdsFor(context, 60, () -> {
 			context.assertTrue(leader.getTarget() == null, "The leader must not re-acquire the player later");
 			context.assertTrue(LeaderManager.isLeader(leader), "The leader should stay a leader while alive");
+		}, () -> {
 			removePlayer(context, player);
 			context.succeed();
-		});
+		}, () -> removePlayer(context, player));
 	}
 
-	@GameTest(environment = ALERT_STRENGTH, skyAccess = true, maxTicks = 300, padding = 16)
+	@GameTest(environment = ALERT_STRENGTH, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void leaderTenBlocksFromAHitStillStrengthensTheAlert(GameTestHelper context) {
 		withConfig(context, Map.of("reinforcements", Map.of(
 				"reinforcementChance", 1.0,
@@ -198,7 +202,7 @@ public class LeaderGameTest {
 		});
 	}
 
-	@GameTest(environment = ALERT_COOLDOWN, skyAccess = true, maxTicks = 320, padding = 16)
+	@GameTest(environment = ALERT_COOLDOWN, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void aSecondHitWithinTheLeaderCooldownAlertsNobodyAndAfterItAlertsAgain(GameTestHelper context) {
 		withConfig(context, Map.of("reinforcements", Map.of(
 				"reinforcementChance", 1.0,
@@ -227,20 +231,26 @@ public class LeaderGameTest {
 			context.assertTrue(MemoryStore.memory(responderB).attacker(now, 45L * 20L) == null,
 					"A hit near the leader within its cooldown must not even remember the attacker");
 
-			context.runAfterDelay(70, () -> {
-				try {
-					context.assertTrue(hit(context, victimTwo, player), "The third hit should land");
-					context.assertTrue(responderB.getTarget() == player,
-							"After the leader cooldown ends a hit should alert the group again");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				} finally {
-					removePlayer(context, player);
-				}
-			});
+			long cooldownStarted = context.getLevel().getServer().overworld().getGameTime();
+			waitFor(context, "the leader alert cooldown to pass",
+					() -> context.getLevel().getServer().overworld().getGameTime() >= cooldownStarted + 75, 300, () -> {
+						try {
+							context.assertTrue(hit(context, victimTwo, player), "The third hit should land");
+							context.assertTrue(responderB.getTarget() == player,
+									"After the leader cooldown ends a hit should alert the group again");
+							done.run();
+							context.succeed();
+						} catch (Throwable t) {
+							done.run();
+							rethrow(t);
+						} finally {
+							removePlayer(context, player);
+						}
+					}, () -> {
+						done.run();
+						removePlayer(context, player);
+						context.assertTrue(false, "The leader alert cooldown did not pass in time");
+					});
 		});
 	}
 

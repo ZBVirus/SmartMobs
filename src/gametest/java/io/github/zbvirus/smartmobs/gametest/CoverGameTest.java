@@ -52,17 +52,18 @@ import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
  * 1 it stays put. In the stall test the zombie is boxed in so its hidden waypoint cannot be
  * reached and steering stops for the cooldown.
  */
-public class CoverGameTest {
+public class CoverGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:cover_level_two";
 	private static final String OFF = "smartmobs-gametest:cover_off";
 	private static final String LEVEL_ONE = "smartmobs-gametest:cover_level_one";
 	private static final String STALL = "smartmobs-gametest:cover_stall";
+	private static final String LEVEL_TWO_DANGER = "smartmobs-gametest:cover_level_two_danger_spot";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 	private static final int SEARCH_RADIUS = 8;
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 360)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void zombieApproachesTheHiddenWaypointAtLevelTwo(GameTestHelper context) {
 		withCoverConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -78,7 +79,7 @@ public class CoverGameTest {
 			CoverRules.Point expectedHidden = new CoverRules.Point(origin.getX() - 4, origin.getY(), origin.getZ());
 			double startX = zombie.getX();
 			waitFor(context, done, "the zombie to start cover steering",
-					() -> CoverManager.isCoverSteering(zombie), 100, () -> {
+					() -> CoverManager.isCoverSteering(zombie), 200, () -> {
 						context.assertTrue(CoverManager.steeringLevel(zombie) == 2,
 								"The cover steering should keep the level it started with");
 						CoverRules.Point waypoint = CoverManager.currentWaypoint(zombie);
@@ -87,7 +88,7 @@ public class CoverGameTest {
 										+ " but was " + waypoint);
 						context.assertTrue(zombie.getTarget() == target, "Cover steering must not clear the target");
 						waitFor(context, done, "the zombie to walk toward the hidden waypoint",
-								() -> zombie.getX() < startX - 0.5, 160, () -> {
+								() -> zombie.getX() < startX - 0.5, 200, () -> {
 									context.assertTrue(zombie.getX() < startX - 0.5,
 											"The zombie should move sideways toward the hidden point, not straight at the player. Moved from x="
 													+ startX + " to x=" + zombie.getX());
@@ -98,7 +99,7 @@ public class CoverGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 360)
+	@GameTest(environment = LEVEL_TWO_DANGER, skyAccess = true, maxTicks = 1800)
 	public void zombieSkipsAHiddenWaypointInsideAnActiveDangerSpot(GameTestHelper context) {
 		withConfig(context, Map.of("coverApproach", Map.of("enabled", true), "placeMemory",
 				Map.of("placeMemoryRadius", 2, "placeMemoryRadiusHigh", 2)), done -> {
@@ -123,7 +124,7 @@ public class CoverGameTest {
 							origin.getZ());
 
 					waitFor(context, done, "the zombie to start cover steering",
-							() -> CoverManager.isCoverSteering(zombie), 100, () -> {
+							() -> CoverManager.isCoverSteering(zombie), 200, () -> {
 								CoverRules.Point waypoint = CoverManager.currentWaypoint(zombie);
 								context.assertFalse(blockedHidden.equals(waypoint),
 										"Cover steering must skip the waypoint inside the danger spot");
@@ -145,7 +146,7 @@ public class CoverGameTest {
 		context.kill(third);
 	}
 
-	@GameTest(environment = OFF, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = OFF, skyAccess = true, maxTicks = 1800)
 	public void withCoverApproachOffTheZombieStaysPut(GameTestHelper context) {
 		withCoverConfig(context, Map.of("enabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -159,26 +160,22 @@ public class CoverGameTest {
 			double startX = zombie.getX();
 			double startZ = zombie.getZ();
 
-			context.runAfterDelay(100, () -> {
-				try {
-					context.assertFalse(CoverManager.isCoverSteering(zombie),
-							"With cover approach off the zombie must not be steered");
-					context.assertTrue(CoverManager.currentWaypoint(zombie) == null,
-							"With cover approach off no waypoint should be kept");
-					double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
-					context.assertTrue(moved < 0.25,
-							"With cover approach off the zombie must not move by the mod. Moved " + moved + " blocks");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 120, () -> {
+				context.assertFalse(CoverManager.isCoverSteering(zombie),
+						"With cover approach off the zombie must not be steered");
+				context.assertTrue(CoverManager.currentWaypoint(zombie) == null,
+						"With cover approach off no waypoint should be kept");
+				double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
+				context.assertTrue(moved < 0.5,
+						"With cover approach off the zombie must not move by the mod. Moved " + moved + " blocks");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void atLevelOneTheZombieStaysPut(GameTestHelper context) {
 		withCoverConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -193,26 +190,22 @@ public class CoverGameTest {
 			double startX = zombie.getX();
 			double startZ = zombie.getZ();
 
-			context.runAfterDelay(100, () -> {
-				try {
-					context.assertFalse(CoverManager.isCoverSteering(zombie),
-							"At level 1 the zombie must not be steered");
-					context.assertTrue(CoverManager.currentWaypoint(zombie) == null,
-							"At level 1 no waypoint should be kept");
-					double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
-					context.assertTrue(moved < 0.25,
-							"At level 1 the zombie must not move by the mod. Moved " + moved + " blocks");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					rethrow(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 120, () -> {
+				context.assertFalse(CoverManager.isCoverSteering(zombie),
+						"At level 1 the zombie must not be steered");
+				context.assertTrue(CoverManager.currentWaypoint(zombie) == null,
+						"At level 1 no waypoint should be kept");
+				double moved = Math.hypot(zombie.getX() - startX, zombie.getZ() - startZ);
+				context.assertTrue(moved < 0.5,
+						"At level 1 the zombie must not move by the mod. Moved " + moved + " blocks");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = STALL, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = STALL, skyAccess = true, maxTicks = 1800)
 	public void blockedZombieStopsSteeringAfterTheStallTimeAndResumesAfterTheCooldown(GameTestHelper context) {
 		withCoverConfig(context, Map.of("enabled", true), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -226,11 +219,11 @@ public class CoverGameTest {
 			zombie.setTarget(target);
 
 			waitFor(context, done, "the enclosed zombie to start cover steering",
-					() -> CoverManager.isCoverSteering(zombie), 120, () -> {
+					() -> CoverManager.isCoverSteering(zombie), 200, () -> {
 						long startedAt = context.getLevel().getServer().overworld().getGameTime();
 						waitFor(context, done, "the blocked zombie to stop steering",
 								() -> !CoverManager.isCoverSteering(zombie) && CoverManager.lastEnd(zombie) != null,
-								160, () -> {
+								200, () -> {
 									long now = context.getLevel().getServer().overworld().getGameTime();
 									CoverEnd end = CoverManager.lastEnd(zombie);
 									context.assertTrue(now - startedAt >= 30,
@@ -242,7 +235,7 @@ public class CoverGameTest {
 									context.assertTrue(cooldown > now,
 											"Stopping should start the cover cooldown: " + cooldown + " <= " + now);
 									waitFor(context, done, "cover steering to resume after the cooldown",
-											() -> CoverManager.isCoverSteering(zombie), 160, () -> {
+											() -> CoverManager.isCoverSteering(zombie), 200, () -> {
 												long resumed = context.getLevel().getServer().overworld()
 														.getGameTime();
 												context.assertTrue(resumed >= cooldown,

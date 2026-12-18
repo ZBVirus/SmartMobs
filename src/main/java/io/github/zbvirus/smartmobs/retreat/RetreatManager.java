@@ -31,6 +31,7 @@ import io.github.zbvirus.smartmobs.flee.HideSight;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
+import io.github.zbvirus.smartmobs.state.DecisionRolls;
 
 /**
  * Runs the retreat mechanic and its recovery extension (MECHANICS.md 3.3 and 4.5) on the
@@ -192,8 +193,11 @@ public final class RetreatManager {
 
 		int levelValue = MobDifficulty.level(mob);
 		double healthFraction = mob.getHealth() / mob.getMaxHealth();
-		if (!RetreatRules.canStart(tuning, false, attacker != null, typeId, healthFraction, levelValue, now,
-				record.nextRetreatStart)) {
+		boolean retreatStarts = RetreatRules.canStart(tuning, false, attacker != null, typeId, healthFraction, levelValue,
+				now, record.nextRetreatStart)
+				&& DecisionRolls.roll(mob, DecisionRolls.RETREAT_START,
+						config.get(ConfigOptions.RETREAT_CHANCE), now);
+		if (!retreatStarts) {
 			if (endedRecovery) {
 				// The recovery ended and no new retreat starts, so the retreat cooldown starts now.
 				record.nextRetreatStart = RecoverRules.nextRetreatStart(
@@ -303,7 +307,9 @@ public final class RetreatManager {
 						&& mob.level() instanceof ServerLevel level) {
 					String typeId = EntityType.getKey(mob.getType()).toString();
 					double healthFraction = mob.getHealth() / mob.getMaxHealth();
-					if (RecoverRules.canStart(recoverTuning, tuning, end, typeId, healthFraction, active.level())) {
+					if (RecoverRules.canStart(recoverTuning, tuning, end, typeId, healthFraction, active.level())
+							&& DecisionRolls.roll(mob, DecisionRolls.RECOVER_START,
+									config.get(ConfigOptions.RECOVER_START_CHANCE), now)) {
 						startRecovery(state, config, tuning, recoverTuning, active, mob, livingThreat, level, now);
 						startedRecovery = true;
 					}
