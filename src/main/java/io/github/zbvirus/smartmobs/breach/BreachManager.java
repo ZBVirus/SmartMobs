@@ -28,6 +28,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -234,7 +235,7 @@ public final class BreachManager {
 
 			if (active.phase == BreachRules.OrderPhase.FUSE) {
 				BreachRules.OrderStep step = BreachRules.nextStep(active.phase, tuning.enabled(), alive, inLevel, true,
-						true, 0.0);
+						true, true, 0.0);
 				if (step == BreachRules.OrderStep.STOP) {
 					endOrder(state, id, active, true);
 				}
@@ -242,6 +243,7 @@ public final class BreachManager {
 			}
 
 			ServerLevel level = (ServerLevel) creeper.level();
+			boolean mobGriefing = level.getGameRules().get(GameRules.MOB_GRIEFING);
 			LivingEntity rawTarget = creeper.getTarget();
 			boolean hasTarget = rawTarget instanceof Player player && validTarget(creeper, player)
 					&& player.getUUID().equals(active.targetId);
@@ -257,8 +259,9 @@ public final class BreachManager {
 					: Optional.empty();
 			boolean conditions = hasTarget && targetResolved && leaderNearby && groupSize >= tuning.minGroup()
 					&& !otherSteering(creeper, now);
-			BreachRules.OrderStep step = BreachRules.nextStep(active.phase, tuning.enabled(), alive, inLevel, conditions,
-					obstacle.isPresent(), obstacle.isPresent() ? obstacle.get().distance() : Double.POSITIVE_INFINITY);
+			BreachRules.OrderStep step = BreachRules.nextStep(active.phase, tuning.enabled(), alive, inLevel,
+					mobGriefing, conditions, obstacle.isPresent(),
+					obstacle.isPresent() ? obstacle.get().distance() : Double.POSITIVE_INFINITY);
 			switch (step) {
 				case STOP -> endOrder(state, id, active, active.phase == BreachRules.OrderPhase.APPROACH);
 				case APPROACH -> {
@@ -308,8 +311,9 @@ public final class BreachManager {
 			int groupSize = countGroup(level, creeper, player, levelValue, tuning);
 			Optional<Obstacle> obstacle = findObstacle(level, creeper, playerTarget.point().get(), playerTarget.feet(),
 					levelValue, tuning);
+			boolean mobGriefing = level.getGameRules().get(GameRules.MOB_GRIEFING);
 			if (!BreachRules.canStart(tuning, levelValue, typeId, false, leaderNearby, groupSize, true, true,
-					obstacle.isPresent(), otherSteering)) {
+					obstacle.isPresent(), otherSteering, mobGriefing)) {
 				continue;
 			}
 			Active active = new Active(creeper, player.getUUID(), levelValue);

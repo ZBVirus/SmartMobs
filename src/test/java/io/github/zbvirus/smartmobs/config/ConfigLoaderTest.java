@@ -471,7 +471,8 @@ class ConfigLoaderTest {
 				    "maxReinforcementsNoLeader": 2,
 				    "leaderChance": 0.05,
 				    "leaderChanceMax": 0.3,
-				    "mixedGroupsFromStage": 3
+				    "mixedGroupsFromStage": 3,
+				    "leaderAlertCooldownTicks": 100
 				  },
 				  "retreat": {
 				    "enabled": true,
@@ -753,6 +754,15 @@ class ConfigLoaderTest {
 				    "breachQueryRadius": 24,
 				    "maxAffectedCreepers": 8,
 				    "breachLastSeenSeconds": 30
+				  },
+				  "leader": {
+				    "enabled": true,
+				    "leaderKeepDistance": 10,
+				    "leaderFollowBand": 4,
+				    "leaderSpeed": 1.0,
+				    "leaderCheckTicks": 20,
+				    "leaderQueryRadius": 32,
+				    "maxAffectedLeaders": 8
 				  }
 				}
 				""", text);
@@ -769,7 +779,7 @@ class ConfigLoaderTest {
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
 				"sunShelter", "safePathing", "threat", "kiting", "ambush", "coverApproach", "flank", "packHunt", "dodge",
-				"breach"),
+				"breach", "leader"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));
@@ -813,6 +823,9 @@ class ConfigLoaderTest {
 		assertEquals(3, defaults.get(ConfigOptions.MIXED_GROUPS_FROM_STAGE));
 		assertEquals(1, ConfigOptions.MIXED_GROUPS_FROM_STAGE.min());
 		assertEquals(4, ConfigOptions.MIXED_GROUPS_FROM_STAGE.max());
+		assertEquals(100, defaults.get(ConfigOptions.LEADER_ALERT_COOLDOWN_TICKS));
+		assertEquals(1, ConfigOptions.LEADER_ALERT_COOLDOWN_TICKS.min());
+		assertEquals(1200, ConfigOptions.LEADER_ALERT_COOLDOWN_TICKS.max());
 
 		assertEquals("reinforcements", ConfigOptions.REINFORCEMENT_RADIUS.group());
 		assertEquals("reinforcementRadius", ConfigOptions.REINFORCEMENT_RADIUS.key());

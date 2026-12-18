@@ -64,7 +64,7 @@ public class BattleLinesGameTest {
 	private static final BlockPos SKELETON_POS = new BlockPos(6, 0, 5);
 	private static final BlockPos LEADER_POS = new BlockPos(1, 0, 1);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300, padding = 16)
 	public void skeletonHoldsBehindTheLineAndZombiesGroupAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -155,7 +155,7 @@ public class BattleLinesGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 200, padding = 16)
 	public void levelOneTheGroupIsNotMovedByTheMod(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -189,7 +189,7 @@ public class BattleLinesGameTest {
 		});
 	}
 
-	@GameTest(environment = COHESION_OFF, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = COHESION_OFF, skyAccess = true, maxTicks = 300, padding = 16)
 	public void meleeCohesionOffLeavesTheZombiesUngrouped(GameTestHelper context) {
 		withBattleLinesConfig(context, Map.of("meleeCohesionEnabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);

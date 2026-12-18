@@ -1,6 +1,7 @@
 package io.github.zbvirus.smartmobs.reinforcements;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,17 +19,13 @@ import org.junit.jupiter.api.Test;
  */
 class ReinforcementsRulesTest {
 	private static final ReinforcementsTuning TUNING = tuning(0, 1);
-	private static final ReinforcementsTuning DISABLED = new ReinforcementsTuning(false, 16, 0.75, 6, 0.9, 8, 1.0, 12,
-			0.5, 2, List.of(2, 3), 0.05, 0.30, 3,
-			List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), 0, 1);
+	private static final ReinforcementsTuning DISABLED = new ReinforcementsTuning(false, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3, List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), 0, 1, 100);
 	private static final UUID A = UUID.fromString("00000000-0000-0000-0000-000000000001");
 	private static final UUID B = UUID.fromString("00000000-0000-0000-0000-000000000002");
 	private static final UUID C = UUID.fromString("00000000-0000-0000-0000-000000000003");
 
 	private static ReinforcementsTuning tuning(long ageStep, int worldStage) {
-		return new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3,
-				List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), ageStep,
-				worldStage);
+		return new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3, List.of("minecraft:wither", "minecraft:warden", "minecraft:zombified_piglin"), List.of(1, 3), ageStep, worldStage, 100);
 	}
 
 	private static AlertCandidate candidate(UUID id, boolean sameType, double distance) {
@@ -60,8 +57,7 @@ class ReinforcementsRulesTest {
 
 	@Test
 	void theStepsFollowTheConfiguredLevels() {
-		ReinforcementsTuning later = new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(3, 4),
-				0.05, 0.30, 3, List.of(), List.of(2, 4), 0, 1);
+		ReinforcementsTuning later = new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(3, 4), 0.05, 0.30, 3, List.of(), List.of(2, 4), 0, 1, 100);
 
 		assertEquals(0, ReinforcementsRules.alertLevelForHit(2, "minecraft:zombie", true, false, later));
 		assertEquals(3, ReinforcementsRules.alertLevelForHit(3, "minecraft:zombie", true, false, later));
@@ -202,8 +198,7 @@ class ReinforcementsRulesTest {
 		assertTrue(tuning(2, 3).mixedGroupsActive());
 		assertTrue(tuning(3, 4).mixedGroupsActive());
 		assertTrue(tuning(0, 4).mixedGroupsActive(), "world stage 4 is past the default stage 3");
-		assertFalse(new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 4,
-				List.of(), List.of(1, 3), 0, 3).mixedGroupsActive(), "the configured stage 4 waits for stage 4");
+		assertFalse(new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0, 12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 4, List.of(), List.of(1, 3), 0, 3, 100).mixedGroupsActive(), "the configured stage 4 waits for stage 4");
 	}
 
 	@Test
@@ -212,6 +207,28 @@ class ReinforcementsRulesTest {
 		assertFalse(ReinforcementsRules.targetsOnAlert(true, true, true), "a mob with a target only remembers");
 		assertFalse(ReinforcementsRules.targetsOnAlert(false, false, true), "an invalid attacker is not targeted");
 		assertFalse(ReinforcementsRules.targetsOnAlert(false, true, false), "line of sight is required to target");
+	}
+
+
+	@Test
+	void theLeaderAlertCooldownGateBlocksUntilItsEnd() {
+		long nextAllowed = ReinforcementsRules.nextLeaderAlertTime(100, 100);
+
+		assertEquals(200, nextAllowed);
+		assertTrue(ReinforcementsRules.leaderMayAlert(100, 100), "the leader may alert at its allowed time");
+		assertFalse(ReinforcementsRules.leaderMayAlert(199, nextAllowed),
+				"the leader may not alert one tick before the cooldown ends");
+		assertTrue(ReinforcementsRules.leaderMayAlert(200, nextAllowed), "the cooldown ends at the stored time");
+		assertTrue(ReinforcementsRules.leaderMayAlert(201, nextAllowed));
+		assertFalse(ReinforcementsRules.leaderMayAlert(100, nextAllowed), "a hit inside the cooldown alerts nobody");
+	}
+
+	@Test
+	void tuningRejectsALeaderAlertCooldownOutsideItsRange() {
+		assertThrows(IllegalArgumentException.class, () -> new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0,
+				12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3, List.of(), List.of(1, 3), 0, 1, 0));
+		assertThrows(IllegalArgumentException.class, () -> new ReinforcementsTuning(true, 16, 0.75, 6, 0.9, 8, 1.0,
+				12, 0.5, 2, List.of(2, 3), 0.05, 0.30, 3, List.of(), List.of(1, 3), 0, 1, 1201));
 	}
 
 	/** A random that keeps the candidate order and returns the given rolls in order. */

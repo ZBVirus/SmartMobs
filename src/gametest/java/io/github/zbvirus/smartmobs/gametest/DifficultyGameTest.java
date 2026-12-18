@@ -155,32 +155,43 @@ public class DifficultyGameTest {
 	}
 
 	@GameTest(environment = DAY_100, skyAccess = true, maxTicks = 100)
-	public void worldStageFollowsTheConfig(GameTestHelper context) throws IOException {
-		Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
-		Mob mob = spawnCow(context);
-		String original;
-		try {
-			original = Files.readString(file, StandardCharsets.UTF_8);
-		} catch (IOException e) {
-			throw new IllegalStateException("The config file could not be read", e);
-		}
-
-		try {
-			setClock(context, mob, DAY_100_NOON);
-			assertStageForDays(context, mob, file, "[101, 102, 103]", 1, "the world has not reached stage 2");
-			assertStageForDays(context, mob, file, "[100, 101, 102]", 2, "day 100 is the first day of stage 2");
-			assertStageForDays(context, mob, file, "[50, 100, 150]", 3, "day 100 is the first day of stage 3");
-			assertStageForDays(context, mob, file, "[8, 24, 48]", 4, "the default days");
-		} finally {
+	public void worldStageFollowsTheConfig(GameTestHelper context) {
+		ConfigTestLock.acquire(context, () -> {
+			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
+			Mob mob = spawnCow(context);
+			String original;
 			try {
-				Files.writeString(file, original, StandardCharsets.UTF_8);
-				reloadConfig(context);
+				original = Files.readString(file, StandardCharsets.UTF_8);
 			} catch (IOException e) {
-				throw new IllegalStateException("The config file could not be restored", e);
+				ConfigTestLock.release();
+				throw new IllegalStateException("The config file could not be read", e);
 			}
-		}
 
-		context.succeed();
+			try {
+				try {
+					setClock(context, mob, DAY_100_NOON);
+					assertStageForDays(context, mob, file, "[101, 102, 103]", 1, "the world has not reached stage 2");
+					assertStageForDays(context, mob, file, "[100, 101, 102]", 2, "day 100 is the first day of stage 2");
+					assertStageForDays(context, mob, file, "[50, 100, 150]", 3, "day 100 is the first day of stage 3");
+					assertStageForDays(context, mob, file, "[8, 24, 48]", 4, "the default days");
+				} catch (IOException e) {
+					throw new RuntimeException(e);
+				}
+			} finally {
+				try {
+					try {
+						Files.writeString(file, original, StandardCharsets.UTF_8);
+					} catch (IOException e) {
+						throw new RuntimeException(e);
+					}
+					reloadConfig(context);
+				} finally {
+					ConfigTestLock.release();
+				}
+			}
+
+			context.succeed();
+		});
 	}
 
 	/** Runs the reload command of the server console and checks that it reported no correction. */

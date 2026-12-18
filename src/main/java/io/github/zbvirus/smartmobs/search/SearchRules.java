@@ -30,12 +30,15 @@ public final class SearchRules {
 
 	/**
 	 * Whether a monster that has lost its target starts a search: the mechanic is on, the
-	 * type is not skipped, the mob is not retreating, the mob has no target, its pressure
-	 * level is at the first search step or higher, and the last-seen position is still fresh.
+	 * type is not skipped, the mob is not retreating, backing off under strength in numbers
+	 * or cautious (hesitating or backing off) under threat assessment, the mob has no
+	 * target, its pressure level is at the first search step or higher, and the last-seen
+	 * position is still fresh.
 	 */
 	public static boolean canStart(SearchTuning tuning, int level, String entityTypeId, boolean hasTarget,
-			boolean lastSeenFresh, boolean retreating) {
-		if (!tuning.enabled() || tuning.isSkipped(entityTypeId) || hasTarget || retreating || !lastSeenFresh) {
+			boolean lastSeenFresh, boolean retreating, boolean numbersBackoff, boolean threatCautious) {
+		if (!tuning.enabled() || tuning.isSkipped(entityTypeId) || hasTarget || retreating || numbersBackoff
+				|| threatCautious || !lastSeenFresh) {
 			return false;
 		}
 

@@ -74,6 +74,8 @@ public final class ConfigOptions {
 			0.30, 0.0, 1.0);
 	public static final ConfigOption.Int MIXED_GROUPS_FROM_STAGE = new ConfigOption.Int("reinforcements",
 			"mixedGroupsFromStage", 3, 1, 4);
+	public static final ConfigOption.Int LEADER_ALERT_COOLDOWN_TICKS = new ConfigOption.Int("reinforcements",
+			"leaderAlertCooldownTicks", 100, 1, 1200);
 	public static final ConfigOption.Bool RETREAT_ENABLED = new ConfigOption.Bool("retreat", "enabled", true);
 	public static final ConfigOption.Bool RETREAT_TRY_TO_HIDE = new ConfigOption.Bool("retreat", "tryToHide", true);
 	public static final ConfigOption.Decimal RETREAT_HEALTH_FRACTION = new ConfigOption.Decimal("retreat", "retreatHealthFraction",
@@ -474,6 +476,20 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int BREACH_LAST_SEEN_SECONDS = new ConfigOption.Int("breach",
 			"breachLastSeenSeconds", 30, 1, 300);
 
+	public static final ConfigOption.Bool LEADER_ENABLED = new ConfigOption.Bool("leader", "enabled", true);
+	public static final ConfigOption.Int LEADER_KEEP_DISTANCE = new ConfigOption.Int("leader", "leaderKeepDistance", 10, 3,
+			32);
+	public static final ConfigOption.Int LEADER_FOLLOW_BAND = new ConfigOption.Int("leader", "leaderFollowBand", 4, 1,
+			16);
+	public static final ConfigOption.Decimal LEADER_SPEED = new ConfigOption.Decimal("leader", "leaderSpeed", 1.0, 0.5,
+			3.0);
+	public static final ConfigOption.Int LEADER_CHECK_TICKS = new ConfigOption.Int("leader", "leaderCheckTicks", 20, 2,
+			200);
+	public static final ConfigOption.Int LEADER_QUERY_RADIUS = new ConfigOption.Int("leader", "leaderQueryRadius", 32, 1,
+			64);
+	public static final ConfigOption.Int MAX_AFFECTED_LEADERS = new ConfigOption.Int("leader", "maxAffectedLeaders", 8, 1,
+			128);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS)
@@ -486,7 +502,7 @@ public final class ConfigOptions {
 			.add(REINFORCEMENTS_ENABLED, REINFORCEMENT_RADIUS, REINFORCEMENT_CHANCE, MAX_REINFORCEMENTS,
 					REINFORCEMENTS_LEVELS, REINFORCEMENT_CHANCE_HIGH, MAX_REINFORCEMENTS_HIGH, REINFORCEMENT_CHANCE_MAX,
 					MAX_REINFORCEMENTS_MAX, REINFORCEMENT_CHANCE_NO_LEADER, MAX_REINFORCEMENTS_NO_LEADER, LEADER_CHANCE,
-					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE)
+					LEADER_CHANCE_MAX, MIXED_GROUPS_FROM_STAGE, LEADER_ALERT_COOLDOWN_TICKS)
 			.group("retreat")
 			.add(RETREAT_ENABLED, RETREAT_TRY_TO_HIDE, RETREAT_HEALTH_FRACTION, RETREAT_DURATION_TICKS, RETREAT_COOLDOWN_TICKS,
 					RETREAT_COOLDOWN_TICKS_HIGH, RETREAT_LEVELS, RETREAT_DISTANCE, RETREAT_SPEED, RETREAT_GIVE_UP_DISTANCE,
@@ -573,6 +589,9 @@ public final class ConfigOptions {
 					BREACH_RADIUS, BREACH_RADIUS_HIGH, BREACH_MAX_BLAST_RESISTANCE, BREACH_MAX_BLAST_RESISTANCE_HIGH,
 					BREACH_SPEED, BREACH_LEVELS, BREACH_CHECK_TICKS, BREACH_QUERY_RADIUS, BREACH_MAX_AFFECTED_CREEPERS,
 					BREACH_LAST_SEEN_SECONDS)
+			.group("leader")
+			.add(LEADER_ENABLED, LEADER_KEEP_DISTANCE, LEADER_FOLLOW_BAND, LEADER_SPEED, LEADER_CHECK_TICKS,
+					LEADER_QUERY_RADIUS, MAX_AFFECTED_LEADERS)
 			.build();
 
 	private ConfigOptions() {

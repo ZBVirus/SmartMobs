@@ -6,7 +6,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,7 +38,29 @@ import io.github.zbvirus.smartmobs.revenge.RevengeManager;
  * alerted mob never alerts others itself, so there is no chain reaction.
  */
 public final class ReinforcementsManager {
+	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
+	private static final Binding BINDING = new Binding();
+
 	private ReinforcementsManager() {
+	}
+
+	/** Registers the entity unload, death and server stop hooks for the per-leader alert cooldown. */
+	public static void init() {
+		if (INITIALISED.compareAndSet(false, true)) {
+			ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+				MinecraftServer server = level.getServer();
+				if (server != null) {
+					BINDING.remove(server, entity.getUUID());
+				}
+			});
+			ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+				MinecraftServer server = entity.level().getServer();
+				if (server != null) {
+					BINDING.remove(server, entity.getUUID());
+				}
+			});
+			ServerLifecycleEvents.SERVER_STOPPED.register(BINDING::drop);
+		}
 	}
 
 	/**
@@ -98,6 +125,13 @@ public final class ReinforcementsManager {
 			return;
 		}
 
+		Mob leader = monster ? findLeader(victim, victimIsLeader, leaderCandidates, byId, tuning) : null;
+		ServerState state = BINDING.state(levelObject.getServer());
+		if (leader != null && !ReinforcementsRules.leaderMayAlert(now,
+				state.leaderAlertAllowedAt.getOrDefault(leader.getUUID(), 0L))) {
+			return;
+		}
+
 		UUID attackerId = attacker.getUUID();
 		List<AlertCandidate> chosen = ReinforcementsRules.chooseResponders(responderCandidates, alertLevel, monster,
 				leaderPresent, tuning.mixedGroupsActive(), tuning,
@@ -120,18 +154,55 @@ public final class ReinforcementsManager {
 				alertedMonsters++;
 				memory.rememberLastSeen(attacker.blockPosition(), now);
 				RevengeManager.registerAlertedGrudge(mate, alertLevel, ageStep);
-				boolean valid = RevengeManager.attackerValid(mate, attacker);
-				boolean visible = mate.hasLineOfSight(attacker);
-				if (ReinforcementsRules.targetsOnAlert(mate.getTarget() != null, valid, visible)) {
-					mate.setTarget(attacker);
+				if (LeaderManager.isLeader(mate)) {
+					mate.setTarget(null);
+				} else {
+					boolean valid = RevengeManager.attackerValid(mate, attacker);
+					boolean visible = mate.hasLineOfSight(attacker);
+					if (ReinforcementsRules.targetsOnAlert(mate.getTarget() != null, valid, visible)) {
+						mate.setTarget(attacker);
+					}
 				}
 			}
 		}
 
 		if (alertedMonsters > 0) {
-			Mob leader = findLeader(victim, victimIsLeader, leaderCandidates, byId, tuning);
+			if (leader != null) {
+				state.leaderAlertAllowedAt.put(leader.getUUID(),
+						ReinforcementsRules.nextLeaderAlertTime(now, tuning.leaderAlertCooldownTicks()));
+			}
 			if (AlarmSoundRules.leaderSpeaks(alertedMonsters > 0, leader != null)) {
 				AlarmSounds.play(leader, now);
+			}
+		}
+	}
+
+	private static final class ServerState {
+		private final Map<UUID, Long> leaderAlertAllowedAt = new HashMap<>();
+	}
+
+	private static final class Binding {
+		private MinecraftServer server;
+		private ServerState state = new ServerState();
+
+		ServerState state(MinecraftServer server) {
+			if (server != this.server) {
+				this.server = server;
+				this.state = new ServerState();
+			}
+			return state;
+		}
+
+		void remove(MinecraftServer server, UUID id) {
+			if (server == this.server) {
+				state.leaderAlertAllowedAt.remove(id);
+			}
+		}
+
+		void drop(MinecraftServer server) {
+			if (server == this.server) {
+				this.server = null;
+				this.state = new ServerState();
 			}
 		}
 	}

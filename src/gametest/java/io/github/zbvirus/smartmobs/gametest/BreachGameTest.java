@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 
 import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
@@ -48,6 +49,7 @@ public class BreachGameTest {
 	private static final String LEVEL_ONE = "smartmobs-gametest:breach_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:breach_no_leader";
 	private static final String OBSIDIAN = "smartmobs-gametest:breach_obsidian";
+	private static final String NO_GRIEFING = "smartmobs-gametest:breach_no_griefing";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos CREEPER_POS = new BlockPos(1, 0, 3);
@@ -56,7 +58,7 @@ public class BreachGameTest {
 	private static final BlockPos LEADER_POS = new BlockPos(7, 0, 6);
 	private static final BlockPos WALL_LOWER = new BlockPos(4, 0, 3);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 500)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 500)
 	public void withLeaderAndGroupCreeperBreachesWoodenWallAtLevelTwo(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -122,7 +124,7 @@ public class BreachGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 320)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 320)
 	public void levelOneNothingBreachesAndTheWallStands(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, NOON_OF_DAY);
@@ -154,7 +156,43 @@ public class BreachGameTest {
 		});
 	}
 
-	@GameTest(environment = OBSIDIAN, skyAccess = true, maxTicks = 320)
+	@GameTest(environment = NO_GRIEFING, skyAccess = true, padding = 16, maxTicks = 320)
+	public void withMobGriefingOffNothingBreachesAndTheWallStands(GameTestHelper context) {
+		withBreachTest(context, done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
+			ServerLevel level = context.getLevel();
+			MinecraftServer server = level.getServer();
+			level.getGameRules().set(GameRules.MOB_GRIEFING, false, server);
+			buildArena(context, Blocks.OAK_PLANKS);
+			Creeper creeper = spawnCreeper(context);
+			context.assertTrue(MobDifficulty.level(creeper) == 2, "Midnight of the first day should be level 2, not "
+					+ MobDifficulty.level(creeper));
+			Player target = spawnTarget(context, creeper);
+			creeper.setTarget(target);
+			spawnGroup(context, target);
+			spawnLeader(context);
+			BlockPos wall = context.absolutePos(WALL_LOWER);
+
+			context.runAfterDelay(120, () -> {
+				level.getGameRules().set(GameRules.MOB_GRIEFING, true, server);
+				try {
+					context.assertFalse(BreachManager.isBreaching(creeper),
+							"With mobGriefing off the creeper must not be breaching");
+					context.assertFalse(creeper.isIgnited(),
+							"With mobGriefing off the creeper must not light its fuse");
+					context.assertTrue(level.getBlockState(wall).is(Blocks.OAK_PLANKS),
+							"With mobGriefing off the wooden wall must stand");
+					done.run();
+					context.succeed();
+				} catch (Throwable t) {
+					done.run();
+					rethrow(t);
+				}
+			});
+		});
+	}
+
+	@GameTest(environment = OBSIDIAN, skyAccess = true, padding = 16, maxTicks = 320)
 	public void anObsidianWallIsNotAttacked(GameTestHelper context) {
 		withBreachTest(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);

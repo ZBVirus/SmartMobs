@@ -35,7 +35,8 @@
       "io.github.zbvirus.smartmobs.gametest.PackHuntGameTest",
       "io.github.zbvirus.smartmobs.gametest.CoverGameTest",
       "io.github.zbvirus.smartmobs.gametest.DodgeGameTest",
-      "io.github.zbvirus.smartmobs.gametest.BreachGameTest"
+      "io.github.zbvirus.smartmobs.gametest.BreachGameTest",
+      "io.github.zbvirus.smartmobs.gametest.LeaderGameTest"
     ]
   },
   "depends": {

@@ -33,6 +33,7 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.patrol.PatrolManager;
 import io.github.zbvirus.smartmobs.place.PlaceMemoryManager;
+import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
 import io.github.zbvirus.smartmobs.reinforcements.ReinforcementsManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.threat.ThreatManager;
@@ -122,6 +123,11 @@ public final class RevengeManager {
 
 		memory.setGrudgeLevel(grudgeLevel);
 		memory.setGrudgeAgeStep(ageStep);
+		boolean leader = LeaderManager.isLeader(mob);
+		if (leader) {
+			// A leader commands from a distance and never fights like an ordinary zombie.
+			mob.setTarget(null);
+		}
 		if (grudgeLevel <= 0) {
 			state.grudges.remove(id);
 		} else {
@@ -131,7 +137,7 @@ public final class RevengeManager {
 			// A retreat keeps the target cleared, but a new hit during recovery restarts the normal
 			// reaction at once, including setting the attacker as a target when no new retreat starts.
 			boolean heldByRetreat = RetreatManager.isRetreating(mob) && !RetreatManager.isRecovering(mob);
-			if (!heldByRetreat && !ChaseManager.isGivingUp(mob, now)
+			if (!leader && !heldByRetreat && !ChaseManager.isGivingUp(mob, now)
 					&& RevengeRules.targetsOnHit(grudgeLevel, hasTarget, attackerValid, visible, tuning)) {
 				mob.setTarget(attacker);
 			}
@@ -228,11 +234,12 @@ public final class RevengeManager {
 			// detouring around a remembered danger spot, is hesitating, is moving under cover or is still in the
 			// cooldown of a chase it gave up is left alone; revenge only re-acquires when there is no target.
 			// isRetreating covers the recovery state too.
-			if (mob.getTarget() != null || RetreatManager.isRetreating(mob) || PatrolManager.isPatrolling(mob)
-					|| ChaseManager.isGivingUp(mob, now) || NumbersManager.isBackingOff(mob)
-					|| PlaceMemoryManager.isDetouring(mob) || ThreatManager.isHesitating(mob)
-					|| ThreatManager.isBackingOff(mob) || AmbushManager.isStalking(mob)
-					|| CoverManager.isCoverSteering(mob) || NumbersManager.isWaiting(mob)) {
+			if (mob.getTarget() != null || LeaderManager.isLeader(mob) || RetreatManager.isRetreating(mob)
+					|| PatrolManager.isPatrolling(mob) || ChaseManager.isGivingUp(mob, now)
+					|| NumbersManager.isBackingOff(mob) || PlaceMemoryManager.isDetouring(mob)
+					|| ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob)
+					|| AmbushManager.isStalking(mob) || CoverManager.isCoverSteering(mob)
+					|| NumbersManager.isWaiting(mob)) {
 				continue;
 			}
 
