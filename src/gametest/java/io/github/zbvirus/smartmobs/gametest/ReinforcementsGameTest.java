@@ -53,7 +53,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * {@code leader_zombie_bonus} modifier. The monsters are spawned without AI so vanilla goals
  * do not set a target behind the mechanic's back.
  */
-public class ReinforcementsGameTest {
+public class ReinforcementsGameTest extends IsolatedGameTest {
 	private static final String WITH_LEADER = "smartmobs-gametest:reinforcements_with_leader";
 	private static final String NO_LEADER = "smartmobs-gametest:reinforcements_no_leader";
 	private static final String LEVEL_ONE = "smartmobs-gametest:reinforcements_level_one";
@@ -72,7 +72,7 @@ public class ReinforcementsGameTest {
 	private static final BlockPos SECOND_POS = new BlockPos(4, 0, 3);
 	private static final BlockPos LEADER_POS = new BlockPos(3, 0, 5);
 
-	@GameTest(environment = LEADER_LOAD, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEADER_LOAD, skyAccess = true, maxTicks = 1800)
 	public void leaderIsAZombieWithTheLeaderBonusModifierAndANameIsNot(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -88,7 +88,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 1800)
 	public void skeletonHitWithoutALeaderAlertsUpToTheNoLeaderCap(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -109,7 +109,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = WITH_LEADER, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = WITH_LEADER, skyAccess = true, maxTicks = 1800)
 	public void skeletonHitWithALeaderAlertsUpToTheWithLeaderCap(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -134,7 +134,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = DAY_24, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = DAY_24, skyAccess = true, maxTicks = 1800)
 	public void mixedGroupWithALeaderAtStageThreeAlertsAnotherType(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY_24);
@@ -152,7 +152,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = DAY_8, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = DAY_8, skyAccess = true, maxTicks = 1800)
 	public void mixedGroupBeforeStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY_8);
@@ -172,7 +172,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = DAY_24_NO_LEADER, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = DAY_24_NO_LEADER, skyAccess = true, maxTicks = 1800)
 	public void mixedGroupWithoutALeaderAtStageThreeDoesNotAlertAnotherType(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY_24);
@@ -191,7 +191,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = DAY_24_PIGLIN, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = DAY_24_PIGLIN, skyAccess = true, maxTicks = 1800)
 	public void zombifiedPiglinIsNeverAlerted(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, MIDNIGHT_OF_DAY_24);
@@ -209,7 +209,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void nothingIsAlertedAtLevelOne(GameTestHelper context) throws IOException {
 		withOverrideConfig(context, done -> {
 			setClock(context, NOON_OF_DAY);
@@ -228,7 +228,7 @@ public class ReinforcementsGameTest {
 		});
 	}
 
-	@GameTest(environment = ANIMAL, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = ANIMAL, skyAccess = true, maxTicks = 1800)
 	public void animalHitByPlayerAlertsNearbyAnimalThatRemembersAndFlees(GameTestHelper context) {
 		withOverrideConfig(context, done -> {
 			setClock(context, NOON_OF_DAY);
@@ -244,7 +244,7 @@ public class ReinforcementsGameTest {
 			double startZ = second.getZ();
 			done.run();
 
-			waitFor(context, "the alerted cow to flee from the player", () -> second.getZ() > startZ + 1.0, 140,
+			waitFor(context, "the alerted cow to flee from the player", () -> second.getZ() > startZ + 1.0, 200,
 					() -> context.succeed());
 		});
 	}

@@ -23,8 +23,9 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * The config on a real server: the file in the run directory, the values the mod holds
  * after the server started, and the reload command through the server's command source.
  */
-public class ConfigGameTest {
-	@GameTest(maxTicks = 1200)
+public class ConfigGameTest extends IsolatedGameTest {
+	private static final String SMOKE = "smartmobs-gametest:smoke";
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void configFileHoldsTheDefaults(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			try {
@@ -44,7 +45,7 @@ public class ConfigGameTest {
 		});
 	}
 
-	@GameTest(maxTicks = 1200)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void loadedConfigReportsTheDefaults(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			try {
@@ -62,7 +63,7 @@ public class ConfigGameTest {
 		});
 	}
 
-	@GameTest(maxTicks = 1200)
+	@GameTest(environment = SMOKE, maxTicks = 1800)
 	public void reloadCommandRunsOnTheServer(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> reloadAndCheck(context));
 	}

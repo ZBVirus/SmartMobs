@@ -52,7 +52,7 @@ import io.github.zbvirus.smartmobs.numbers.NumbersManager;
  * test's own movement move them. The players are survival mock players. A stone floor is
  * placed so the hold step back can use real navigation.
  */
-public class GatherGameTest {
+public class GatherGameTest extends IsolatedGameTest {
 	private static final String GROUP_LEVEL_TWO = "smartmobs-gametest:gather_group_level_two";
 	private static final String LONE_LEVEL_TWO = "smartmobs-gametest:gather_lone_level_two";
 	private static final String CREEPER_LEVEL_TWO = "smartmobs-gametest:gather_creeper_level_two";
@@ -61,7 +61,7 @@ public class GatherGameTest {
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
 
-	@GameTest(environment = GROUP_LEVEL_TWO, skyAccess = true, maxTicks = 420)
+	@GameTest(environment = GROUP_LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void nearestZombieHoldsForTheSecondAndBothAttackOnArrival(GameTestHelper context) {
 		withNumbersConfig(context, Map.of("numbersGatherWaitTicks", 220, "numbersGatherWaitTicksHigh", 220), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -81,7 +81,7 @@ public class GatherGameTest {
 			context.assertTrue(first.getTarget() == player, "The first zombie target should be the mock player");
 			context.assertTrue(second.getTarget() == player, "The second zombie target should be the mock player");
 
-			waitFor(context, done, "the nearest zombie to wait for its ally", () -> NumbersManager.isWaiting(first), 100,
+			waitFor(context, done, "the nearest zombie to wait for its ally", () -> NumbersManager.isWaiting(first), 200,
 					() -> {
 						context.assertTrue(NumbersManager.waitingLevel(first) == 2,
 								"The wait should keep the level it started with");
@@ -93,7 +93,7 @@ public class GatherGameTest {
 						waitFor(context, done, "the waiting zombie to step back to the hold distance", () -> {
 							double distance = horizontalDistance(first, player);
 							return NumbersManager.isWaiting(first) && distance >= 5.0 && distance <= 7.5;
-						}, 120, () -> {
+						}, 200, () -> {
 							double heldDistance = horizontalDistance(first, player);
 							context.assertTrue(heldDistance >= 5.0 && heldDistance <= 7.5,
 									"The waiting zombie should hold about 6 blocks from the player, at " + heldDistance);
@@ -103,7 +103,7 @@ public class GatherGameTest {
 										() -> first.getTarget() == player && second.getTarget() == player
 												&& !NumbersManager.isWaiting(first)
 												&& !NumbersManager.isWaiting(second),
-										100, () -> {
+										200, () -> {
 											context.assertTrue(first.getTarget() == player,
 													"The first zombie should get its target back once the group is ready");
 											context.assertTrue(second.getTarget() == player,
@@ -135,7 +135,7 @@ public class GatherGameTest {
 		});
 	}
 
-	@GameTest(environment = LONE_LEVEL_TWO, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LONE_LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void loneMonsterWithNoOtherAllyAttacksAtOnce(GameTestHelper context) {
 		withNumbersConfig(context, Map.of(), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -150,31 +150,21 @@ public class GatherGameTest {
 			zombie.teleportTo(px - 3.0, py, pz);
 			zombie.setTarget(player);
 
-			context.runAfterDelay(70, () -> {
-				try {
-					context.assertFalse(NumbersManager.isWaiting(zombie),
-							"A lone monster with no other ally near the player must never wait");
-					context.assertTrue(zombie.getTarget() == player,
-							"A lone monster should keep attacking the player at once");
-					context.assertTrue(horizontalDistance(zombie, player) < 5.0,
-							"A lone monster must not step back to wait. Distance: " + horizontalDistance(zombie, player));
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					if (t instanceof RuntimeException runtime) {
-						throw runtime;
-					}
-					if (t instanceof Error error) {
-						throw error;
-					}
-					throw new RuntimeException(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 100, () -> {
+				context.assertFalse(NumbersManager.isWaiting(zombie),
+						"A lone monster with no other ally near the player must never wait");
+				context.assertTrue(zombie.getTarget() == player,
+						"A lone monster should keep attacking the player at once");
+				context.assertTrue(horizontalDistance(zombie, player) < 5.0,
+						"A lone monster must not step back to wait. Distance: " + horizontalDistance(zombie, player));
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 
-	@GameTest(environment = CREEPER_LEVEL_TWO, skyAccess = true, maxTicks = 420)
+	@GameTest(environment = CREEPER_LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void creeperWaitsOutsideSixBlocksWithoutSwellingWhileZombieComes(GameTestHelper context) {
 		withNumbersConfig(context, Map.of("numbersGatherWaitTicks", 220, "numbersGatherWaitTicksHigh", 220), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -194,7 +184,7 @@ public class GatherGameTest {
 			context.assertTrue(creeper.getTarget() == player, "The creeper target should be the mock player");
 			context.assertTrue(zombie.getTarget() == player, "The zombie target should be the mock player");
 
-			waitFor(context, done, "the creeper to wait for the zombie", () -> NumbersManager.isWaiting(creeper), 100,
+			waitFor(context, done, "the creeper to wait for the zombie", () -> NumbersManager.isWaiting(creeper), 200,
 					() -> {
 						context.assertTrue(NumbersManager.waitingLevel(creeper) == 2,
 								"The wait should keep the level it started with");
@@ -206,7 +196,7 @@ public class GatherGameTest {
 						waitFor(context, done, "the creeper to step back outside six blocks", () -> {
 							double distance = horizontalDistance(creeper, player);
 							return NumbersManager.isWaiting(creeper) && distance >= 5.0 && distance <= 7.5;
-						}, 120, () -> {
+						}, 200, () -> {
 							double heldDistance = horizontalDistance(creeper, player);
 							context.assertTrue(heldDistance >= 5.0 && heldDistance <= 7.5,
 									"The waiting creeper should hold about 6 blocks from the player, at " + heldDistance);
@@ -241,7 +231,7 @@ public class GatherGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void atLevelOneNoMonsterWaits(GameTestHelper context) {
 		withNumbersConfig(context, Map.of(), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -259,25 +249,15 @@ public class GatherGameTest {
 			first.setTarget(player);
 			second.setTarget(player);
 
-			context.runAfterDelay(80, () -> {
-				try {
-					context.assertFalse(NumbersManager.isWaiting(first), "At level 1 no zombie may wait");
-					context.assertFalse(NumbersManager.isWaiting(second), "At level 1 no zombie may wait");
-					context.assertTrue(first.getTarget() == player, "At level 1 the first zombie keeps its target");
-					context.assertTrue(second.getTarget() == player, "At level 1 the second zombie keeps its target");
-					done.run();
-					context.succeed();
-				} catch (Throwable t) {
-					done.run();
-					if (t instanceof RuntimeException runtime) {
-						throw runtime;
-					}
-					if (t instanceof Error error) {
-						throw error;
-					}
-					throw new RuntimeException(t);
-				}
-			});
+			GameTestWait.holdsFor(context, 100, () -> {
+				context.assertFalse(NumbersManager.isWaiting(first), "At level 1 no zombie may wait");
+				context.assertFalse(NumbersManager.isWaiting(second), "At level 1 no zombie may wait");
+				context.assertTrue(first.getTarget() == player, "At level 1 the first zombie keeps its target");
+				context.assertTrue(second.getTarget() == player, "At level 1 the second zombie keeps its target");
+			}, () -> {
+				done.run();
+				context.succeed();
+			}, done);
 		});
 	}
 

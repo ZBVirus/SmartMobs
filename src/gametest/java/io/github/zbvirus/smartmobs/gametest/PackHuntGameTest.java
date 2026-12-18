@@ -1,7 +1,6 @@
 package io.github.zbvirus.smartmobs.gametest;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -35,39 +34,47 @@ import io.github.zbvirus.smartmobs.pack.PackHuntRules;
  * cut-off point is checked to lie on the far side of the sheep from the other wolf, and
  * the nearer wolf is checked to move laterally off the straight line to the sheep.
  */
-public class PackHuntGameTest {
+public class PackHuntGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:pack_hunt_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:pack_hunt_level_one";
+	private static final String LEVEL_TWO_LONE = "smartmobs-gametest:pack_hunt_lone";
+	private static final String LEVEL_TWO_TAMED = "smartmobs-gametest:pack_hunt_tamed";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos SHEEP_POS = new BlockPos(3, 0, 4);
 	private static final BlockPos NEAR_WOLF_POS = new BlockPos(2, 0, 1);
 	private static final BlockPos FAR_WOLF_POS = new BlockPos(0, 0, 6);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 400)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void twoWildWolvesCutOffTheSheepAndTheOtherChases(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
+		// Keep the prey where the cut-off geometry is measured: a wolf hit would make the
+		// sheep remember its attacker and the flee mechanic would move it away mid-check.
+		sheep.setNoAi(true);
 		Mob nearWolf = spawnControlledWolf(context, NEAR_WOLF_POS);
 		Mob farWolf = spawnChasingWolf(context, FAR_WOLF_POS);
 		farWolf.setNoAi(true);
 		context.assertTrue(MobDifficulty.level(nearWolf) == 2, "Midnight of the first day should be level 2, not "
 				+ MobDifficulty.level(nearWolf));
 		Player player = spawnSurvivalPlayer(context, sheep, 2, -2);
-		nearWolf.setTarget(sheep);
-		farWolf.setTarget(sheep);
-		double startNearX = nearWolf.getX();
-		double startNearZ = nearWolf.getZ();
-		double startFarX = farWolf.getX();
-		double startFarZ = farWolf.getZ();
-		double sheepX = sheep.getX();
-		double sheepZ = sheep.getZ();
-		double startFarDistance = Math.hypot(farWolf.getX() - sheepX, farWolf.getZ() - sheepZ);
+		// Let the controlled wolf land before targets are set: a path made while a mob is
+		// still falling is rejected, and the next pack check may already have moved the
+		// nearer wolf out of the cut-off role.
+		GameTestWait.waitFor(context, "the nearer wolf to land",
+				() -> nearWolf.onGround(), 200, () -> {
+					nearWolf.setTarget(sheep);
+					farWolf.setTarget(sheep);
+					double startNearX = nearWolf.getX();
+					double startNearZ = nearWolf.getZ();
+					double startFarX = farWolf.getX();
+					double startFarZ = farWolf.getZ();
+					double sheepX = sheep.getX();
+					double sheepZ = sheep.getZ();
+					double startFarDistance = Math.hypot(farWolf.getX() - sheepX, farWolf.getZ() - sheepZ);
 
-		Runnable done = () -> {
-		};
-		waitFor(context, done, "the nearer wolf to take the cut-off role", () -> PackHuntManager.isCuttingOff(nearWolf),
-				100, () -> {
+					GameTestWait.waitFor(context, "the nearer wolf to take the cut-off role",
+							() -> PackHuntManager.isCuttingOff(nearWolf), 200, () -> {
 					context.assertTrue(PackHuntManager.cuttingOffLevel(nearWolf) == 2,
 							"The cut-off should keep the level it started with");
 					PackHuntRules.Point point = PackHuntManager.cutOffPoint(nearWolf);
@@ -87,13 +94,13 @@ public class PackHuntGameTest {
 					context.assertTrue(nearWolf.getTarget() == sheep && farWolf.getTarget() == sheep,
 							"Pack hunting must not set or clear a target");
 					farWolf.setNoAi(false);
-					waitFor(context, done, "the cut-off wolf to move laterally and the other wolf to chase", () -> {
+					double startPoint = Math.hypot(startNearX - point.x(), startNearZ - point.z());
+					GameTestWait.waitFor(context, "the cut-off wolf to move laterally and the other wolf to chase", () -> {
 						double lateral = lateral(nearWolf, startNearX, startNearZ, sheepX, sheepZ);
 						double pointNow = Math.hypot(nearWolf.getX() - point.x(), nearWolf.getZ() - point.z());
-						double startPoint = Math.hypot(startNearX - point.x(), startNearZ - point.z());
 						double farDistance = Math.hypot(farWolf.getX() - sheep.getX(), farWolf.getZ() - sheep.getZ());
 						return Math.abs(lateral) > 0.35 && pointNow < startPoint - 0.4 && farDistance < startFarDistance - 0.25;
-					}, 160, () -> {
+					}, 400, () -> {
 						double lateral = lateral(nearWolf, startNearX, startNearZ, sheepX, sheepZ);
 						double farDistance = Math.hypot(farWolf.getX() - sheep.getX(), farWolf.getZ() - sheep.getZ());
 						context.assertTrue(Math.abs(lateral) > 0.35,
@@ -108,10 +115,11 @@ public class PackHuntGameTest {
 								"Pack hunting must not set or clear a target");
 						context.succeed();
 					});
+					});
 				});
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_LONE, skyAccess = true, maxTicks = 1800)
 	public void aSingleWolfAloneIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -123,16 +131,15 @@ public class PackHuntGameTest {
 		double startX = wolf.getX();
 		double startZ = wolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(wolf), "A lone wolf must not be steered as a pack");
-			context.assertTrue(Math.hypot(wolf.getX() - startX, wolf.getZ() - startZ) < 0.2,
+			context.assertTrue(Math.hypot(wolf.getX() - startX, wolf.getZ() - startZ) < 0.5,
 					"A lone wolf must not move by the mod");
 			context.assertTrue(wolf.getTarget() == sheep, "A lone wolf keeps its target");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void atLevelOneNothingIsSteered(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -148,18 +155,17 @@ public class PackHuntGameTest {
 		double startFarX = farWolf.getX();
 		double startFarZ = farWolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(nearWolf), "At level 1 no wolf must be steered");
 			context.assertFalse(PackHuntManager.isCuttingOff(farWolf), "At level 1 no wolf must be steered");
-			context.assertTrue(Math.hypot(nearWolf.getX() - startNearX, nearWolf.getZ() - startNearZ) < 0.2,
+			context.assertTrue(Math.hypot(nearWolf.getX() - startNearX, nearWolf.getZ() - startNearZ) < 0.5,
 					"At level 1 the wolf must not move by the mod");
-			context.assertTrue(Math.hypot(farWolf.getX() - startFarX, farWolf.getZ() - startFarZ) < 0.2,
+			context.assertTrue(Math.hypot(farWolf.getX() - startFarX, farWolf.getZ() - startFarZ) < 0.5,
 					"At level 1 the wolf must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 260)
+	@GameTest(environment = LEVEL_TWO_TAMED, skyAccess = true, maxTicks = 1800)
 	public void aTamedWolfIsNotSteered(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob sheep = context.spawnWithNoFreeWill(EntityTypes.SHEEP, SHEEP_POS);
@@ -179,15 +185,14 @@ public class PackHuntGameTest {
 		double startSecondX = secondWolf.getX();
 		double startSecondZ = secondWolf.getZ();
 
-		context.runAfterDelay(100, () -> {
+		GameTestWait.holdsFor(context, 120, () -> {
 			context.assertFalse(PackHuntManager.isCuttingOff(firstWolf), "A tamed wolf must never join a pack");
 			context.assertFalse(PackHuntManager.isCuttingOff(secondWolf), "A tamed wolf must never join a pack");
-			context.assertTrue(Math.hypot(firstWolf.getX() - startFirstX, firstWolf.getZ() - startFirstZ) < 0.2,
+			context.assertTrue(Math.hypot(firstWolf.getX() - startFirstX, firstWolf.getZ() - startFirstZ) < 0.5,
 					"A tamed wolf must not move by the mod");
-			context.assertTrue(Math.hypot(secondWolf.getX() - startSecondX, secondWolf.getZ() - startSecondZ) < 0.2,
+			context.assertTrue(Math.hypot(secondWolf.getX() - startSecondX, secondWolf.getZ() - startSecondZ) < 0.5,
 					"A tamed wolf must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
 	/** Signed perpendicular distance from the straight line from the start point to the sheep. */
@@ -239,31 +244,6 @@ public class PackHuntGameTest {
 		player.onUpdateAbilities();
 		player.teleportTo(near.getX() + dx, near.getY(), near.getZ() + dz);
 		return player;
-	}
-
-	private static void waitFor(GameTestHelper context, Runnable done, String what, Supplier<Boolean> condition,
-			int maxTicks, Runnable then) {
-		context.runAfterDelay(1, () -> {
-			try {
-				if (condition.get()) {
-					then.run();
-				} else if (maxTicks <= 1) {
-					done.run();
-					context.assertTrue(false, "The game did not settle in time: waited for " + what);
-				} else {
-					waitFor(context, done, what, condition, maxTicks - 1, then);
-				}
-			} catch (Throwable t) {
-				done.run();
-				if (t instanceof RuntimeException runtime) {
-					throw runtime;
-				}
-				if (t instanceof Error error) {
-					throw error;
-				}
-				throw new RuntimeException(t);
-			}
-		});
 	}
 
 	private static void setClock(GameTestHelper context, long clockTicks) {

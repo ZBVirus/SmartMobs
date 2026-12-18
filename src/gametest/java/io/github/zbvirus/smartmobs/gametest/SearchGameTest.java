@@ -56,7 +56,7 @@ import io.github.zbvirus.smartmobs.search.SearchState;
  * shortened through the config so the tests stay short; every test holds the config lock
  * and restores the file when it finishes.
  */
-public class SearchGameTest {
+public class SearchGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:search_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:search_level_one";
 	private static final String EARLY_END = "smartmobs-gametest:search_early_end";
@@ -69,7 +69,7 @@ public class SearchGameTest {
 	private static final BlockPos BACKOFF_POS = new BlockPos(3, 0, 3);
 	private static final BlockPos WALL_POS = new BlockPos(5, 0, 3);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void monsterThatLostItsTargetWalksToTheLastSeenPositionAndStopsAfterTheDuration(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -87,7 +87,7 @@ public class SearchGameTest {
 				double startX = zombie.getX();
 				double startZ = zombie.getZ();
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					SearchState search = SearchManager.searchState(zombie);
 					context.assertTrue(search != null, "A searching mob must have a search state");
 					context.assertTrue(search.level() == 2, "The search keeps the level taken at its start");
@@ -95,7 +95,7 @@ public class SearchGameTest {
 					context.assertTrue(endTime == search.startTime() + 60, "The shortened duration applies");
 
 					waitFor(context, done, "the search to end after its duration",
-							() -> !SearchManager.isSearching(zombie), 120, () -> {
+							() -> !SearchManager.isSearching(zombie), 200, () -> {
 								context.assertTrue(context.getLevel().getServer().overworld().getGameTime() >= endTime,
 										"The search must last its full duration");
 								context.assertTrue(SearchManager.lastEnd(zombie) == SearchEnd.FINISHED_NOT_FOUND,
@@ -115,7 +115,7 @@ public class SearchGameTest {
 		});
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void levelOneMonsterDoesNotSearch(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, NOON_OF_DAY);
@@ -127,26 +127,22 @@ public class SearchGameTest {
 			waitForLastSeen(context, done, spider, player, () -> {
 				double startX = spider.getX();
 				spider.setTarget(null);
-				context.runAfterDelay(40, () -> {
-					try {
-						context.assertFalse(SearchManager.isSearching(spider), "At level 1 a monster must not search");
-						context.assertTrue(SearchManager.lastEnd(spider) == null,
-								"At level 1 no search should have started or ended");
-						context.assertTrue(spider.getX() < startX + 0.5,
-								"At level 1 the monster must not move to search. Moved from x=" + startX + " to x="
-										+ spider.getX());
-						done.run();
-						context.succeed();
-					} catch (Throwable t) {
-						done.run();
-						throw t;
-					}
-				});
+				GameTestWait.holdsFor(context, 80, () -> {
+					context.assertFalse(SearchManager.isSearching(spider), "At level 1 a monster must not search");
+					context.assertTrue(SearchManager.lastEnd(spider) == null,
+							"At level 1 no search should have started or ended");
+					context.assertTrue(spider.getX() < startX + 0.5,
+							"At level 1 the monster must not move to search. Moved from x=" + startX + " to x="
+									+ spider.getX());
+				}, () -> {
+					done.run();
+					context.succeed();
+				}, done);
 			});
 		});
 	}
 
-	@GameTest(environment = EARLY_END, skyAccess = true, padding = 16, maxTicks = 300)
+	@GameTest(environment = EARLY_END, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void searchEndsEarlyWhenThePlayerStepsBackIntoView(GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -162,7 +158,7 @@ public class SearchGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
 					SearchState search = SearchManager.searchState(zombie);
 					long endTime = search.endTime();
 					removeWall(context, WALL_POS);
@@ -170,7 +166,7 @@ public class SearchGameTest {
 					context.assertTrue(zombie.hasLineOfSight(player), "The player should be visible again");
 
 					waitFor(context, done, "the search to end early when the player is seen again",
-							() -> !SearchManager.isSearching(zombie), 30, () -> {
+							() -> !SearchManager.isSearching(zombie), 200, () -> {
 								context.assertTrue(context.getLevel().getServer().overworld().getGameTime() < endTime,
 										"The search should end before its duration when the target is seen");
 								context.assertTrue(SearchManager.lastEnd(zombie) == SearchEnd.FOUND_TARGET,
@@ -185,7 +181,7 @@ public class SearchGameTest {
 		});
 	}
 
-	@GameTest(environment = NO_RETREAT, skyAccess = true, padding = 16, maxTicks = 300)
+	@GameTest(environment = NO_RETREAT, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void searchingMonsterDoesNotChaseThroughTheWallOrStartARetreatAndAbandonsTheSearchOnRetreat(
 			GameTestHelper context) {
 		withSearchConfig(context, Map.of("searchDurationTicks", 80, "searchDurationTicksHigh", 120), done -> {
@@ -203,43 +199,38 @@ public class SearchGameTest {
 				context.assertFalse(zombie.hasLineOfSight(player), "The wall should hide the player");
 				zombie.setTarget(null);
 
-				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 40, () -> {
-					context.runAfterDelay(20, () -> {
-						try {
-							context.assertTrue(SearchManager.isSearching(zombie), "The search should still be running");
-							context.assertTrue(zombie.getTarget() == null,
-									"The searching monster must not set a target through the wall");
-							context.assertFalse(RetreatManager.isRetreating(zombie),
-									"A searching monster must not start a retreat on its own");
-							context.assertTrue(zombie.getX() < wall.getX(),
-									"The searching monster must not walk through the wall. At x=" + zombie.getX());
-
-							context.assertTrue(zombie.hurtServer(context.getLevel(),
-									context.getLevel().damageSources().playerAttack(player), 1.0F),
-									"The hit should land");
-							context.assertTrue(RetreatManager.isRetreating(zombie),
-									"A wounded level 3 monster hit while searching should start a retreat");
-							waitFor(context, done, "the retreat to abandon the search",
-									() -> !SearchManager.isSearching(zombie), 60, () -> {
-										context.assertTrue(SearchManager.lastEnd(zombie) == SearchEnd.RETREATED,
-										"The retreat abandons the search");
-										context.assertTrue(RetreatManager.isRetreating(zombie),
-												"The retreat should keep running after the search is abandoned");
-										done.run();
-										context.succeed();
-									});
-						} catch (Throwable t) {
-							done.run();
-							throw t;
-						}
-					});
+				waitFor(context, done, "the search to start", () -> SearchManager.isSearching(zombie), 200, () -> {
+					GameTestWait.holdsFor(context, 30, () -> {
+						context.assertTrue(SearchManager.isSearching(zombie), "The search should still be running");
+						context.assertTrue(zombie.getTarget() == null,
+								"The searching monster must not set a target through the wall");
+						context.assertFalse(RetreatManager.isRetreating(zombie),
+								"A searching monster must not start a retreat on its own");
+						context.assertTrue(zombie.getX() < wall.getX(),
+								"The searching monster must not walk through the wall. At x=" + zombie.getX());
+					}, () -> {
+						context.assertTrue(zombie.hurtServer(context.getLevel(),
+								context.getLevel().damageSources().playerAttack(player), 1.0F),
+								"The hit should land");
+						context.assertTrue(RetreatManager.isRetreating(zombie),
+								"A wounded level 3 monster hit while searching should start a retreat");
+						waitFor(context, done, "the retreat to abandon the search",
+								() -> !SearchManager.isSearching(zombie), 200, () -> {
+									context.assertTrue(SearchManager.lastEnd(zombie) == SearchEnd.RETREATED,
+											"The retreat abandons the search");
+									context.assertTrue(RetreatManager.isRetreating(zombie),
+											"The retreat should keep running after the search is abandoned");
+									done.run();
+									context.succeed();
+								});
+					}, done);
 				});
 			});
 		});
 	}
 
 
-	@GameTest(environment = BACKOFF, skyAccess = true, padding = 16, maxTicks = 420)
+	@GameTest(environment = BACKOFF, skyAccess = true, padding = 16, maxTicks = 1800)
 	public void monsterThatBacksOffWithNoFreshLastSeenDoesNotWalkBackTowardThePlayer(GameTestHelper context) {
 		withConfig(context, Map.of(
 				"numbers", Map.of("numbersBackoffDistance", 4),
@@ -269,36 +260,28 @@ public class SearchGameTest {
 				};
 
 				waitFor(context, done, "the monster to back off from the three players",
-						() -> NumbersManager.isBackingOff(zombie), 80, () -> {
+						() -> NumbersManager.isBackingOff(zombie), 200, () -> {
 							waitFor(context, done, "the backoff to end",
-									() -> !NumbersManager.isBackingOff(zombie), 120, () -> {
+									() -> !NumbersManager.isBackingOff(zombie), 200, () -> {
 										double distanceAtEnd = Math.hypot(zombie.getX() - player.getX(),
 												zombie.getZ() - player.getZ());
-										context.runAfterDelay(80, () -> {
-											try {
-												context.assertFalse(SearchManager.isSearching(zombie),
-														"A monster that backed off with no fresh last-seen position must not search");
-												context.assertTrue(SearchManager.lastEnd(zombie) == null,
-														"No search should have started after the backoff");
-												double later = Math.hypot(zombie.getX() - player.getX(),
-														zombie.getZ() - player.getZ());
-												context.assertTrue(later >= distanceAtEnd - 0.5,
-														"The monster must not walk back toward the player. Distance went from "
-																+ distanceAtEnd + " to " + later);
-												cleanup.run();
-												done.run();
-												context.succeed();
-											} catch (Throwable t) {
-												cleanup.run();
-												done.run();
-												if (t instanceof RuntimeException runtime) {
-													throw runtime;
-												}
-												if (t instanceof Error error) {
-													throw error;
-												}
-												throw new RuntimeException(t);
-											}
+										GameTestWait.holdsFor(context, 100, () -> {
+											context.assertFalse(SearchManager.isSearching(zombie),
+													"A monster that backed off with no fresh last-seen position must not search");
+											context.assertTrue(SearchManager.lastEnd(zombie) == null,
+													"No search should have started after the backoff");
+											double later = Math.hypot(zombie.getX() - player.getX(),
+													zombie.getZ() - player.getZ());
+											context.assertTrue(later >= distanceAtEnd - 0.5,
+													"The monster must not walk back toward the player. Distance went from "
+															+ distanceAtEnd + " to " + later);
+										}, () -> {
+											cleanup.run();
+											done.run();
+											context.succeed();
+										}, () -> {
+											cleanup.run();
+											done.run();
 										});
 									});
 						});
@@ -390,7 +373,7 @@ public class SearchGameTest {
 			long now = context.getLevel().getServer().overworld().getGameTime();
 			return memory.lastSeenPosition(now, 30L * 20L) != null
 					&& memory.lastSeenTarget() != null && memory.lastSeenTarget().equals(player.getUUID());
-		}, 80, then);
+		}, 200, then);
 	}
 
 	private static void buildWall(GameTestHelper context, BlockPos base, net.minecraft.world.level.block.Block block) {

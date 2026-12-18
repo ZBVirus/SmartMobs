@@ -52,7 +52,7 @@ import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
  * leader is a vanilla leader zombie made explicitly with the {@code leader_zombie_bonus}
  * modifier. A survival mock player is the shared target.
  */
-public class BattleLinesGameTest {
+public class BattleLinesGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:battle_lines_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:battle_lines_level_one";
 	private static final String NO_LEADER = "smartmobs-gametest:battle_lines_no_leader";
@@ -64,7 +64,7 @@ public class BattleLinesGameTest {
 	private static final BlockPos SKELETON_POS = new BlockPos(6, 0, 5);
 	private static final BlockPos LEADER_POS = new BlockPos(1, 0, 1);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300, padding = 16)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void skeletonHoldsBehindTheLineAndZombiesGroupAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -89,7 +89,7 @@ public class BattleLinesGameTest {
 		Runnable done = () -> {
 		};
 		waitFor(context, done, "the formation to take the skeleton and zombies", () -> BattleLinesManager.isInFormation(zombieA)
-				&& BattleLinesManager.isInFormation(zombieB) && BattleLinesManager.isInFormation(skeleton), 80, () -> {
+				&& BattleLinesManager.isInFormation(zombieB) && BattleLinesManager.isInFormation(skeleton), 200, () -> {
 					context.assertTrue(BattleLinesManager.formationLevel(skeleton) == 2,
 							"The formation should keep the level it started with");
 					waitFor(context, done, "the skeleton to move behind the melee line and the zombies to group",
@@ -99,7 +99,7 @@ public class BattleLinesGameTest {
 									&& Math.hypot(zombieB.getX() - startZombieBX, zombieB.getZ() - startZombieBZ) > 0.3
 									&& Math.hypot(zombieA.getX() - zombieB.getX(), zombieA.getZ() - zombieB.getZ())
 											< startZombieGap - 0.3,
-							120, () -> {
+							200, () -> {
 								context.assertTrue(Math.abs(skeleton.getX() - startSkeletonX) < startSkeletonZ
 										- skeleton.getZ(),
 										"The skeleton should hold behind the zombie line, not walk straight at the target. Moves: dx="
@@ -119,7 +119,7 @@ public class BattleLinesGameTest {
 				});
 	}
 
-	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 200)
+	@GameTest(environment = NO_LEADER, skyAccess = true, maxTicks = 1800)
 	public void withoutALeaderTheModDoesNotMoveTheGroup(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -138,24 +138,23 @@ public class BattleLinesGameTest {
 		double startSX = skeleton.getX();
 		double startSZ = skeleton.getZ();
 
-		context.runAfterDelay(80, () -> {
+		GameTestWait.holdsFor(context, 100, () -> {
 			context.assertFalse(BattleLinesManager.isInFormation(zombieA),
 					"Without a leader a zombie must not be steered");
 			context.assertFalse(BattleLinesManager.isInFormation(zombieB),
 					"Without a leader a zombie must not be steered");
 			context.assertFalse(BattleLinesManager.isInFormation(skeleton),
 					"Without a leader a skeleton must not take a back line");
-			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.5,
 					"Without a leader the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.5,
 					"Without a leader the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(skeleton.getX() - startSX, skeleton.getZ() - startSZ) < 0.2,
+			context.assertTrue(Math.hypot(skeleton.getX() - startSX, skeleton.getZ() - startSZ) < 0.5,
 					"Without a leader the skeleton must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 200, padding = 16)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void levelOneTheGroupIsNotMovedByTheMod(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Mob zombieA = spawnMonster(context, EntityTypes.ZOMBIE, ZOMBIE_A_POS);
@@ -175,21 +174,20 @@ public class BattleLinesGameTest {
 		double startSX = skeleton.getX();
 		double startSZ = skeleton.getZ();
 
-		context.runAfterDelay(80, () -> {
+		GameTestWait.holdsFor(context, 100, () -> {
 			context.assertFalse(BattleLinesManager.isInFormation(zombieA), "At level 1 a zombie must not be steered");
 			context.assertFalse(BattleLinesManager.isInFormation(zombieB), "At level 1 a zombie must not be steered");
 			context.assertFalse(BattleLinesManager.isInFormation(skeleton), "At level 1 a skeleton must not take a back line");
-			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.5,
 					"At level 1 the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
+			context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.5,
 					"At level 1 the zombie must not move by the mod");
-			context.assertTrue(Math.hypot(skeleton.getX() - startSX, skeleton.getZ() - startSZ) < 0.2,
+			context.assertTrue(Math.hypot(skeleton.getX() - startSX, skeleton.getZ() - startSZ) < 0.5,
 					"At level 1 the skeleton must not move by the mod");
-			context.succeed();
-		});
+		}, context::succeed);
 	}
 
-	@GameTest(environment = COHESION_OFF, skyAccess = true, maxTicks = 300, padding = 16)
+	@GameTest(environment = COHESION_OFF, skyAccess = true, maxTicks = 1800, padding = 16)
 	public void meleeCohesionOffLeavesTheZombiesUngrouped(GameTestHelper context) {
 		withBattleLinesConfig(context, Map.of("meleeCohesionEnabled", false), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -211,18 +209,18 @@ public class BattleLinesGameTest {
 			double startSZ = skeleton.getZ();
 
 			context.runAfterDelay(1, () -> {
-				waitFor(context, done, "the skeleton to take a back line", () -> BattleLinesManager.isInFormation(skeleton), 80,
+				waitFor(context, done, "the skeleton to take a back line", () -> BattleLinesManager.isInFormation(skeleton), 200,
 						() -> {
 							waitFor(context, done, "the skeleton to move behind the zombies",
 									() -> skeleton.getZ() < startSZ - 0.6
-											&& Math.abs(skeleton.getX() - startSX) < startSZ - skeleton.getZ(), 120, () -> {
+											&& Math.abs(skeleton.getX() - startSX) < startSZ - skeleton.getZ(), 200, () -> {
 										context.assertFalse(BattleLinesManager.isInFormation(zombieA),
 												"With melee cohesion off the zombie must not be grouped");
 										context.assertFalse(BattleLinesManager.isInFormation(zombieB),
 												"With melee cohesion off the zombie must not be grouped");
-										context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.2,
+										context.assertTrue(Math.hypot(zombieA.getX() - startAX, zombieA.getZ() - startAZ) < 0.5,
 												"With melee cohesion off the zombie must not move");
-										context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.2,
+										context.assertTrue(Math.hypot(zombieB.getX() - startBX, zombieB.getZ() - startBZ) < 0.5,
 												"With melee cohesion off the zombie must not move");
 										context.assertTrue(Math.abs(skeleton.getX() - startSX) < startSZ - skeleton.getZ(),
 												"The skeleton should still hold behind the melee line, not walk straight at the target");

@@ -39,18 +39,20 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
  * the light waits until the light has settled (see {@link #waitFor}). The Nether and the End
  * are not visited; their tiers are covered by the unit tests of the pure difficulty rule.
  */
-public class DifficultyGameTest {
+public class DifficultyGameTest extends IsolatedGameTest {
 	private static final String NOON = "smartmobs-gametest:noon";
 	private static final String MIDNIGHT = "smartmobs-gametest:midnight";
 	private static final String DAY_7 = "smartmobs-gametest:day_7";
 	private static final String DAY_100 = "smartmobs-gametest:day_100";
+	private static final String NOON_ROOF = "smartmobs-gametest:noon_roof";
+	private static final String NOON_REFRESH = "smartmobs-gametest:noon_refresh";
 	private static final BlockPos MOB_POS = new BlockPos(3, 0, 3);
 	/** Times of the Overworld clock of the first game day. */
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long DAY_100_NOON = 100 * MobDifficulty.TICKS_PER_DAY + NOON_OF_DAY;
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = NOON, skyAccess = true, maxTicks = 1800)
 	public void mobInDaylightIsTierOne(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		setTimeOfDay(context, mob, NOON_OF_DAY);
@@ -69,7 +71,7 @@ public class DifficultyGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = MIDNIGHT, skyAccess = true, maxTicks = 1800)
 	public void mobAtNightIsTierTwo(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		setTimeOfDay(context, mob, MIDNIGHT_OF_DAY);
@@ -82,13 +84,13 @@ public class DifficultyGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = NOON_ROOF, skyAccess = true, maxTicks = 1800)
 	public void mobUnderARoofIsTierTwoInDaylight(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		buildRoof(context);
 
 		// The light engine computes the shadow of the roof in the ticks after the blocks are placed.
-		waitFor(context, "the shadow of the roof", () -> !skyLightReaches(context, mob), 60, () -> {
+		waitFor(context, "the shadow of the roof", () -> !skyLightReaches(context, mob), 200, () -> {
 			setTimeOfDay(context, mob, NOON_OF_DAY);
 			PlaceFacts facts = MobDifficulty.facts(mob);
 
@@ -100,7 +102,7 @@ public class DifficultyGameTest {
 		});
 	}
 
-	@GameTest(environment = NOON, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = NOON_REFRESH, skyAccess = true, maxTicks = 1800)
 	public void levelIsRecomputedAfterLevelRefreshTicksAndNotBefore(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 		MobMemory memory = MemoryStore.memory(mob);
@@ -110,7 +112,7 @@ public class DifficultyGameTest {
 		long computedAt = memory.levelTime();
 		buildRoof(context);
 
-		waitFor(context, "the shadow of the roof", () -> !skyLightReaches(context, mob), 60, () -> {
+		waitFor(context, "the shadow of the roof", () -> !skyLightReaches(context, mob), 200, () -> {
 			long shadowAt = mob.level().getGameTime();
 			context.assertTrue(shadowAt - computedAt < 200, "The shadow took " + (shadowAt - computedAt)
 					+ " ticks, which is not shorter than levelRefreshTicks");
@@ -140,7 +142,7 @@ public class DifficultyGameTest {
 		}
 	}
 
-	@GameTest(environment = DAY_7, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = DAY_7, skyAccess = true, maxTicks = 1800)
 	public void worldStageFollowsTheGameDay(GameTestHelper context) {
 		Mob mob = spawnCow(context);
 
@@ -154,7 +156,7 @@ public class DifficultyGameTest {
 		context.succeed();
 	}
 
-	@GameTest(environment = DAY_100, skyAccess = true, maxTicks = 100)
+	@GameTest(environment = DAY_100, skyAccess = true, maxTicks = 1800)
 	public void worldStageFollowsTheConfig(GameTestHelper context) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());

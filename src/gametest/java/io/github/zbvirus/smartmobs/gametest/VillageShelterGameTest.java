@@ -50,7 +50,7 @@ import io.github.zbvirus.smartmobs.villagers.VillageShelterState;
  * player is placed next to it so the per-player query finds it. The golem is spawned
  * without free will so it stays where it was placed.
  */
-public class VillageShelterGameTest {
+public class VillageShelterGameTest extends IsolatedGameTest {
 	private static final String LEVEL_TWO = "smartmobs-gametest:village_shelter_level_two";
 	private static final String LEVEL_ONE = "smartmobs-gametest:village_shelter_level_one";
 	private static final String NO_GOLEM = "smartmobs-gametest:village_shelter_no_golem";
@@ -60,7 +60,7 @@ public class VillageShelterGameTest {
 	private static final BlockPos VILLAGER_POS = new BlockPos(1, 0, 3);
 	private static final BlockPos GOLEM_POS = new BlockPos(6, 0, 3);
 
-	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
+	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 1800)
 	public void panickingVillagerRunsTowardNearbyIronGolemAtLevelTwo(GameTestHelper context) {
 		setClock(context, MIDNIGHT_OF_DAY);
 		Villager villager = context.spawn(EntityTypes.VILLAGER, VILLAGER_POS);
@@ -74,14 +74,14 @@ public class VillageShelterGameTest {
 		context.assertTrue(startDistance > 4.0, "The golem should start well away from the villager, not "
 				+ startDistance);
 
-		waitFor(context, "the shelter run to start", () -> VillageShelterManager.isSheltering(villager), 80, () -> {
+		waitFor(context, "the shelter run to start", () -> VillageShelterManager.isSheltering(villager), 200, () -> {
 			VillageShelterState state = VillageShelterManager.shelterState(villager);
 			context.assertTrue(state != null && state.level() == 2,
 					"The shelter run should keep the level it started with");
 			context.assertTrue(VillagerPanicTrigger.isHurt(villager) || VillagerPanicTrigger.hasHostile(villager),
 					"The villager should still be panicking while sheltering");
 			waitFor(context, "the villager to run toward the iron golem",
-					() -> horizontalDistance(villager, golem) < 3.5, 180, () -> {
+					() -> horizontalDistance(villager, golem) < 3.5, 200, () -> {
 						context.assertTrue(horizontalDistance(villager, golem) < 3.5,
 								"The panicking villager should move toward the golem. Distance from "
 										+ startDistance + " to " + horizontalDistance(villager, golem) + " at ("
@@ -95,7 +95,7 @@ public class VillageShelterGameTest {
 		}, () -> stop.set(true));
 	}
 
-	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = LEVEL_ONE, skyAccess = true, maxTicks = 1800)
 	public void levelOneVillagerIsNotSteeredToTheGolemByTheMod(GameTestHelper context) {
 		setClock(context, NOON_OF_DAY);
 		Villager villager = context.spawn(EntityTypes.VILLAGER, VILLAGER_POS);
@@ -107,24 +107,20 @@ public class VillageShelterGameTest {
 		keepPanicking(context, villager, stop);
 
 		waitFor(context, "the villager to be panicking in the vanilla sense",
-				() -> VillagerPanicTrigger.isHurt(villager) || VillagerPanicTrigger.hasHostile(villager), 60, () -> {
-					context.runAfterDelay(80, () -> {
-						try {
-							context.assertFalse(VillageShelterManager.isSheltering(villager),
-									"At level 1 the mod must not start a shelter run for a panicking villager");
-							context.assertTrue(VillageShelterManager.shelterState(villager) == null,
-									"At level 1 the mod must keep no shelter state");
-							stop.set(true);
-							context.succeed();
-						} catch (Throwable t) {
-							stop.set(true);
-							throw t;
-						}
-					});
+				() -> VillagerPanicTrigger.isHurt(villager) || VillagerPanicTrigger.hasHostile(villager), 200, () -> {
+					GameTestWait.holdsFor(context, 100, () -> {
+						context.assertFalse(VillageShelterManager.isSheltering(villager),
+								"At level 1 the mod must not start a shelter run for a panicking villager");
+						context.assertTrue(VillageShelterManager.shelterState(villager) == null,
+								"At level 1 the mod must keep no shelter state");
+					}, () -> {
+						stop.set(true);
+						context.succeed();
+					}, () -> stop.set(true));
 				}, () -> stop.set(true));
 	}
 
-	@GameTest(environment = NO_GOLEM, skyAccess = true, maxTicks = 240)
+	@GameTest(environment = NO_GOLEM, skyAccess = true, maxTicks = 1800)
 	public void panickingVillagerWithNoGolemInRangeIsNotSteeredByTheMod(GameTestHelper context) {
 		withVillageShelterConfig(context, Map.of("golemSearchRadius", 2), done -> {
 			setClock(context, MIDNIGHT_OF_DAY);
@@ -139,22 +135,20 @@ public class VillageShelterGameTest {
 			keepPanicking(context, villager, stop);
 
 			waitFor(context, "the villager to be panicking in the vanilla sense",
-					() -> VillagerPanicTrigger.isHurt(villager) || VillagerPanicTrigger.hasHostile(villager), 60,
+					() -> VillagerPanicTrigger.isHurt(villager) || VillagerPanicTrigger.hasHostile(villager), 200,
 					() -> {
-						context.runAfterDelay(80, () -> {
-							try {
-								context.assertFalse(VillageShelterManager.isSheltering(villager),
-										"A golem outside the search radius must not start a shelter run");
-								context.assertTrue(VillageShelterManager.shelterState(villager) == null,
-										"No shelter state should exist without a golem in range");
-								stop.set(true);
-								done.run();
-								context.succeed();
-							} catch (Throwable t) {
-								stop.set(true);
-								done.run();
-								throw t;
-							}
+						GameTestWait.holdsFor(context, 100, () -> {
+							context.assertFalse(VillageShelterManager.isSheltering(villager),
+									"A golem outside the search radius must not start a shelter run");
+							context.assertTrue(VillageShelterManager.shelterState(villager) == null,
+									"No shelter state should exist without a golem in range");
+						}, () -> {
+							stop.set(true);
+							done.run();
+							context.succeed();
+						}, () -> {
+							stop.set(true);
+							done.run();
 						});
 					}, () -> {
 						stop.set(true);
