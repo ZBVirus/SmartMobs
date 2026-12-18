@@ -41,6 +41,7 @@ import io.github.zbvirus.smartmobs.config.ConfigLoader;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
+import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.search.SearchEnd;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -60,10 +61,12 @@ public class SearchGameTest {
 	private static final String LEVEL_ONE = "smartmobs-gametest:search_level_one";
 	private static final String EARLY_END = "smartmobs-gametest:search_early_end";
 	private static final String NO_RETREAT = "smartmobs-gametest:search_no_retreat";
+	private static final String BACKOFF = "smartmobs-gametest:search_backoff";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final long LEVEL_THREE_MIDNIGHT = 8 * MobDifficulty.TICKS_PER_DAY + MIDNIGHT_OF_DAY;
 	private static final BlockPos MOB_POS = new BlockPos(0, 0, 3);
+	private static final BlockPos BACKOFF_POS = new BlockPos(3, 0, 3);
 	private static final BlockPos WALL_POS = new BlockPos(5, 0, 3);
 
 	@GameTest(environment = LEVEL_TWO, skyAccess = true, maxTicks = 300)
@@ -235,8 +238,80 @@ public class SearchGameTest {
 		});
 	}
 
+
+	@GameTest(environment = BACKOFF, skyAccess = true, maxTicks = 420)
+	public void monsterThatBacksOffWithNoFreshLastSeenDoesNotWalkBackTowardThePlayer(GameTestHelper context) {
+		withConfig(context, Map.of(
+				"numbers", Map.of("numbersBackoffDistance", 4),
+				"search", Map.of("searchDurationTicks", 60, "searchDurationTicksHigh", 120)), done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
+			Mob zombie = spawnMonster(context, EntityTypes.ZOMBIE, BACKOFF_POS);
+			context.assertTrue(MobDifficulty.level(zombie) == 2, "Midnight of the first day should be level 2");
+			Player player = spawnPlayer(context, zombie, 0, -2);
+			zombie.setTarget(player);
+
+			waitForLastSeen(context, done, zombie, player, () -> {
+				MobMemory memory = MemoryStore.memory(zombie);
+				memory.forgetLastSeen();
+				zombie.setTarget(null);
+				context.assertTrue(memory.lastSeenPosition(
+						context.getLevel().getServer().overworld().getGameTime(), 30L * 20L) == null,
+						"The last-seen position should be forgotten before the backoff");
+				Player second = spawnPlayer(context, zombie, 1, -2);
+				Player third = spawnPlayer(context, zombie, -1, -2);
+				Runnable cleanup = () -> {
+					MinecraftServer server = context.getLevel().getServer();
+					for (Player spawned : List.of(player, second, third)) {
+						if (spawned instanceof ServerPlayer serverPlayer) {
+							server.getPlayerList().remove(serverPlayer);
+						}
+					}
+				};
+
+				waitFor(context, done, "the monster to back off from the three players",
+						() -> NumbersManager.isBackingOff(zombie), 80, () -> {
+							waitFor(context, done, "the backoff to end",
+									() -> !NumbersManager.isBackingOff(zombie), 120, () -> {
+										double distanceAtEnd = Math.hypot(zombie.getX() - player.getX(),
+												zombie.getZ() - player.getZ());
+										context.runAfterDelay(80, () -> {
+											try {
+												context.assertFalse(SearchManager.isSearching(zombie),
+														"A monster that backed off with no fresh last-seen position must not search");
+												context.assertTrue(SearchManager.lastEnd(zombie) == null,
+														"No search should have started after the backoff");
+												double later = Math.hypot(zombie.getX() - player.getX(),
+														zombie.getZ() - player.getZ());
+												context.assertTrue(later >= distanceAtEnd - 0.5,
+														"The monster must not walk back toward the player. Distance went from "
+																+ distanceAtEnd + " to " + later);
+												cleanup.run();
+												done.run();
+												context.succeed();
+											} catch (Throwable t) {
+												cleanup.run();
+												done.run();
+												if (t instanceof RuntimeException runtime) {
+													throw runtime;
+												}
+												if (t instanceof Error error) {
+													throw error;
+												}
+												throw new RuntimeException(t);
+											}
+										});
+									});
+						});
+			});
+		});
+	}
+
 	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type) {
-		Mob mob = context.spawnWithNoFreeWill(type, MOB_POS);
+		return spawnMonster(context, type, MOB_POS);
+	}
+
+	private static Mob spawnMonster(GameTestHelper context, EntityType<? extends Mob> type, BlockPos pos) {
+		Mob mob = context.spawnWithNoFreeWill(type, pos);
 		// The no-free-will spawn removes the migration goals but not the target selector;
 		// clear it too so vanilla does not set a target behind the search.
 		try {
@@ -296,6 +371,10 @@ public class SearchGameTest {
 	}
 
 	private static void withSearchConfig(GameTestHelper context, Map<String, Object> options, Scenario scenario) {
+		withConfig(context, Map.of("search", options), scenario);
+	}
+
+	private static void withConfig(GameTestHelper context, Map<String, Map<String, Object>> groups, Scenario scenario) {
 		ConfigTestLock.acquire(context, () -> {
 			Path file = ConfigLoader.configPath(FabricLoader.getInstance().getConfigDir());
 			String original = null;
@@ -314,12 +393,14 @@ public class SearchGameTest {
 				original = Files.readString(file, StandardCharsets.UTF_8);
 				originalRef[0] = original;
 				JsonObject root = JsonParser.parseString(original).getAsJsonObject();
-				JsonObject search = root.getAsJsonObject("search");
-				for (Map.Entry<String, Object> entry : options.entrySet()) {
-					if (entry.getValue() instanceof Boolean bool) {
-						search.addProperty(entry.getKey(), bool);
-					} else {
-						search.addProperty(entry.getKey(), (Number) entry.getValue());
+				for (Map.Entry<String, Map<String, Object>> group : groups.entrySet()) {
+					JsonObject object = root.getAsJsonObject(group.getKey());
+					for (Map.Entry<String, Object> entry : group.getValue().entrySet()) {
+						if (entry.getValue() instanceof Boolean bool) {
+							object.addProperty(entry.getKey(), bool);
+						} else {
+							object.addProperty(entry.getKey(), (Number) entry.getValue());
+						}
 					}
 				}
 				Files.writeString(file, root.toString(), StandardCharsets.UTF_8);

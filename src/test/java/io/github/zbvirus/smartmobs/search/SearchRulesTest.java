@@ -23,32 +23,36 @@ class SearchRulesTest {
 
 	@Test
 	void aSearchStartsAtLevelTwoOrHigherOnlyWithAFreshLastSeenPosition() {
-		assertTrue(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, false));
-		assertTrue(SearchRules.canStart(TUNING, 3, "minecraft:zombie", false, true, false));
-		assertTrue(SearchRules.canStart(TUNING, 4, "minecraft:zombie", false, true, false));
-		assertFalse(SearchRules.canStart(TUNING, 1, "minecraft:zombie", false, true, false),
+		assertTrue(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, false, false, false));
+		assertTrue(SearchRules.canStart(TUNING, 3, "minecraft:zombie", false, true, false, false, false));
+		assertTrue(SearchRules.canStart(TUNING, 4, "minecraft:zombie", false, true, false, false, false));
+		assertFalse(SearchRules.canStart(TUNING, 1, "minecraft:zombie", false, true, false, false, false),
 				"level 1 does nothing");
-		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, false, false),
+		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, false, false, false, false),
 				"the last-seen position must be fresh");
-		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", true, true, false),
+		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", true, true, false, false, false),
 				"a mob with a target does not search");
-		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, true),
+		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, true, false, false),
 				"a retreating mob does not search");
+		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, false, true, false),
+				"a monster backing off under strength in numbers does not search");
+		assertFalse(SearchRules.canStart(TUNING, 2, "minecraft:zombie", false, true, false, false, true),
+				"a hesitating or backing-off monster under threat assessment does not search");
 	}
 
 	@Test
 	void theMechanicSwitchedOffAndSkippedTypesNeverSearch() {
 		SearchTuning off = new SearchTuning(false, 30, 100, 200, 8, 12, 1.0, List.of(2, 4), true, true,
 				List.of("minecraft:wither"));
-		assertFalse(SearchRules.canStart(off, 4, "minecraft:zombie", false, true, false));
-		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:wither", false, true, false));
-		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:warden", false, true, false));
-		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:zombified_piglin", false, true, false));
+		assertFalse(SearchRules.canStart(off, 4, "minecraft:zombie", false, true, false, false, false));
+		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:wither", false, true, false, false, false));
+		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:warden", false, true, false, false, false));
+		assertFalse(SearchRules.canStart(TUNING, 4, "minecraft:zombified_piglin", false, true, false, false, false));
 
 		SearchTuning custom = new SearchTuning(true, 30, 100, 200, 8, 12, 1.0, List.of(2, 4), true, true,
 				List.of("minecraft:zombie"));
-		assertFalse(SearchRules.canStart(custom, 4, "minecraft:zombie", false, true, false));
-		assertTrue(SearchRules.canStart(custom, 4, "minecraft:skeleton", false, true, false));
+		assertFalse(SearchRules.canStart(custom, 4, "minecraft:zombie", false, true, false, false, false));
+		assertTrue(SearchRules.canStart(custom, 4, "minecraft:skeleton", false, true, false, false, false));
 	}
 
 	@Test
@@ -68,8 +72,8 @@ class SearchRulesTest {
 		assertEquals(4, high.level());
 
 		SearchTuning later = new SearchTuning(true, 30, 100, 200, 8, 12, 1.0, List.of(3, 4), true, true, List.of());
-		assertFalse(SearchRules.canStart(later, 2, "minecraft:zombie", false, true, false));
-		assertTrue(SearchRules.canStart(later, 3, "minecraft:zombie", false, true, false));
+		assertFalse(SearchRules.canStart(later, 2, "minecraft:zombie", false, true, false, false, false));
+		assertTrue(SearchRules.canStart(later, 3, "minecraft:zombie", false, true, false, false, false));
 		assertEquals(100, later.durationTicksFor(3));
 		assertEquals(200, later.durationTicksFor(4));
 

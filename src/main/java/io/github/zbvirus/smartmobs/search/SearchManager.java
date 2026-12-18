@@ -18,7 +18,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
-import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
@@ -28,6 +27,9 @@ import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.retreat.RetreatManager;
 import io.github.zbvirus.smartmobs.revenge.RevengeManager;
+import io.github.zbvirus.smartmobs.reinforcements.LeaderManager;
+import io.github.zbvirus.smartmobs.state.BehaviourStates;
+import io.github.zbvirus.smartmobs.threat.ThreatManager;
 
 /**
  * Runs the "searching the last-seen position" mechanic on the server without adding goals
@@ -257,13 +259,24 @@ public final class SearchManager {
 				continue;
 			}
 
+			// Strength-in-numbers and threat-assessment backoffs block the start of a search
+			// for their whole duration. Keep watching so a search can still start afterwards
+			// only when the last-seen position is still fresh; nothing is remembered across
+			// the backoff.
+			boolean numbersBackoff = NumbersManager.isBackingOff(mob);
+			boolean threatCautious = ThreatManager.isHesitating(mob) || ThreatManager.isBackingOff(mob);
+			if (numbersBackoff || threatCautious) {
+				continue;
+			}
+
 			state.watching.remove(id);
 			if (state.active.containsKey(id)) {
 				continue;
 			}
 
 			boolean retreating = RetreatManager.isRetreating(mob);
-			if (retreating || ChaseManager.isGivingUp(mob, now) || BreachManager.isBreaching(mob)) {
+			boolean leader = LeaderManager.isLeader(mob);
+			if (leader || BehaviourStates.busy(mob, now) || ChaseManager.isGivingUp(mob, now)) {
 				continue;
 			}
 
@@ -271,7 +284,8 @@ public final class SearchManager {
 			BlockPos lastSeen = memory.lastSeenPosition(now, tuning.memoryTicks());
 			boolean fresh = lastSeen != null;
 			int levelValue = MobDifficulty.level(mob);
-			if (!SearchRules.canStart(tuning, levelValue, typeId, false, fresh, retreating)) {
+			if (!SearchRules.canStart(tuning, levelValue, typeId, false, fresh, retreating, numbersBackoff,
+					threatCautious)) {
 				continue;
 			}
 
