@@ -1,5 +1,7 @@
 # Backlog: possible future updates
 
+**Status:** all listed mechanics are implemented except Parents defend young, which is not planned; see [BEHAVIOUR.md](BEHAVIOUR.md).
+
 This is the list of mechanics that did not make the top 10 in [TOP-10.md](TOP-10.md), ordered by final score. Final score is the weighted score plus the adjustment. Full grades, risks and config notes are in [MECHANICS.md](MECHANICS.md). Ranks continue from the top 10, so this list starts at 11. Ties are ordered by section number in MECHANICS.md.
 
 | Rank | Mechanic | Weighted | Adjustment | Final | Tier | What would make it worth doing |

@@ -12,6 +12,8 @@ The mod is about behaviour, and every other rule depends on this one.
 - It never gives a mob a new ability. There is no use of tools or items, no breaking or placing of blocks beyond what the mob does in vanilla, no new attack or projectile, no potion effect, no immunity, and no new drop or experience.
 - A goal may still ask a mob to walk or run to a place at a speed multiplier, which is how vanilla goals such as panic and avoid move a mob. That is a movement choice and not a change to an attribute: the mob's speed attribute is left as it is.
 
+Two deliberate exceptions exist, both narrow. The first is the leader zombie roll above. The second is mobbing: breaching obstacles, which lets a creeper in a group destroy blocks: it runs only with a living leader zombie and a group of at least 3 monsters, only against a block on the line to the player or last-seen position with blast resistance up to `breachMaxBlastResistance` (3.0, or 6.0 at the stronger step), respects the `mobGriefing` game rule (off when false), and uses the creeper's own vanilla fuse and explosion without changing fuse time or power. The mod does not place or break blocks in any other mechanic. Breaching is on by default and can be switched off.
+
 ## 2. Vanilla-friendly and readable
 
 - A player can see what the mob did and why. The cause is in sight, or the mob makes a vanilla sound that explains it. If the player cannot tell what caused a behaviour, the behaviour is not added.
@@ -24,7 +26,7 @@ The mod is about behaviour, and every other rule depends on this one.
 - The player keeps a way to win: hiding, running, retreating or preparing. A mechanic that closes all of them is wrong, even if it is realistic.
 - Every memory expires and every chase ends. Nothing follows a player across the world.
 - A behaviour that helps a mob has a counter the player can learn and see.
-- Terrain and builds are treated as vanilla treats them. A mechanic does not remove blocks, change loot or change experience drops.
+- Terrain and builds are treated as vanilla treats them, with the one breaching exception in rule 1. A mechanic otherwise does not remove blocks, change loot or change experience drops.
 
 ## 4. A toggle and a sane default
 
@@ -82,7 +84,7 @@ The level and the age step of a hit are taken at the same moment and decide the 
 
 ### Leaders
 
-A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPiglin` and whose `SPAWN_REINFORCEMENTS_CHANCE` attribute has the `minecraft:leader_zombie_bonus` modifier. The game adds that modifier, with a max health modifier of the same id, when its own roll makes a leader; the modifier is saved with the mob. The mod recognises a leader only by that modifier. It never names a mob, and a custom name, such as a player naming a zombie "Zombie", never makes a leader. A mob named by an earlier build is an ordinary named mob.
+A leader is the game's own leader zombie: a `Zombie` that is not a `ZombifiedPiglin` and whose `SPAWN_REINFORCEMENTS_CHANCE` attribute has the `minecraft:leader_zombie_bonus` modifier. The game adds that modifier, with a max health modifier of the same id, when its own roll makes a leader; the modifier is saved with the mob. The mod recognises a leader only by that modifier. It never names a mob, and a custom name, such as a player naming a zombie "Zombie", never makes a leader. A mob named by an earlier build is an ordinary named mob. A leader keeps its distance and commands instead of fighting: it never takes or keeps a player target, never attacks, and keeps a 10 to 14 block band from the nearest visible player (`leader` group: `leaderKeepDistance` 10, `leaderFollowBand` 4, `leaderSpeed` 1.0).
 
 The game never makes a leader on Easy, because its chance is 0 below effective difficulty 2. The mod keeps that rule: its extra leader chance runs only on Normal and Hard, at pressure level 2 or higher, on a fresh spawn and only when the game did not already make the mob a leader. A mob loaded from disk is never rolled again. The chance is `min(leaderChanceMax, leaderChance * ageStep)` with `leaderChance` 0.05 and `leaderChanceMax` 0.30, so a new world gets only the leaders the game makes. Only zombies can be leaders, so a zombie leader counts for any monster within the reinforcement radius.
 

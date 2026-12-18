@@ -4,7 +4,7 @@ What does it do, and what problem does it solve? If the reason is not visible in
 
 ## Related mechanic or doc section
 
-Name the mechanic or the section of `docs/MECHANICS.md`, `docs/DESIGN-PRINCIPLES.md` or the README that this change belongs to.
+Name the mechanic or the section of `docs/BEHAVIOUR.md`, `docs/ARCHITECTURE.md` or `docs/DESIGN-PRINCIPLES.md` that this change belongs to.
 
 ## How it was tested
 
@@ -16,10 +16,9 @@ Tick what applies. Leave the rest unticked and say why in a line, for example "d
 
 ## Checklist
 
-- [ ] Docs updated: the mechanic's section, the README or the design principles.
-- [ ] `docs/BEHAVIOUR.md` updated
+- [ ] Docs updated: `docs/BEHAVIOUR.md` for behaviour, `docs/CONFIG.md` for options, `docs/ARCHITECTURE.md` for code/structure and `docs/HANDOFF.md` for status/open items, as applicable.
 - [ ] Config option documented with its default, if the change adds a mechanic or a number it depends on.
-- [ ] Changes behaviour only: no mob stat or attribute is modified and no new ability is added.
+- [ ] Changes behaviour only: no mob stat or attribute is modified and no new ability is added (the documented leader and breaching exceptions are the only exceptions).
 - [ ] Changelog entry added under `Unreleased` in `CHANGELOG.md`.
 - [ ] `./gradlew build` passes locally.
 

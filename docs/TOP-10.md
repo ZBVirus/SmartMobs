@@ -1,5 +1,7 @@
 # The 10 best mechanics
 
+**Status:** all listed mechanics are implemented; Parents defend young is not planned; see [BEHAVIOUR.md](BEHAVIOUR.md).
+
 This is the shortlist of mechanics with the highest final scores in [MECHANICS.md](MECHANICS.md). Final score is the weighted score plus the adjustment. The full grades, risks and config notes are in that document. Ties are ordered by section number in MECHANICS.md.
 
 | Rank | Mechanic | Weighted | Adjustment | Final | Tier | Why it is here |
