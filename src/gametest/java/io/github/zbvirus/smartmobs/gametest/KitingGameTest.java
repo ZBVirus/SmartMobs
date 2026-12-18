@@ -57,6 +57,7 @@ public class KitingGameTest extends IsolatedGameTest {
 	private static final String OFF = "smartmobs-gametest:kiting_off";
 	private static final String LEVEL_ONE = "smartmobs-gametest:kiting_level_one";
 	private static final String LAVA = "smartmobs-gametest:kiting_lava";
+	private static final String CAP = "smartmobs-gametest:kiting_cap_level_two";
 	private static final long NOON_OF_DAY = 6000;
 	private static final long MIDNIGHT_OF_DAY = 18000;
 	private static final BlockPos MOB_POS = new BlockPos(4, 0, 4);
@@ -193,6 +194,43 @@ public class KitingGameTest extends IsolatedGameTest {
 								});
 					});
 		});
+	}
+
+	@GameTest(environment = CAP, skyAccess = true, maxTicks = 1800)
+	public void activeKiterDoesNotConsumeTheCapForANewArcher(GameTestHelper context) {
+		withKitingConfig(context, Map.of("enabled", true, "maxAffectedArchers", 1, "kitingCheckTicks", 2,
+				"rangedMaxDistance", 12, "rangedKiteSpeed", 0.5), done -> {
+			setClock(context, MIDNIGHT_OF_DAY);
+			BlockPos activePos = new BlockPos(1, 0, 2);
+			trapCell(context, activePos);
+			Mob active = spawnSkeleton(context, activePos);
+			context.assertTrue(MobDifficulty.level(active) == 2, "Midnight of the first day should be level 2");
+			ServerPlayer target = spawnTarget(context, active, 2, 0);
+			active.setTarget(target);
+
+			waitFor(context, done, "the first skeleton to start kiting", () -> KitingManager.isKiting(active), 200,
+					() -> {
+						Mob second = spawnSkeleton(context, new BlockPos(6, 0, 2));
+						second.setTarget(target);
+						waitFor(context, done,
+								"the second skeleton to start kiting even though the active kiter is closer",
+								() -> KitingManager.isKiting(second), 80, () -> {
+									context.assertTrue(KitingManager.isKiting(active),
+											"The first skeleton should still be kiting");
+									done.run();
+									context.succeed();
+								});
+					});
+		});
+	}
+
+	private static void trapCell(GameTestHelper context, BlockPos cell) {
+		for (int y = 0; y <= 2; y++) {
+			context.setBlock(new BlockPos(cell.getX() - 1, y, cell.getZ()), Blocks.STONE);
+			context.setBlock(new BlockPos(cell.getX() + 1, y, cell.getZ()), Blocks.STONE);
+			context.setBlock(new BlockPos(cell.getX(), y, cell.getZ() - 1), Blocks.STONE);
+			context.setBlock(new BlockPos(cell.getX(), y, cell.getZ() + 1), Blocks.STONE);
+		}
 	}
 
 	private static Mob spawnSkeleton(GameTestHelper context, BlockPos pos) {
