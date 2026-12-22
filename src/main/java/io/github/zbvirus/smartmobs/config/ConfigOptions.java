@@ -535,6 +535,15 @@ public final class ConfigOptions {
 	public static final ConfigOption.Int MAX_AFFECTED_LEADERS = new ConfigOption.Int("leader", "maxAffectedLeaders", 8, 1,
 			128);
 
+	public static final ConfigOption.Bool DEBUG_ENABLED = new ConfigOption.Bool("debug", "enabled", false);
+	public static final ConfigOption.Bool DEBUG_TO_CHAT = new ConfigOption.Bool("debug", "toChat", true);
+	public static final ConfigOption.Bool DEBUG_TO_SERVER_LOG = new ConfigOption.Bool("debug", "toServerLog", true);
+	public static final ConfigOption.Int DEBUG_CHAT_RADIUS = new ConfigOption.Int("debug", "chatRadius", 32, 4, 128);
+	public static final ConfigOption.Int DEBUG_CHAT_COOLDOWN_TICKS = new ConfigOption.Int("debug", "chatCooldownTicks",
+			20, 0, 1200);
+	public static final ConfigOption.StringList DEBUG_MECHANICS = new ConfigOption.StringList("debug", "mechanics",
+			List.of(), false);
+
 	public static final ConfigSchema SCHEMA = ConfigSchema.builder()
 			.group("general")
 			.add(SCHEMA_VERSION_OPTION, TICK_INTERVAL_TICKS, WORLD_STAGE_DAYS, WORLD_AGE_STEP_DAYS, LEVEL_REFRESH_TICKS,
@@ -640,6 +649,9 @@ public final class ConfigOptions {
 			.group("leader")
 			.add(LEADER_ENABLED, LEADER_KEEP_DISTANCE, LEADER_FOLLOW_BAND, LEADER_SPEED, LEADER_CHECK_TICKS,
 					LEADER_QUERY_RADIUS, MAX_AFFECTED_LEADERS)
+			.group("debug")
+			.add(DEBUG_ENABLED, DEBUG_TO_CHAT, DEBUG_TO_SERVER_LOG, DEBUG_CHAT_RADIUS, DEBUG_CHAT_COOLDOWN_TICKS,
+					DEBUG_MECHANICS)
 			.build();
 
 	private ConfigOptions() {

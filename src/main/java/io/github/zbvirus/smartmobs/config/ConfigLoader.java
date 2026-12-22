@@ -246,7 +246,7 @@ public final class ConfigLoader {
 			for (int i = 0; i < array.size() && valid; i++) {
 				JsonElement entry = array.get(i);
 				valid = entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()
-						&& ConfigOption.StringList.isIdentifier(entry.getAsString());
+						&& (!option.identifiers() || ConfigOption.StringList.isIdentifier(entry.getAsString()));
 				if (valid) {
 					list.add(entry.getAsString());
 				}
