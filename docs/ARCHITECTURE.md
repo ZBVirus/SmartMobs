@@ -72,6 +72,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 - Keep decisions in pure, unit-testable rules; do not add goals to mobs at load (no mixins); keep behaviour logic on the logical server (clients only load the mod for single-player); add no stats or abilities beyond the documented exceptions.
 - Every number a mechanic depends on is an option with a sane default; every mechanic has `<group>.enabled`; add difficulty steps and an in-world reason; state the worst-case cost in the pull request.
 - Update `docs/BEHAVIOUR.md` (player effect, levels, mobs, defaults), `docs/CONFIG.md` (every option), `docs/ARCHITECTURE.md` (new package/helper), `docs/HANDOFF.md` (status/open items) and `CHANGELOG.md` (under `Unreleased`) in the same change.
+- Open playtest findings and the next work are listed in [`HANDOFF.md`](HANDOFF.md#playtest-findings-not-yet-fixed); add new findings there before acting on them.
 
 ## Adding a new mechanic
 
