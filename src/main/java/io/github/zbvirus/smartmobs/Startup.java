@@ -1,11 +1,13 @@
 package io.github.zbvirus.smartmobs;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 
 import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.api.ModInitializer;
 
 import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.ambush.AmbushManager;
@@ -35,16 +37,24 @@ import io.github.zbvirus.smartmobs.threat.ThreatManager;
 import io.github.zbvirus.smartmobs.villagers.VillageShelterManager;
 
 /**
- * Server entrypoint. Runs once when a dedicated server starts, before any world is
- * loaded. It logs the version and registers the parts of the mod that hook into the
- * server's life: the config in {@code config} and the per-mob memory in {@code memory}.
+ * Entrypoint. Runs once per JVM in both the client (for single-player's integrated
+ * server and LAN worlds) and on a dedicated server, before any world is loaded. It logs
+ * the version and registers the parts of the mod that hook into the server's life: the
+ * config in {@code config} and the per-mob memory in {@code memory}. Every manager only
+ * registers Fabric API server event callbacks, so nothing server-only is loaded until a
+ * server event fires.
  */
-public final class Startup implements DedicatedServerModInitializer {
+public final class Startup implements ModInitializer, DedicatedServerModInitializer {
 	/** The version string passed to {@link #start}, or empty if the hook has not run. */
 	private static final AtomicReference<String> STARTED_VERSION = new AtomicReference<>("");
+	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
 
 	@Override
-	public void onInitializeServer() {
+	public void onInitialize() {
+		if (!INITIALISED.compareAndSet(false, true)) {
+			return;
+		}
+
 		start(SmartMobs.version(), SmartMobs.LOGGER);
 		ConfigManager.init();
 		DecisionRolls.init();
@@ -72,6 +82,11 @@ public final class Startup implements DedicatedServerModInitializer {
 		AmbushManager.init();
 		BreachManager.init();
 		LeaderCommandManager.init();
+	}
+
+	@Override
+	public void onInitializeServer() {
+		onInitialize();
 	}
 
 	/**

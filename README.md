@@ -6,7 +6,7 @@ Server-side Fabric mod for Minecraft 26.3 that makes vanilla mob behaviour more 
 
 It is:
 
-- a dedicated-server mod; players need no client mod.
+- a server-side mod for dedicated servers and single-player/LAN worlds; players joining a modded dedicated server need no client mod.
 - small changes to how vanilla mobs choose targets, move and react, configured per mechanic.
 - behaviour only, with two documented exceptions: the game's own leader zombie is made more often in older worlds (rule 1), and the creeper breaching mechanic destroys blocks.
 
@@ -20,7 +20,7 @@ Difficulty combines the place a mob is in (daylight surface, caves and night, th
 
 ## Current state
 
-Pre-release version 0.0.0; no git tag, release or Modrinth project yet. All 25 graded mechanics are implemented except **Parents defend young**, which is not planned; leaders, alarm sounds and leader commands are additional features. Threat assessment, keeping distance, advancing under cover, hide and ambush and dodging projectiles are off by default; mobbing: breaching obstacles is on by default (owner's request; destroys blocks and respects `mobGriefing`); every other feature is on by default. Decision chances roll once per start opportunity and retry after `general.decisionRetryTicks` (60). Nothing has been playtested by a human: validation is about 1320 unit tests, 131 headless-server game tests and GitHub CI. See [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) for what each mob does.
+Pre-release version 0.0.1; no git tag, release or Modrinth project yet. All 25 graded mechanics are implemented except **Parents defend young**, which is not planned; leaders, alarm sounds and leader commands are additional features. Threat assessment, keeping distance, advancing under cover, hide and ambush and dodging projectiles are off by default; mobbing: breaching obstacles is on by default (owner's request; destroys blocks and respects `mobGriefing`); every other feature is on by default. Decision chances roll once per start opportunity and retry after `general.decisionRetryTicks` (60). Nothing has been playtested by a human: validation is about 1320 unit tests, 131 headless-server game tests and GitHub CI. See [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) for what each mob does.
 
 ## Requirements
 
@@ -28,6 +28,13 @@ Pre-release version 0.0.0; no git tag, release or Modrinth project yet. All 25 g
 - No Gradle installation: the Gradle wrapper downloads the pinned version.
 - Network access to `maven.fabricmc.net` and `repo1.maven.org` for the first build.
 - In this workspace, run `source .tools/env.sh` once per shell on Linux to use the bundled JDK and Gradle home.
+
+## Installing
+
+- **Dedicated server:** put the jar in the server's `mods` folder. Players' clients need nothing; the behaviour runs on the server.
+- **Single-player or LAN world:** put the jar in your client's `mods` folder. The integrated server runs the mod for that world. Installing it on a client that joins a server without the mod does nothing.
+
+`config/smartmobs.json` lives in the server directory on a dedicated server and in the world's save folder in single-player.
 
 ## Building and testing
 

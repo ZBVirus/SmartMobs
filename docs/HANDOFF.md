@@ -1,6 +1,6 @@
 # Handoff
 
-Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob behaviour more deliberate, growing stronger with the place and the world's age. It is pre-release, behaviour-only with two documented exceptions, and these short docs are the source of truth.
+Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob behaviour more deliberate, growing stronger with the place and the world's age; it runs on dedicated servers and in single-player's integrated server. It is pre-release, behaviour-only with two documented exceptions, and these short docs are the source of truth.
 
 ## What is done
 
@@ -14,7 +14,7 @@ Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob
 ## Deliberately not done
 
 - **Parents defend young**: not planned; it would give passive mobs a new attack and break rule 1 of [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md).
-- No release, git tag or Modrinth project yet; version is still `0.0.0` in `src/main/resources/fabric.mod.json`.
+- No release, git tag or Modrinth project yet; version is `0.0.1` in `src/main/resources/fabric.mod.json`. Single-player loading is reasoned from Fabric Loader/API, not tested in a live GUI client.
 - No human playtesting. Validation is unit tests, headless game tests and CI only.
 
 ## Open decisions for the owner

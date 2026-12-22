@@ -1,6 +1,6 @@
 # Architecture
 
-What a developer or AI agent needs to work on the code. Smart Mobs is a server-side Fabric mod (one server entrypoint, no client code, no mixins). Behaviour is server-driven and changes no mob stats, except the two documented rule-1 exceptions; see [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md).
+What a developer or AI agent needs to work on the code. Smart Mobs is a server-side Fabric mod (`environment: "*"`, one shared `main`/`server` entrypoint, no client code or mixins) that runs on dedicated servers and on single-player's integrated server. Behaviour is server-driven and changes no mob stats, except the two documented rule-1 exceptions; see [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md).
 
 ## Tech stack
 
@@ -14,11 +14,11 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 | Java | 25 |
 | JUnit | 5.14.2 (Jupiter) |
 
-`src/main/resources/fabric.mod.json` declares the single `server` entrypoint `Startup`; the access widener only widens `Mob.getAmbientSound` for alarm sounds. Fabric API modules are listed in both `build.gradle` and `fabric.mod.json` `depends`.
+`src/main/resources/fabric.mod.json` declares `Startup` as both the `main` and `server` entrypoint, so it runs in the client JVM for the integrated server and on a dedicated server; the access widener only widens `Mob.getAmbientSound` for alarm sounds. Fabric API modules are listed in both `build.gradle` and `fabric.mod.json` `depends`.
 
 ## Packages under `src/main/java/io/github/zbvirus/smartmobs/`
 
-- root (`SmartMobs`, `Startup`, `VersionInfo`): mod id, logger, version parse, single server entrypoint that initialises every manager.
+- root (`SmartMobs`, `Startup`, `VersionInfo`): mod id, logger, version parse, shared entrypoint that initialises every manager.
 - `alarm`: vanilla ambient alarm sounds, shared cooldown and volume gate.
 - `ambush`: hide-and-ambush watcher cone, cover slip, behind-player approach, vanilla MOVE goal suspension.
 - `breach`: mobbing breaching rules, leader/group checks, obstacle raycast and vanilla fuse start.
@@ -52,7 +52,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 - **Manager with per-server state.** One `*Manager` per feature exposes `init()`, registers Fabric events once per process, owns a `Binding` keyed by server/UUID maps, clears state on `SERVER_STOPPED`, and removes entries on entity unload/death. No static per-world state survives a server restart.
 - **Event or interval pass, never per-tick scans.** Start from damage/spawn/unload events or an interval pass driven from the players (`*CheckTicks` / `general.tickIntervalTicks`). Every entity query is radius-bounded and capped by options. Store expiry times in `MobMemory` or a small active map instead of scanning loaded mobs.
 - **Public active-state query.** Expose cheap `isX(mob)` lookups (usually one map lookup, no config read) for other mechanics. New steering guards should call `BehaviourStates.busy(mob, now)` first; existing managers still keep some own lists until migrated.
-- **Registration.** Add `Manager.init()` to `Startup.onInitializeServer()`; `Startup` already registers every manager. Managers read config live through `ConfigManager.config()` so reload takes effect without restart.
+- **Registration.** Add `Manager.init()` to `Startup.onInitialize()`; `Startup` already registers every manager. Managers read config live through `ConfigManager.config()` so reload takes effect without restart.
 - **Tests.** Pure logic gets JUnit tests in `src/test`; behaviour needing a live server gets Fabric game tests in `src/gametest`.
 
 ## Shared subsystems
@@ -67,7 +67,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 
 ## Rules for every change
 
-- Keep decisions in pure, unit-testable rules; do not add goals to mobs at load (no mixins); stay server-side only; add no stats or abilities beyond the documented exceptions.
+- Keep decisions in pure, unit-testable rules; do not add goals to mobs at load (no mixins); keep behaviour logic on the logical server (clients only load the mod for single-player); add no stats or abilities beyond the documented exceptions.
 - Every number a mechanic depends on is an option with a sane default; every mechanic has `<group>.enabled`; add difficulty steps and an in-world reason; state the worst-case cost in the pull request.
 - Update `docs/BEHAVIOUR.md` (player effect, levels, mobs, defaults), `docs/CONFIG.md` (every option), `docs/ARCHITECTURE.md` (new package/helper), `docs/HANDOFF.md` (status/open items) and `CHANGELOG.md` (under `Unreleased`) in the same change.
 
@@ -76,7 +76,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 1. Create a package `src/main/java/io/github/zbvirus/smartmobs/<mechanic>/` with `*Rules`, `*Tuning` and a `*Manager` (plus state/end types if needed).
 2. Add the options and the new group to `ConfigOptions`, including the group in the schema list at the bottom of that file; add config unit tests.
 3. Implement the manager with per-server state and bounded queries/caps; expose a cheap `isX(mob)` query.
-4. Register `Manager.init()` in `Startup.onInitializeServer()`; guard starts with `BehaviourStates.busy` and the giving-up cooldown where relevant; capture the level at start.
+4. Register `Manager.init()` in `Startup.onInitialize()`; guard starts with `BehaviourStates.busy` and the giving-up cooldown where relevant; capture the level at start.
 5. Add unit tests under `src/test/java/io/github/zbvirus/smartmobs/<mechanic>/` and game tests in `src/gametest` with test environments if the clock or config changes.
 6. Document the mechanic in `docs/BEHAVIOUR.md`, every option in `docs/CONFIG.md`, add the package if new to `docs/ARCHITECTURE.md`, and update `CHANGELOG.md` and `docs/HANDOFF.md`.
 

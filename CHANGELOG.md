@@ -34,6 +34,7 @@ The first pre-release feature set; nothing has been playtested yet.
 
 ### Fixed
 
+- Loads in single-player and LAN worlds: the mod now declares `"environment": "*"`, uses the `main` entrypoint (alongside `server`) with `ModInitializer.onInitialize()` so it loads in the client JVM and runs on the integrated server, and bumps the version to 0.0.1.
 - Search keeps watching a monster through busy, giving-up and leader states so it can search once they end while last-seen memory is fresh; revenge re-acquire skips searching, sun-sheltering, breaching, kiting, formation, flanking and pack cut-off states; the chase tracker skips breaching creepers.
 - Reinforcements monster alerts only alert monsters, never nearby animals; active archers no longer consume the kiting per-player cap; removing the newest memory record falls back to the newest remaining last-seen entry for that target instead of erasing the index.
 - Leader targets are cleared every level tick from a tracked leader set (with damage cancelled), so vanilla target goals cannot re-acquire a player and attack between command passes.
