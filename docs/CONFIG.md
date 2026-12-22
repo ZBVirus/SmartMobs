@@ -360,6 +360,14 @@ The file as it is created:
     "leaderCheckTicks": 20,
     "leaderQueryRadius": 32,
     "maxAffectedLeaders": 8
+  },
+  "debug": {
+    "enabled": false,
+    "toChat": true,
+    "toServerLog": true,
+    "chatRadius": 32,
+    "chatCooldownTicks": 20,
+    "mechanics": []
   }
 }
 ```
@@ -1009,6 +1017,19 @@ The group is `leader`. The mechanic is described in [MECHANICS.md 3.2](MECHANICS
 | `leaderCheckTicks` | How many server ticks pass between two runs of the leader command pass. 20 ticks are one second. | 2 to 200 | `20` |
 | `leaderQueryRadius` | Radius in blocks around each player in which leader zombies are queried. | 1 to 64 | `32` |
 | `maxAffectedLeaders` | Cap on the nearest leader zombies evaluated around one player per pass. Active leaders are re-checked separately on the same pass. | 1 to 128 | `8` |
+
+### Debug output
+
+The group is `debug`. It is off by default and adds no behaviour: when `enabled` is true, one readable line is emitted per notable decision, to nearby players' chat and to the mod logger. Every line starts with the mob's display name and block coordinates, then the decision and its result. Chance-roll lines show the rolled value, the chance, pass or fail and whether a retry wait was set, for example `Zombie (312, 64, -88): search roll 0.42/0.85 -> pass (no retry)`. Non-roll lines cover reinforcement alerts, leader target clear/command, breaching orders and fuse start, gather wait start and end, retreat/recovery start and end, giving up, patrol start, a search ending not found and alarm sounds played. Chat lines are prefixed `[Smart Mobs] `; log lines use the mod logger at INFO. One shared per-server `chatCooldownTicks` keeps chat calm in a busy fight: lines that arrive during the cooldown are not sent to chat, only logged when `toServerLog` is on.
+
+| Key | Meaning | Range | Default |
+| --- | --- | --- | --- |
+| `enabled` | Master switch for debug output. When false every debug helper call returns after one boolean check and nothing is emitted. | `true` or `false` | `false` |
+| `toChat` | When enabled, send each line in chat to players within `chatRadius` of the mob. | `true` or `false` | `true` |
+| `toServerLog` | When enabled, write each line to the mod logger at INFO. | `true` or `false` | `true` |
+| `chatRadius` | Radius in blocks around the mob within which players receive the chat line. | 4 to 128 | `32` |
+| `chatCooldownTicks` | Shared per-server minimum time between two chat lines, in server ticks. 0 turns the cooldown off; 20 ticks are one second. | 0 to 1200 | `20` |
+| `mechanics` | When non-empty, only decisions whose mechanic key is listed are emitted. Entries are plain strings matched case-insensitively (for example `"search"`, `"breach"`, `"gather"`, `"retreat"`, `"leader"`, `"reinforcements"`, `"alarm"`); no identifier format is required. An empty list emits every decision. | A list of plain strings, each matched case-insensitively; an empty list is allowed | `[]` |
 
 ## Code
 

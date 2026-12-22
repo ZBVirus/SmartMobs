@@ -784,6 +784,14 @@ class ConfigLoaderTest {
 				    "leaderCheckTicks": 20,
 				    "leaderQueryRadius": 32,
 				    "maxAffectedLeaders": 8
+				  },
+				  "debug": {
+				    "enabled": false,
+				    "toChat": true,
+				    "toServerLog": true,
+				    "chatRadius": 32,
+				    "chatCooldownTicks": 20,
+				    "mechanics": []
 				  }
 				}
 				""", text);
@@ -800,7 +808,7 @@ class ConfigLoaderTest {
 		assertEquals(List.of("general", "revenge", "reinforcements", "retreat", "recover", "flee", "herdAlarm",
 				"giveUp", "alarmSounds", "search", "patrol", "numbers", "placeMemory", "villageShelter", "battleLines",
 				"sunShelter", "safePathing", "threat", "kiting", "ambush", "coverApproach", "flank", "packHunt", "dodge",
-				"breach", "leader"),
+				"breach", "leader", "debug"),
 				SCHEMA.groups());
 		assertEquals(10, defaults.get(ConfigOptions.TICK_INTERVAL_TICKS));
 		assertEquals(List.of(8, 24, 48), defaults.get(ConfigOptions.WORLD_STAGE_DAYS));

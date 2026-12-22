@@ -25,6 +25,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 - `chase`: giving-up tracking from players, time/distance limits and revenge cooldown.
 - `config`: `ConfigOptions` (all options and schema groups), `ConfigOption` types/ranges, loader, manager, reload command.
 - `cover`: advancing-under-cover candidate ring, hidden waypoint choice, stall and cooldown.
+- `debug`: optional off-by-default decision output, pure formatting/filter/cooldown rules in `DebugRules` and chat/log emission in `ModDebug`.
 - `difficulty`: pure pressure-level/world-stage/age-step formulas and server-side `MobDifficulty` caching.
 - `dodge`: projectile prediction geometry, dodge rules, side choice and cooldown.
 - `flank`: flank slot angles, approach points, safe fallback and group selection.
@@ -64,6 +65,7 @@ What a developer or AI agent needs to work on the code. Smart Mobs is a server-s
 - **Alarm sounds.** `AlarmSounds` calls the mob's own vanilla ambient sound through the access widener at the configured volume; `AlarmSoundRules` gates one shared per-server cooldown and master switch. `reinforcements.leaderAlertCooldownTicks` separately gates the alert itself per leader.
 - **Leaders.** `LeaderManager` (in `reinforcements`) recognises a vanilla leader by the `leader_zombie_bonus` attribute modifier on a non-zombified-piglin zombie and rolls the extra spawn chance on fresh zombies at level 2+ on Normal/Hard (never Easy, never loaded mobs). The `leader` package's `LeaderCommandManager` keeps a tracked leader UUID set (registered on leader recognition/creation, cleaned on unload and stop), clears any target a tracked leader gets after each level tick and cancels its damage, keeps leaders 10-14 blocks from the nearest visible player via navigation (never attacking), and yields to `BehaviourStates.busy`.
 - **Decision chances.** Every mechanic start decision rolls its chance option once per opportunity; on failure it does not start and retries after `general.decisionRetryTicks` (default 60, range 10-400); retry entries are capped by `general.maxDecisionMemory` (default 4096, range 1-65536). The chance options and per-mechanic values are documented in `docs/BEHAVIOUR.md` and `docs/CONFIG.md`; `ambush.ambushChance` and `dodge.dodgeChance` keep their existing per-attempt rolls.
+- **Debug output.** `DecisionRolls` and the managers call `debug.ModDebug` (and its pure `DebugRules`) for each notable decision; `debug.enabled` is checked first so the off path is one boolean test, and no startup hook is needed.
 
 ## Rules for every change
 

@@ -39,6 +39,7 @@ import io.github.zbvirus.smartmobs.ambush.AmbushManager;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.kiting.KitingManager;
@@ -261,6 +262,9 @@ public final class BreachManager {
 					: Optional.empty();
 			boolean conditions = hasTarget && targetResolved && leaderNearby && groupSize >= tuning.minGroup()
 					&& !otherSteering(creeper, now);
+			if (obstacle.isPresent()) {
+				active.obstaclePos = obstacle.get().pos();
+			}
 			BreachRules.OrderStep step = BreachRules.nextStep(active.phase, tuning.enabled(), alive, inLevel,
 					mobGriefing, conditions, obstacle.isPresent(),
 					obstacle.isPresent() ? obstacle.get().distance() : Double.POSITIVE_INFINITY);
@@ -270,7 +274,7 @@ public final class BreachManager {
 					Obstacle next = obstacle.get();
 					creeper.getNavigation().moveTo(next.moveX(), creeper.getY(), next.moveZ(), tuning.speed());
 				}
-				case IGNITE -> ignite(creeper, active);
+				case IGNITE -> ignite(creeper, active, now);
 				case WAIT_FUSE -> {
 				}
 			}
@@ -322,11 +326,14 @@ public final class BreachManager {
 					ConfigManager.config().get(ConfigOptions.BREACH_ORDER_CHANCE), now)) {
 				continue;
 			}
-			Active active = new Active(creeper, player.getUUID(), levelValue);
+			Active active = new Active(creeper, player.getUUID(), levelValue, obstacle.get().pos());
 			state.active.put(id, active);
 			suspendMove(active);
+			BlockPos obstaclePos = obstacle.get().pos();
+			ModDebug.decision(creeper, "breach", "breach order: obstacle (" + obstaclePos.getX() + ", " + obstaclePos.getY()
+					+ ", " + obstaclePos.getZ() + ")", now);
 			if (obstacle.get().distance() <= BreachRules.IGNITE_DISTANCE) {
-				ignite(creeper, active);
+				ignite(creeper, active, now);
 			} else {
 				Obstacle next = obstacle.get();
 				creeper.getNavigation().moveTo(next.moveX(), creeper.getY(), next.moveZ(), tuning.speed());
@@ -335,10 +342,13 @@ public final class BreachManager {
 	}
 
 	/** Starts the creeper's own vanilla fuse and moves the order to its waiting phase. */
-	private static void ignite(Creeper creeper, Active active) {
+	private static void ignite(Creeper creeper, Active active, long now) {
 		creeper.getNavigation().stop();
 		creeper.ignite();
 		active.phase = BreachRules.OrderPhase.FUSE;
+		BlockPos pos = active.obstaclePos != null ? active.obstaclePos : creeper.blockPosition();
+		ModDebug.decision(creeper, "breach", "breach fuse started at (" + pos.getX() + ", " + pos.getY() + ", "
+				+ pos.getZ() + ")", now);
 	}
 
 	/** Stops one breaching order and returns the creeper to its vanilla behaviour. */
@@ -458,7 +468,7 @@ public final class BreachManager {
 			moveX += toward.x / horizontal * 0.75;
 			moveZ += toward.z / horizontal * 0.75;
 		}
-		return Optional.of(new Obstacle(distance, moveX, moveZ));
+		return Optional.of(new Obstacle(distance, moveX, moveZ, pos));
 	}
 
 	/** Whether another steering mechanic currently owns the creeper. */
@@ -489,8 +499,8 @@ public final class BreachManager {
 	private record Candidate(Creeper creeper, Player player) {
 	}
 
-	/** The breakable block in the way: distance to its face and a point in front of it to walk to. */
-	private record Obstacle(double distance, double moveX, double moveZ) {
+	/** The breakable block in the way: distance to its face, a point in front and the block position. */
+	private record Obstacle(double distance, double moveX, double moveZ, BlockPos pos) {
 	}
 
 	/** One breaching order that is currently running. */
@@ -498,13 +508,15 @@ public final class BreachManager {
 		private final Creeper creeper;
 		private final UUID targetId;
 		private final int level;
+		private BlockPos obstaclePos;
 		private BreachRules.OrderPhase phase = BreachRules.OrderPhase.APPROACH;
 		private boolean suspendedMove;
 
-		private Active(Creeper creeper, UUID targetId, int level) {
+		private Active(Creeper creeper, UUID targetId, int level, BlockPos obstaclePos) {
 			this.creeper = creeper;
 			this.targetId = targetId;
 			this.level = level;
+			this.obstaclePos = obstaclePos;
 		}
 	}
 

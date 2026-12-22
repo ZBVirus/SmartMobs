@@ -106,6 +106,38 @@ class DecisionRollsTest {
 	}
 
 	@Test
+	void theOutcomeReportsTheRolledValueAndWhetherARetryWasSet() {
+		Object server = new Object();
+
+		DecisionRolls.RollOutcome passed = DecisionRolls.rollOutcome(server, MOB_A, "mechanic", 0.5, 0, 60, 16,
+				() -> 0.49);
+		assertTrue(passed.passed());
+		assertFalse(passed.inRetryWindow());
+		assertEquals(0.49, passed.rolled());
+		assertFalse(passed.retrySet());
+
+		DecisionRolls.RollOutcome failed = DecisionRolls.rollOutcome(server, MOB_B, "mechanic", 0.5, 0, 60, 16,
+				() -> 0.75);
+		assertFalse(failed.passed());
+		assertFalse(failed.inRetryWindow());
+		assertEquals(0.75, failed.rolled());
+		assertTrue(failed.retrySet());
+	}
+
+	@Test
+	void aRollInTheRetryWindowReportsNoActualRoll() {
+		Object server = new Object();
+
+		DecisionRolls.rollOutcome(server, MOB_A, "mechanic", 0.0, 0, 60, 16, () -> 0.0);
+		DecisionRolls.RollOutcome blocked = DecisionRolls.rollOutcome(server, MOB_A, "mechanic", 0.5, 30, 60, 16,
+				() -> 0.1);
+
+		assertFalse(blocked.passed());
+		assertTrue(blocked.inRetryWindow(), "a retry-window return must be marked so nothing is traced");
+		assertFalse(blocked.retrySet());
+	}
+
+	@Test
 	void aFailedRollWithZeroChanceStillRecordsTheRetryTime() {
 		Object server = new Object();
 

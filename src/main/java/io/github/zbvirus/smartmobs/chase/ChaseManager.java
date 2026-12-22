@@ -27,6 +27,7 @@ import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
 import io.github.zbvirus.smartmobs.search.SearchManager;
@@ -292,6 +293,8 @@ public final class ChaseManager {
 				mob.setTarget(null);
 				mob.getNavigation().stop();
 				tracked.state = tracked.state.givenUp(giveUpUntil);
+				long cooldown = Math.max(0, giveUpUntil - now);
+				ModDebug.decision(mob, "giveUp", "give up: target cleared (cooldown " + cooldown + "t)", now);
 				if (ChaseRules.shouldDrop(false, giveUpUntil, now)) {
 					state.tracked.remove(id);
 				}

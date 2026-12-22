@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Mob;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 
 /**
  * Plays the alarm sound on the server. The mob's own vanilla ambient sound is played from
@@ -49,6 +50,7 @@ public final class AlarmSounds {
 
 		mob.playSound(sound, AlarmSoundRules.volume(tuning), mob.getVoicePitch());
 		state.nextAllowedTime = AlarmSoundRules.nextAllowedTime(now, tuning.cooldownTicks());
+		ModDebug.decision(mob, "alarm", "alarm sound played", now);
 	}
 
 	private static final class ServerState {

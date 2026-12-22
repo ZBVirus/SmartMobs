@@ -27,6 +27,7 @@ import net.minecraft.world.phys.AABB;
 
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
 import io.github.zbvirus.smartmobs.flee.SafePathingTuning;
@@ -166,10 +167,15 @@ public final class LeaderCommandManager {
 			}
 			if (leader.getTarget() != null) {
 				leader.setTarget(null);
+				if (state.clearedTargetReported.add(id)) {
+					ModDebug.decision(leader, "leader", "leader cleared target", server.overworld().getGameTime());
+				}
 				if (!state.active.containsKey(id)) {
 					// Stop a vanilla attack chase; an active leader's band navigation is left alone.
 					leader.getNavigation().stop();
 				}
+			} else {
+				state.clearedTargetReported.remove(id);
 			}
 		}
 	}
@@ -254,7 +260,9 @@ public final class LeaderCommandManager {
 			return;
 		}
 
-		state.active.put(id, leader);
+		if (state.active.put(id, leader) == null) {
+			ModDebug.decision(leader, "leader", "leader took command", now);
+		}
 		double distance = horizontalDistance(leader, player);
 		LeaderCommandRules.BandMove move = LeaderCommandRules.bandMove(distance, tuning.keepDistance(),
 				tuning.followBand());
@@ -332,6 +340,7 @@ public final class LeaderCommandManager {
 	private static final class ServerState {
 		private final Map<UUID, Mob> active = new HashMap<>();
 		private final Set<UUID> leaders = new HashSet<>();
+		private final Set<UUID> clearedTargetReported = new HashSet<>();
 		private long nextCheckTime = Long.MIN_VALUE;
 	}
 
@@ -351,6 +360,7 @@ public final class LeaderCommandManager {
 			if (server == this.server) {
 				state.active.remove(id);
 				state.leaders.remove(id);
+				state.clearedTargetReported.remove(id);
 			}
 		}
 

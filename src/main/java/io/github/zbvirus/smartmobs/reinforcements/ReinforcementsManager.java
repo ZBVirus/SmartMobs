@@ -25,6 +25,7 @@ import io.github.zbvirus.smartmobs.alarm.AlarmSounds;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
@@ -141,12 +142,18 @@ public final class ReinforcementsManager {
 		}
 
 		int alertedMonsters = 0;
+		int alertedTotal = 0;
+		boolean mixed = false;
 		for (AlertCandidate candidate : chosen) {
 			Mob mate = byId.get(candidate.id());
 			if (mate == null || !mate.isAlive() || mate.isRemoved()) {
 				continue;
 			}
 
+			alertedTotal++;
+			if (mate.getType() != victim.getType()) {
+				mixed = true;
+			}
 			MobMemory memory = MemoryStore.memory(mate);
 			memory.rememberAttacker(attackerId, now);
 
@@ -164,6 +171,13 @@ public final class ReinforcementsManager {
 					}
 				}
 			}
+		}
+
+		if (alertedTotal > 0) {
+			String detail = (leader != null ? "leader ordered alert: " : "reinforcement alert: ") + alertedTotal
+					+ " alerted (" + (leader != null ? "leader" : "no leader") + ", "
+					+ (mixed ? "mixed" : "same type") + ")";
+			ModDebug.decision(victim, "reinforcements", detail, now);
 		}
 
 		if (alertedMonsters > 0) {

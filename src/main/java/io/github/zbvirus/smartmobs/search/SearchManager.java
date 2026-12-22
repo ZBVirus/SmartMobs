@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Mob;
 import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
@@ -331,6 +332,9 @@ public final class SearchManager {
 		Mob mob = active.mob;
 		if (SearchRules.stopsNavigation(end) && mob.isAlive() && !mob.isRemoved()) {
 			mob.getNavigation().stop();
+		}
+		if (end == SearchEnd.FINISHED_NOT_FOUND) {
+			ModDebug.decision(mob, "search", "search ended: not found", now);
 		}
 		for (SearchEndListener listener : END_LISTENERS) {
 			listener.onSearchEnded(mob, active.state, end, now);

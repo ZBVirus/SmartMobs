@@ -25,6 +25,7 @@ import io.github.zbvirus.smartmobs.breach.BreachManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.HidePoint;
 import io.github.zbvirus.smartmobs.flee.HideSight;
@@ -189,6 +190,7 @@ public final class RetreatManager {
 			state.recovering.remove(id);
 			endedRecovery = true;
 			mob.getNavigation().stop();
+			ModDebug.decision(mob, "recover", "recover end: hit", now);
 		}
 
 		int levelValue = MobDifficulty.level(mob);
@@ -226,6 +228,7 @@ public final class RetreatManager {
 		record.retreatLevel = levelValue;
 		mob.setTarget(null);
 		mob.getNavigation().moveTo(destination.x(), mob.getY(), destination.z(), tuning.speed());
+		ModDebug.decision(mob, "retreat", "retreat start", now);
 	}
 
 	/** The living attacker of a hit: the direct attacker, or the shooter of a projectile. */
@@ -297,6 +300,8 @@ public final class RetreatManager {
 				if (mobAlive) {
 					mob.getNavigation().stop();
 				}
+				ModDebug.decision(mob, "retreat", "retreat end: "
+						+ end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '), now);
 				Record record = state.records.get(id);
 				if (record != null) {
 					record.retreatEndTime = 0;
@@ -335,6 +340,7 @@ public final class RetreatManager {
 		state.recovering.put(mob.getUUID(), recovering);
 		mob.setTarget(null);
 		mob.getNavigation().stop();
+		ModDebug.decision(mob, "recover", "recover start", now);
 		if (!threat.hasLineOfSight(mob)) {
 			return;
 		}
@@ -380,6 +386,8 @@ public final class RetreatManager {
 				if (mobAlive) {
 					mob.getNavigation().stop();
 				}
+				ModDebug.decision(mob, "recover", "recover end: "
+						+ end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '), now);
 				Record record = state.records.get(id);
 				if (record != null && mobAlive) {
 					record.nextRetreatStart = RecoverRules.nextRetreatStart(

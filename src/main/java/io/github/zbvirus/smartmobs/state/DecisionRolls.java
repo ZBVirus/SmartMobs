@@ -16,6 +16,7 @@ import net.minecraft.world.entity.LivingEntity;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 
 /**
  * The shared decision roll of every mechanic that decides to start something.
@@ -31,25 +32,25 @@ import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
  * It is cleared for a mob when the entity unloads and for the server when it stops.
  */
 public final class DecisionRolls {
-	public static final String FLEE_HIDE = "flee.hide";
-	public static final String RETREAT_START = "retreat.start";
-	public static final String RECOVER_START = "recover.start";
-	public static final String SEARCH_START = "search.start";
-	public static final String PATROL_START = "patrol.start";
-	public static final String NUMBERS_BACK_OFF = "numbers.backOff";
-	public static final String NUMBERS_GATHER = "numbers.gather";
-	public static final String THREAT_HESITATE = "threat.hesitate";
-	public static final String THREAT_BACK_OFF = "threat.backOff";
-	public static final String KITING_START = "kiting.start";
-	public static final String COVER_START = "coverApproach.start";
-	public static final String FLANK_START = "flank.start";
-	public static final String BATTLE_LINES_START = "battleLines.start";
-	public static final String PACK_HUNT_CUT_OFF = "packHunt.cutOff";
-	public static final String SUN_SHELTER_START = "sunShelter.start";
-	public static final String VILLAGE_SHELTER_START = "villageShelter.start";
-	public static final String PLACE_MEMORY_DETOUR = "placeMemory.detour";
-	public static final String BREACH_ORDER = "breach.order";
-	public static final String GIVE_UP_LIMIT = "giveUp.limit";
+	public static final String FLEE_HIDE = "flee";
+	public static final String RETREAT_START = "retreat";
+	public static final String RECOVER_START = "recover";
+	public static final String SEARCH_START = "search";
+	public static final String PATROL_START = "patrol";
+	public static final String NUMBERS_BACK_OFF = "numbersBackOff";
+	public static final String NUMBERS_GATHER = "gather";
+	public static final String THREAT_HESITATE = "threatHesitate";
+	public static final String THREAT_BACK_OFF = "threatBackOff";
+	public static final String KITING_START = "kiting";
+	public static final String COVER_START = "cover";
+	public static final String FLANK_START = "flank";
+	public static final String BATTLE_LINES_START = "battleLines";
+	public static final String PACK_HUNT_CUT_OFF = "packHunt";
+	public static final String SUN_SHELTER_START = "sunShelter";
+	public static final String VILLAGE_SHELTER_START = "villageShelter";
+	public static final String PLACE_MEMORY_DETOUR = "placeMemory";
+	public static final String BREACH_ORDER = "breach";
+	public static final String GIVE_UP_LIMIT = "giveUp";
 
 	private static final AtomicBoolean INITIALISED = new AtomicBoolean();
 	private static final Map<Object, Memory> SERVERS = new IdentityHashMap<>();
@@ -86,13 +87,28 @@ public final class DecisionRolls {
 		SmartMobsConfig config = ConfigManager.config();
 		int retryTicks = config.get(ConfigOptions.DECISION_RETRY_TICKS);
 		int maxEntries = config.get(ConfigOptions.MAX_DECISION_MEMORY);
-		return roll(server, mob.getUUID(), mechanic, chance, now, retryTicks, maxEntries,
+		RollOutcome outcome = rollOutcome(server, mob.getUUID(), mechanic, chance, now, retryTicks, maxEntries,
 				() -> mob.getRandom().nextDouble());
+		if (!outcome.inRetryWindow()) {
+			ModDebug.roll(mob, mechanic, outcome.rolled(), chance, outcome.passed(), outcome.retrySet(), retryTicks,
+					now);
+		}
+		return outcome.passed();
+	}
+
+	/** The result of one decision roll, including what actually happened for debug output. */
+	record RollOutcome(boolean passed, boolean inRetryWindow, double rolled, boolean retrySet) {
 	}
 
 	/** The testable core: the server is any identity token, and the random source is supplied by the caller. */
 	static boolean roll(Object server, UUID mobId, String mechanic, double chance, long now, int retryTicks,
 			int maxEntries, DoubleSupplier random) {
+		return rollOutcome(server, mobId, mechanic, chance, now, retryTicks, maxEntries, random).passed();
+	}
+
+	/** The testable core that also reports the rolled value and whether a retry wait was set. */
+	static RollOutcome rollOutcome(Object server, UUID mobId, String mechanic, double chance, long now,
+			int retryTicks, int maxEntries, DoubleSupplier random) {
 		Memory memory = SERVERS.get(server);
 		if (memory == null) {
 			memory = new Memory();
@@ -135,28 +151,32 @@ public final class DecisionRolls {
 	private static final class Memory {
 		private final LinkedHashMap<RollKey, Long> retries = new LinkedHashMap<>();
 
-		private boolean roll(RollKey key, double chance, long now, int retryTicks, int maxEntries,
+		private RollOutcome roll(RollKey key, double chance, long now, int retryTicks, int maxEntries,
 				DoubleSupplier random) {
 			Long retryUntil = retries.get(key);
 			if (retryUntil != null) {
 				if (now < retryUntil) {
-					return false;
+					return new RollOutcome(false, true, 0.0, false);
 				}
 				retries.remove(key);
 			}
 
+			double rolled;
 			boolean passed;
 			if (chance >= 1.0) {
+				rolled = 1.0;
 				passed = true;
 			} else if (chance <= 0.0) {
+				rolled = 0.0;
 				passed = false;
 			} else {
-				passed = random.getAsDouble() < chance;
+				rolled = random.getAsDouble();
+				passed = rolled < chance;
 			}
 
 			if (passed) {
 				retries.remove(key);
-				return true;
+				return new RollOutcome(true, false, rolled, false);
 			}
 
 			long retry = now + retryTicks;
@@ -173,7 +193,7 @@ public final class DecisionRolls {
 				oldest.next();
 				oldest.remove();
 			}
-			return false;
+			return new RollOutcome(false, false, rolled, true);
 		}
 	}
 }

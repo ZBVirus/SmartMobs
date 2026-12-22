@@ -35,7 +35,9 @@ public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.
 			case Decimal option -> "a number from " + option.min() + " to " + option.max();
 			case IntList option -> "a list of " + option.size() + " whole numbers from " + option.min() + " to " + option.max()
 					+ (option.strictlyIncreasing() ? ", each greater than the one before" : "");
-			case StringList option -> "a list of entity ids, each in namespace:path form such as minecraft:zombie";
+			case StringList option -> option.identifiers()
+					? "a list of entity ids, each in namespace:path form such as minecraft:zombie"
+					: "a list of plain names such as search or breach";
 		};
 	}
 
@@ -84,22 +86,29 @@ public sealed interface ConfigOption<T> permits ConfigOption.Bool, ConfigOption.
 	}
 
 	/**
-	 * A list of entity id strings. An entry must be a Minecraft identifier in
-	 * {@code namespace:path} form, with lowercase letters, digits and {@code _-.} in the
-	 * namespace and lowercase letters, digits and {@code /_.-} in the path. The list is used
-	 * only if it is an array and every entry is a string of that form. Otherwise the default
-	 * list is used. An empty list is valid.
+	 * A list of strings. When {@code identifiers} is set an entry must be a Minecraft
+	 * identifier in {@code namespace:path} form, with lowercase letters, digits and
+	 * {@code _-.} in the namespace and lowercase letters, digits and {@code /_.-} in the
+	 * path. Otherwise any string is accepted as a plain filter entry. The list is used only
+	 * if it is an array and every entry is a string that passes the rule. Otherwise the
+	 * default list is used. An empty list is valid.
 	 */
-	record StringList(String group, String key, List<String> defaultValue) implements ConfigOption<List<String>> {
+	record StringList(String group, String key, List<String> defaultValue, boolean identifiers)
+			implements ConfigOption<List<String>> {
 		private static final java.util.regex.Pattern IDENTIFIER = java.util.regex.Pattern
 				.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
+
+		/** A list of entity ids or other identifiers in {@code namespace:path} form. */
+		public StringList(String group, String key, List<String> defaultValue) {
+			this(group, key, defaultValue, true);
+		}
 
 		public StringList {
 			defaultValue = List.copyOf(defaultValue);
 			for (String value : defaultValue) {
-				if (!isIdentifier(value)) {
+				if (value == null || identifiers && !isIdentifier(value)) {
 					throw new IllegalArgumentException(path() + ": the default " + defaultValue + " contains '" + value
-							+ "', which is not an identifier");
+							+ "', which is not allowed");
 				}
 			}
 		}
