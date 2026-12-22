@@ -4,7 +4,7 @@ Smart Mobs is configured in one JSON file. Every mechanic has an on/off option, 
 
 ## The file
 
-The file is `config/smartmobs.json` in the server directory, next to `server.properties`. In development it is `run/config/smartmobs.json`.
+The file is `config/smartmobs.json` in the server directory, next to `server.properties`. In single-player it is in the world's save folder. In development it is `run/config/smartmobs.json`.
 
 - When the server starts and the file does not exist, it is created with the default values.
 - The file is read when the server has started. A value that is used in the file is not valid, the mod uses a safe value instead, logs a warning and keeps starting. A problem in the file never stops the server.

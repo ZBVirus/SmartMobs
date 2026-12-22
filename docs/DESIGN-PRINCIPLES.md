@@ -120,7 +120,7 @@ A reason the player can see or influence is preferred to one they cannot. "Mobs 
 
 ## 7. Server-side only
 
-- The mod runs on a dedicated server. Players join with an unmodified client.
+- The behaviour logic runs on the logical server: a dedicated server or single-player's integrated server. Players joining a dedicated server with the mod need no client install; in single-player the mod is in the player's own `mods` folder.
 - Nothing is registered that the client would need: no blocks, items, entity types, sounds or screen handling.
 - Feedback uses what the vanilla client already shows and plays.
 
