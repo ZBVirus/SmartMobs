@@ -1,14 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "smartmobs",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "name": "Smart Mobs",
   "description": "Server-side changes to mob behaviour that make mobs more deliberate as a world grows older.",
   "authors": ["ZBVirus"],
   "license": "MIT",
-  "environment": "server",
+  "environment": "*",
   "accessWidener": "smartmobs.accesswidener",
   "entrypoints": {
+    "main": [
+      "io.github.zbvirus.smartmobs.Startup"
+    ],
     "server": [
       "io.github.zbvirus.smartmobs.Startup"
     ]
