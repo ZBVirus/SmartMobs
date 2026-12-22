@@ -72,7 +72,7 @@ CONTRIBUTING.md, CHANGELOG.md, LICENSE  Workflow, release notes, licence
 
 ## Configuration
 
-`config/smartmobs.json` in the server directory is created with defaults on first start. Every mechanic has its own group with `enabled` and every number it depends on as an option; the file is never rewritten when valid. Edit it and run `smartmobs reload` in the server console to apply changes without a restart (console only). Invalid values log a warning and fall back to safe values; the server never refuses to start. The full option reference is [`docs/CONFIG.md`](docs/CONFIG.md), and [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) explains the decision chance and retry rule.
+`config/smartmobs.json` in the server directory is created with defaults on first start. Every mechanic has its own group with `enabled` and every number it depends on as an option; the file is never rewritten when valid. Edit it and run `smartmobs reload` in the server console or chat (single-player host, or permission level 2+) to apply changes without a restart. Invalid values log a warning and fall back to safe values; the server never refuses to start. The full option reference is [`docs/CONFIG.md`](docs/CONFIG.md), and [`docs/BEHAVIOUR.md`](docs/BEHAVIOUR.md) explains the decision chance and retry rule.
 
 ## Contributing
 

@@ -380,7 +380,7 @@ Each mechanic has its own object, named after the mechanic. `enabled` switches t
 smartmobs reload
 ```
 
-Run this in the server console. It reads the file again while the server runs, validates it with the same rules as at start, and reports how many values it corrected, for example `Smart Mobs config reloaded: 2 corrections`. Each correction is logged as a warning. The command exists on the console only: players do not see it and cannot run it.
+Run this in the server console, in chat as a single-player world host (cheats are not required), or as a player with permission level 2 or higher (operator / cheats enabled). Ordinary players on a multiplayer server do not see it and cannot run it. It reads the file again while the server runs, validates it with the same rules as at start, and reports how many values it corrected, for example `Smart Mobs config reloaded: 2 corrections`. Each correction is logged as a warning.
 
 Mechanics read their options through the loaded config each time they need a value, so a reload takes effect without a restart.
 

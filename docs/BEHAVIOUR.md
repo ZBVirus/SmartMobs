@@ -27,8 +27,8 @@ and between age steps 3 and 11 (day 240 by default) `grudgeMemorySeconds`, `reve
 `maxReinforcements` grow from high to max 180, 64, 1.0 and 12. The pressure level itself never changes.
 
 Config is `config/smartmobs.json` in the server directory, created with defaults on first start. Every feature has a group
-with `enabled` and every number it depends on as an option. Edit and run `smartmobs reload` in the server console to apply
-without a restart (console only). Invalid values log a warning and fall back to safe values; the server never refuses to start.
+with `enabled` and every number it depends on as an option. Edit and run `smartmobs reload` in the server console or chat (single-player host, or
+permission level 2+) to apply without a restart. Invalid values log a warning and fall back to safe values; the server never refuses to start.
 Everything is in [`CONFIG.md`](CONFIG.md).
 
 ## Decision chances

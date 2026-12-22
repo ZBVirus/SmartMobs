@@ -25,6 +25,7 @@ The first pre-release feature set; nothing has been playtested yet.
 
 ### Changed
 
+- `/smartmobs reload` now also runs from chat for the single-player world host (no cheats needed) and for players with permission level 2 or higher; it stays hidden from ordinary multiplayer players.
 - The difficulty model combines the place where a mob is (place tier 1 to 4) and the age of the world (world stage 1 to 4) into one pressure level from 1 to 4, with `<name>Levels` lists giving the pressure levels of each mechanic's steps and one shared `general.worldStageDays` option.
 - Leaders are the game's own leader zombies recognised by the vanilla `leader_zombie_bonus` attribute modifier; the mod no longer names mobs and a custom name never makes a leader.
 - Flee runs from pressure level 1 and prefers hidden escape points; flee and retreat share the hiding and danger-aware candidate choice, the herd alarm chains along line of sight, and alarm sounds share one cooldown and master switch.

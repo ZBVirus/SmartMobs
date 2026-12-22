@@ -8,7 +8,7 @@ Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob
 - Leaders (`leader_zombie_bonus` recognition and extra old-world spawn chance), leader commands from a 10-14 block distance band, and per-leader alert cooldown.
 - Decision chances: every mechanic start rolls a chance option once per opportunity and retries after `general.decisionRetryTicks` (60); retry entries are capped by `general.maxDecisionMemory` (4096); option list in [`BEHAVIOUR.md`](BEHAVIOUR.md) and [`CONFIG.md`](CONFIG.md).
 - Optional debug output (`debug` group, off by default): one line per notable decision to nearby chat and the server log, with a shared chat cooldown and mechanic filter; see [`CONFIG.md`](CONFIG.md#debug-output).
-- Config schema/validation/reload (`/smartmobs reload`, console only); per-server `MemoryStore`/`MobMemory`; difficulty and age step; shared `BehaviourStates.busy`; danger-aware pathing; hidden-point and alarm helpers.
+- Config schema/validation/reload (`/smartmobs reload`, console or single-player host / permission level 2+); per-server `MemoryStore`/`MobMemory`; difficulty and age step; shared `BehaviourStates.busy`; danger-aware pathing; hidden-point and alarm helpers.
 - Validation: about 1320 unit tests, 131 headless-server game tests, GitHub CI with `smartmobs-jar` artifact (14 days).
 - Off by default: threat assessment, keeping distance, advancing under cover, hide and ambush, dodging projectiles. Breaching is on by default (destroys blocks, respects `mobGriefing`). Everything else is on by default.
 
