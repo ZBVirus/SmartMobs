@@ -38,6 +38,7 @@ import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.cover.CoverManager;
 import io.github.zbvirus.smartmobs.difficulty.MobDifficulty;
 import io.github.zbvirus.smartmobs.flee.SafePathCheck;
@@ -222,6 +223,7 @@ public final class NumbersManager {
 		state.waiting.remove(id);
 		state.lastGatherEnd.put(id, GatherEnd.HIT);
 		mob.getNavigation().stop();
+		ModDebug.decision(mob, "gather", "gather wait end: hit", server.overworld().getGameTime());
 	}
 
 	/** The game time at which the monster's backoff cooldown ends, or 0 when it has none. */
@@ -396,6 +398,7 @@ public final class NumbersManager {
 			if (alive && inLevel) {
 				mob.getNavigation().stop();
 			}
+			ModDebug.decision(mob, "gather", "gather wait end: target gone", server.overworld().getGameTime());
 		}
 	}
 
@@ -477,6 +480,7 @@ public final class NumbersManager {
 				if (targetValid && GatherRules.restoresTarget(end) && mob.hasLineOfSight(player)) {
 					mob.setTarget(player);
 				}
+				ModDebug.decision(mob, "gather", "gather wait end: " + end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '), now);
 				continue;
 			}
 			gatherEvaluated.add(id);
@@ -568,6 +572,7 @@ public final class NumbersManager {
 			mob.getNavigation().moveTo(point.x(), mob.getY(), point.z(), 0, GatherRules.HOLD_SPEED);
 		}
 		mob.getLookControl().setLookAt(player, 30.0F, 30.0F);
+		ModDebug.decision(mob, "gather", "gather wait start", now);
 	}
 
 	/** Whether another behaviour owns the monster and the gather wait must yield. */
@@ -597,6 +602,8 @@ public final class NumbersManager {
 			Mob mob = waiting.mob;
 			state.waiting.remove(mob.getUUID());
 			state.lastGatherEnd.put(mob.getUUID(), end);
+			ModDebug.decision(mob, "gather", "gather wait end: " + end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '),
+					server.overworld().getGameTime());
 			if (mob.isRemoved() || !mob.isAlive()) {
 				continue;
 			}

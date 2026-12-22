@@ -21,6 +21,7 @@ import io.github.zbvirus.smartmobs.chase.ChaseManager;
 import io.github.zbvirus.smartmobs.config.ConfigManager;
 import io.github.zbvirus.smartmobs.config.ConfigOptions;
 import io.github.zbvirus.smartmobs.config.SmartMobsConfig;
+import io.github.zbvirus.smartmobs.debug.ModDebug;
 import io.github.zbvirus.smartmobs.memory.MemoryStore;
 import io.github.zbvirus.smartmobs.memory.MobMemory;
 import io.github.zbvirus.smartmobs.numbers.NumbersManager;
@@ -165,6 +166,7 @@ public final class PatrolManager {
 		Active active = new Active(mob, patrol);
 		state.active.put(id, active);
 		moveToWaypoint(mob, patrol.currentWaypoint(), tuning.speed());
+		ModDebug.decision(mob, "patrol", "patrol start", now);
 	}
 
 	private static void onServerTick(MinecraftServer server) {
