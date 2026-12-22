@@ -12,11 +12,26 @@ Smart Mobs is a server-side Fabric mod for Minecraft 26.3 that makes vanilla mob
 - Validation: about 1320 unit tests, 131 headless-server game tests, GitHub CI with `smartmobs-jar` artifact (14 days).
 - Off by default: threat assessment, keeping distance, advancing under cover, hide and ambush, dodging projectiles. Breaching is on by default (destroys blocks, respects `mobGriefing`). Everything else is on by default.
 
+## Playtest findings (not yet fixed)
+
+First single-player playtest, build 0.0.1. Nothing here is fixed yet. Design direction: mob and animal behaviour should be logical and resemble real life where possible.
+
+- Herd alarm is too weak: animals in clear sight and very close do not panic. Wanted: one animal's panic spreads to animals that can see it with a very high chance.
+- Animals panic for an unrealistically short time; they should keep fleeing longer.
+- Debug mode needs a way to identify leaders (a debug line or visible marker).
+- Some zombies (possibly leaders) flip between approaching a target and running away from it. A leader should hold its distance while other mobs are around to attack for it, and preferably back away from the player while still facing them, if the game allows.
+- Animals do not appear to run for cover even though hiding exists.
+- Animals do not really run away from the player; they seem to dart around for a short time.
+- Search works well (no action).
+- Revenge question: how does it differ from vanilla, and does it apply to animals? In vanilla a hurt mob targets its attacker and forgets them after about 15 seconds (300 ticks) without sight. Revenge extends the memory to 45 s (90 s at the higher level) and re-acquires the attacker when it is visible again within 32 blocks (48 at the higher level), for monsters only. Every living victim, animals included, records its attacker in memory, which lets animals flee from a remembered attacker (see [`BEHAVIOUR.md`](BEHAVIOUR.md)).
+
+Next steps: the first single-player playtest ran on build 0.0.1; these findings are the next work.
+
 ## Deliberately not done
 
 - **Parents defend young**: not planned; it would give passive mobs a new attack and break rule 1 of [`DESIGN-PRINCIPLES.md`](DESIGN-PRINCIPLES.md).
 - No release, git tag or Modrinth project yet; version is `0.0.1` in `src/main/resources/fabric.mod.json`. Single-player loading is reasoned from Fabric Loader/API, not tested in a live GUI client.
-- No human playtesting. Validation is unit tests, headless game tests and CI only.
+- No broader playtesting yet: one single-player playtest on build 0.0.1 (see above). Validation is otherwise unit tests, headless game tests and CI.
 
 ## Open decisions for the owner
 
