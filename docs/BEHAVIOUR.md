@@ -187,6 +187,7 @@ Defaults: `breachLeaderRadius` 16 (high 24), `breachMinGroup` 3, `breachGroupRad
   While breaching, other behaviours do not steer it. If the leader, group, target or obstacle condition is lost before the
   fuse starts, steering stops. `mobGriefing` false disables breaching.
 - A leader command pass clears the target, picks the nearest visible non-creative, non-spectator player within `leaderQueryRadius`, holds and looks inside the keep band, and uses the shared safe-destination candidate order when moving. It yields while another behaviour steers the leader and has no pressure-level gate.
+- Debug output: set `debug.enabled` true to see one `[Smart Mobs]` line per notable decision in nearby chat (`debug.chatRadius`, default 32) and in the server log at INFO, with a shared `debug.chatCooldownTicks` (20) anti-spam cooldown and an optional `debug.mechanics` filter; off by default and changes no behaviour.
 
 ## Not implemented
 
