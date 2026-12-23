@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "smartmobs",
+  "version": "${version}",
+  "name": "Smart Mobs",
+  "description": "Server-side Fabric mod for Minecraft 26.3. Blank starting point.",
+  "authors": ["ZBVirus"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.zbvirus.smartmobs.SmartMobs"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
