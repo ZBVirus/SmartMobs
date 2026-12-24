@@ -1,0 +1,158 @@
+package dev.zbvirus.smartmobs.mc.command;
+
+import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+
+import dev.zbvirus.smartmobs.config.ConfigKeys;
+import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
+import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
+import dev.zbvirus.smartmobs.mc.debug.ServerDebugManager;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.Permissions;
+
+/**
+ * Registers the server-side {@code /smartmobs} command tree via Fabric's
+ * {@link CommandRegistrationCallback}.
+ */
+public final class SmartMobsCommands {
+	private static final AtomicBoolean REGISTERED = new AtomicBoolean();
+
+	private SmartMobsCommands() {
+	}
+
+	/**
+	 * Registers the command callback. Safe to call more than once.
+	 *
+	 * <p>Also ensures the shared config manager and server debug manager are initialized,
+	 * so wiring this method in the main entrypoint is sufficient for command functionality.
+	 */
+	public static void register() {
+		SmartMobsConfigManager.initialize();
+		ServerDebugManager.initialize();
+		if (!REGISTERED.compareAndSet(false, true)) {
+			return;
+		}
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+				registerCommands(dispatcher));
+	}
+
+	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("smartmobs");
+		root.then(Commands.literal("debug")
+				.requires(SmartMobsCommands::hasDebugPermission)
+				.executes(context -> setDebug(context, null))
+				.then(Commands.literal("on")
+						.executes(context -> setDebug(context, Boolean.TRUE)))
+				.then(Commands.literal("off")
+						.executes(context -> setDebug(context, Boolean.FALSE))));
+
+		root.then(Commands.literal("config")
+				.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+				.then(Commands.literal("get")
+						.executes(SmartMobsCommands::configGetAll)
+						.then(Commands.argument("key", StringArgumentType.word())
+								.executes(SmartMobsCommands::configGetKey)))
+				.then(Commands.literal("set")
+						.then(Commands.argument("key", StringArgumentType.word())
+								.then(Commands.argument("value", StringArgumentType.greedyString())
+										.executes(SmartMobsCommands::configSet))))
+				.then(Commands.literal("reload")
+						.executes(SmartMobsCommands::configReload)));
+
+		dispatcher.register(root);
+	}
+
+	private static boolean hasDebugPermission(CommandSourceStack source) {
+		int level = SmartMobsConfigManager.getInstance().get().debugPermissionLevel();
+		if (level <= SmartMobsConfig.MIN_DEBUG_PERMISSION_LEVEL) {
+			return true;
+		}
+		Permission permission = switch (Math.min(level, SmartMobsConfig.MAX_DEBUG_PERMISSION_LEVEL)) {
+			case 1 -> Permissions.COMMANDS_MODERATOR;
+			case 2 -> Permissions.COMMANDS_GAMEMASTER;
+			case 3 -> Permissions.COMMANDS_ADMIN;
+			default -> Permissions.COMMANDS_OWNER;
+		};
+		return source.permissions().hasPermission(permission);
+	}
+
+	private static int setDebug(CommandContext<CommandSourceStack> context, Boolean forced) {
+		CommandSourceStack source = context.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal("Only a player can toggle personal debug."));
+			return 0;
+		}
+		ServerDebugManager debug = ServerDebugManager.get();
+		boolean enabled = forced != null
+				? debug.setDebugEnabled(player, forced)
+				: debug.toggle(player);
+		source.sendSuccess(() -> Component.literal("SmartMobs debug " + (enabled ? "enabled" : "disabled")
+				+ " for " + player.getName().getString()), false);
+		return 1;
+	}
+
+	private static int configGetAll(CommandContext<CommandSourceStack> context) {
+		SmartMobsConfig config = SmartMobsConfigManager.getInstance().get();
+		StringBuilder message = new StringBuilder("SmartMobs config:");
+		for (String key : ConfigKeys.supportedKeys()) {
+			message.append('\n').append(key).append('=').append(ConfigKeys.getValue(config, key));
+		}
+		context.getSource().sendSuccess(() -> Component.literal(message.toString()), false);
+		return 1;
+	}
+
+	private static int configGetKey(CommandContext<CommandSourceStack> context) {
+		String key = StringArgumentType.getString(context, "key");
+		if (!ConfigKeys.isSupported(key)) {
+			context.getSource().sendFailure(Component.literal("Unknown config key '" + key
+					+ "'. Supported keys: " + String.join(", ", ConfigKeys.supportedKeys())));
+			return 0;
+		}
+		SmartMobsConfig config = SmartMobsConfigManager.getInstance().get();
+		String value = ConfigKeys.getValue(config, key);
+		context.getSource().sendSuccess(() -> Component.literal(key + " = " + value), false);
+		return 1;
+	}
+
+	private static int configSet(CommandContext<CommandSourceStack> context) {
+		String key = StringArgumentType.getString(context, "key");
+		String value = StringArgumentType.getString(context, "value").trim();
+		SmartMobsConfigManager manager = SmartMobsConfigManager.getInstance();
+		SmartMobsConfig saved;
+		try {
+			SmartMobsConfig updated = ConfigKeys.withValue(manager.get(), key, value);
+			saved = manager.replace(updated);
+		} catch (IllegalArgumentException e) {
+			context.getSource().sendFailure(Component.literal(e.getMessage()));
+			return 0;
+		} catch (IOException e) {
+			context.getSource().sendFailure(Component.literal("Failed to save config: " + e.getMessage()));
+			return 0;
+		}
+		String savedValue = ConfigKeys.getValue(saved, key);
+		context.getSource().sendSuccess(() -> Component.literal("Set " + key + " = " + savedValue), false);
+		return 1;
+	}
+
+	private static int configReload(CommandContext<CommandSourceStack> context) {
+		try {
+			SmartMobsConfigManager.getInstance().reload();
+		} catch (IOException e) {
+			context.getSource().sendFailure(Component.literal("Failed to reload config: " + e.getMessage()));
+			return 0;
+		}
+		context.getSource().sendSuccess(() -> Component.literal("SmartMobs config reloaded."), false);
+		return 1;
+	}
+}

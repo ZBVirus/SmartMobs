@@ -1,0 +1,139 @@
+# Smart Mobs architecture
+
+## Layers
+
+- **`dev.zbvirus.smartmobs.core`** - pure gameplay contracts and policies. No package in
+  `core` imports Minecraft or Fabric classes. Contains immutable contracts (`api`),
+  decision engine and hysteresis state (`decision`), individual and coordinated behavior
+  scoring, leader/pack/group coordination, memory (`DefaultKnowledgeBoard`, `MobMemory`),
+  profile registry and protection policy, target selection, and pure alert routing.
+- **`dev.zbvirus.smartmobs.runtime`** - server lifecycle, per-level scheduling, budgets,
+  path cache coordination, memory/leader state, and the `InspectionApi` implementation.
+  `SmartMobsRuntime` holds per-level runtimes only while the server/level is live and
+  clears all state on unload and stop. `LevelRuntime` owns sensor passes, decisions,
+  paths, alerts, and per-mob `MobBrain` state.
+- **`dev.zbvirus.smartmobs.mc`** - Minecraft and Fabric adapters. `EntityAdapter` translates
+  live entities into immutable profiles/observations; `SenseBuilder` and `DestinationSensor`
+  perform bounded sensing without pathfinding; `SmartMobGoal` executes non-IDLE intents
+  through vanilla navigation and controls; `McPathingService` caches paths; mixins provide
+  narrow hooks (zombie leader roll adjustment, projectile tracking, ranged friendly-fire
+  gating, creeper pre-explosion swell defuse, spawn-reason observation, Mob internals
+  access); leader, command, debug, combat, projectile sensing, and special S6 driver/policy
+  adapters live here.
+- **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
+  and the atomic per-instance `config/smartmobs.json` manager.
+- **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,
+  and Mod Menu API wrapper. Client classes are only loaded on the client (and the Mod Menu
+  wrapper only when Mod Menu is installed).
+- **`src/gametest`** - Fabric GameTest source set with a separate `smartmobs-test` mod
+  metadata and server-side integration tests.
+
+## Runtime flow
+
+1. Fabric lifecycle/entity/damage events notify `SmartMobsRuntime`; callbacks only record
+   state, enqueue alerts, or mark urgency. They do not scan worlds or plan paths.
+2. `ServerTickEvents.START_LEVEL_TICK` runs `LevelRuntime.onLevelTick`: refresh config and
+   gamerule snapshot, update player positions, reset per-tick budgets, prune/scan tracked
+   projectiles, drain the capped emergency queue, then drain due normal decisions within
+   the normal decision budget.
+3. Each due `MobBrain` first checks a cached cheap protected-state gate (spawner, raid,
+   leashed, passenger, in-love, tamed, sleeping, trading, sitting, running protected goals)
+   and skips decisions, targets, paths, alerts, directives, sightings, and board writes for
+   protected vanilla mobs. Otherwise it builds a bounded sensor snapshot and group view,
+   selects targets under protection/gamerule rules, runs the pure `DecisionEngine`, updates
+   the vanilla target only when allowed (tracking mod-owned targets for cleanup; leaders
+   never receive a vanilla target until final intent permits engagement), updates leader
+   directives, reports sightings/panic alerts, emits optional debug events, and schedules
+   its next staggered decision. Group command membership and pack candidates use bounded
+   same-level radius queries independent of the sensory nearby radius.
+4. `SmartMobGoal` (priority 0) executes non-IDLE/non-ENGAGE intents with cached paths and
+   cached destinations, and yields all flags for IDLE, ENGAGE, protected vanilla states
+   (including active/running breed/tempt/follow/sit/trade/raid goals, raids, and spawner
+   spawns), disabled categories, and disallowed gamerule conditions so vanilla goals and
+   farms resume normally. PACK_HUNT records target/last-known/board facts and sets a vanilla
+   target when eligible (clearing mod-owned targets when the intent no longer retains one,
+   or when the pack/config/protection state dissolves); creeper demolition revalidates live
+   rules, protection, leader/target, and stored obstacle/approach state mid-fuse and defuses
+   via swell direction rather than cancelling vanilla explosions.
+5. Alerts route from the source and apply only to eligible recipients: neutral recipients,
+   recipients failing the cheap/runtime protected gate, and recipients whose category/rules
+   are disabled are skipped before brain creation or any attacker grudge, last-known, board,
+   relay, or urgency/emergency side effect. Only ATTACKED records an attacker grudge;
+   sightings/FLEEING update last-known/board knowledge; direct damage, projectile threats,
+   fire, and low-health crossings request emergency decision bypass. Alerts can relay one
+   more hop through the recipient; `AlertRouter` enforces per-source cooldowns, a two-hop
+   default cap, a 40-tick propagation cap, and bounded tracked sources, and excludes neutral
+   animal recipients.
+
+## Performance invariants
+
+- Tracked brains are capped per level (`MAX_TRACKED_BRAINS = 4096`); stale brains are
+  purged at the cap and removed on death/unload/removal.
+- Per-tick normal, emergency, and path budgets are hard-capped by performance profile
+  (`balanced`: 64 decisions, 16 emergency, 8 paths; `low`/`high` scale down/up).
+- Decision staggering is deterministic per entity UUID; LOD scales intervals by distance
+  to the nearest player (`1x` near, `2x` mid, `4x` dormant, max 160 ticks). An adaptive
+  interval widens all intervals when active brain count would exceed the per-tick decision
+  budget, preventing unbounded backlog.
+- Sensor input is bounded: nearby entities, threats, visible checks, line-of-sight checks,
+  destination candidates, board facts/observations, and projectiles all have explicit caps.
+  Dead/removed/recently-dead targets are filtered from memory views and board observations;
+  death tombstones outlive configured memory TTLs (bounded entry cap) so dead targets cannot
+  re-enter senses, grudges, last-known memory, or directives after expiry. A live same-level
+  entity resolving to a tombstoned UUID (such as a respawned player) clears the stale
+  tombstone immediately. When the bounded tombstone cap evicts an unexpired entry, that
+  target's facts are purged from loaded brains, pending alerts, board state, and directives
+  so stale knowledge cannot re-admit it. Animal panic resolution consults eligible
+  last-known threat facts without creating attacker grudges or injecting them into
+  `SenseSnapshot.threats`.
+- Projectile tracking is bounded (128 tracked, 32 projectile checks per tick, capped nearby
+  AABB candidates, no per-projectile memory-view allocation) and expires stationary/stale
+  projectiles cleanly, not a per-mob per-tick world scan.
+- Path planning goes only through `McPathingService`, with per-mob cooldown, exponential
+  failure backoff, destination tolerance, and a global per-tick path budget. Destination
+  changes request a replan when allowed while keeping the existing path/navigation until
+  then; PENDING/cooldown results wait rather than aborting the goal.
+- Leader clustering queries a bounded spatial index locally, uses the local cluster's own
+  tier radius, and caches clusters briefly; distance/full-tier bugs cannot widen unrelated
+  clusters. Spawn-need caching only reuses results near the same center/radius and
+  invalidates on leader structural changes.
+- Per-mob goal caches (destination, protection guard, range evaluation, demolition obstacle
+  rays) are cleared on stop/cleanup; debug throttle maps prune expired entries and are
+  hard-capped.
+- No static collection retains levels, entities, or brains across server stop/restart.
+
+## Extension seams
+
+- `RuntimeExtension` (`id`, `onInitialize`, `onShutdown`, `decisionModifiers`, `behaviors`)
+  can be registered on `SmartMobsRuntime`; extensions are initialized for live level
+  runtimes and contribute behaviors/modifiers without changing the decision engine.
+- `MobProfileRegistry` resolves explicit vanilla profiles and returns a zero-capability
+  fallback for unknown ids, so unlisted/custom mobs receive no smart behavior by default.
+- Pure policies (leader spawn need, leader posture, pack alpha/target, group directives,
+  protection, farm protection, destination scoring, ranged geometry, demolition, villager
+  golem refuge, dead-target TTL, target ownership, headroom sizing, gap-leap geometry) are
+  independent of Minecraft types and unit-testable.
+- `InspectionApi` exposes read-only `inspect` and `stats` views for commands/diagnostics.
+
+## Testing
+
+- JUnit 5 unit tests under `src/test/java` cover pure contracts and policies, config
+  codec/manager behavior, persistence and malformed-file recovery, combat geometry,
+  demolition/villager policies, budgets, scheduling, and path cache policy.
+- Fabric GameTests under `src/gametest/java` boot a headless server and verify runtime
+  wiring deterministically: vanilla leader detection/attribute preservation, runtime
+  tracking/budget bounds and kill/discard cleanup, tamed-pet profile/exclusion behavior,
+  spawner marker NBT save/load persistence, and live `mobGriefing` rule observation.
+- CI runs `./gradlew clean test runGameTest jar --no-daemon --console=plain` with Java 25.
+
+## Known limitations
+
+- Ranged friendly-fire gating covers the vanilla ranged attack paths that were mixed in
+  (bow/crossbow, Witch, Pillager, Illusioner); custom spells/projectiles are not covered.
+- Creeper obstacle search samples a bounded ray and is intentionally approximate.
+- Alert propagation relays at most the configured hop cap (default two hops) with time and
+  cooldown caps; it is not unbounded gossip.
+- Wild pack rules exclude tamed pets, babies, bosses, and non-matching species.
+- The config screen edits the local instance config in single-player and from the main
+  menu before entering a world; remote multiplayer connections remain read-only and use
+  server commands or the server config file.

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "smartmobs-test",
+  "version": "0.1.0",
+  "name": "Smart Mobs Game Tests",
+  "description": "GameTest harness for Smart Mobs.",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.zbvirus.smartmobs.gametest.SmartMobsSmokeGameTest",
+      "dev.zbvirus.smartmobs.gametest.SmartMobsIntegrationGameTest"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "smartmobs": "*"
+  }
+}

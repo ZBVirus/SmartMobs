@@ -1,0 +1,187 @@
+# Smart Mobs
+
+Smart Mobs is a Fabric mod for Minecraft 26.3 that adds event-driven decision making,
+memory, and group coordination to selected vanilla mobs. The gameplay runtime runs on the
+server (including the single-player integrated server); an optional client screen lets you
+edit the configuration.
+
+## Requirements and installation
+
+- Minecraft 26.3
+- Fabric Loader 0.20.1 or newer
+- Java 25
+- Fabric API 0.169.0+26.3 (or a compatible 26.3 build)
+- Optional: [Mod Menu](https://modrinth.com/mod/modmenu) for a config button in the mod list
+
+Install the mod jar in the `mods` folder of the dedicated server and/or the client used for
+single-player. A client without the mod can still connect to a server running Smart Mobs;
+the client entrypoint only adds the optional config screen and keybind.
+
+## Configuration
+
+The server owns `config/smartmobs.json` in the instance config directory. The file is
+read on startup, validated and clamped, written atomically on save, and malformed files are
+backed up before defaults are restored.
+
+The config screen is available from Mod Menu when installed, or with the `Open Smart Mobs
+Config` keybind (default `O`, category `Smart Mobs`). It is editable in single-player and
+from the main menu before entering a world, saving to the local instance config; on remote
+multiplayer connections it is read-only and points to `/smartmobs config set` or the server
+file.
+
+Supported keys and defaults:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `masterEnabled` | `true` | Master switch for all smart behavior |
+| `animalsEnabled` | `true` | Enable smart behavior for animals |
+| `monstersEnabled` | `true` | Enable smart behavior for monsters |
+| `leadersEnabled` | `true` | Enable leader detection, coordination, and spawn chance adjustment |
+| `debugDefault` | `false` | Enable debug output for players when they join |
+| `performanceProfile` | `balanced` | `low`, `balanced`, or `high` budget/interval profile |
+| `leaderSpawnMaxNaturalChance` | `0.25` | Maximum natural leader chance (0-1) |
+| `leaderSpawnMinNearbyMonsters` | `4` | Nearby monsters required for spawn need |
+| `leaderSpawnNeedRadius` | `24.0` | Radius for leader spawn need scan |
+| `memoryAttackerGrudgeTicks` | `2400` | Attacker grudge memory (ticks) |
+| `memoryLastKnownTicks` | `900` | Last-known target memory (ticks) |
+| `memoryDeathSiteMemoryTicks` | `72000` | Wild-animal death-site memory (ticks) |
+| `memoryDeathSiteTriggerCount` | `3` | Deaths required to create a death site |
+| `memoryDeathSiteWindowTicks` | `6000` | Sliding window for death-site triggers (ticks) |
+| `memoryDeathSiteRadius` | `16.0` | Radius for death-site clustering |
+| `debugPermissionLevel` | `2` | Permission level required for `/smartmobs debug` |
+| `debugMobStateCooldownTicks` | `20` | Per-player/per-mob action-bar throttle (ticks) |
+| `debugChatCooldownTicks` | `40` | Per-player chat debug throttle (ticks) |
+
+## Commands
+
+- `/smartmobs debug [on|off]` - toggle or set the invoking player's personal debug output.
+  Console cannot toggle personal debug. Permission follows `debugPermissionLevel`.
+- `/smartmobs config get [key]` - show all keys or one key (requires gamemaster permission).
+- `/smartmobs config set <key> <value>` - validate, save, and apply one key live.
+- `/smartmobs config reload` - reload `config/smartmobs.json` from disk.
+
+## Feature overview
+
+**Survival and movement**
+- Wild animals flee, hide, retreat, seek shade, protect young, and panic-alert nearby prey
+  animals (not only the same species); panic alerts deliver last-known threat facts (without
+  creating attacker grudges) that cross-species prey use to flee or hide even when the threat
+  is a player not in their immediate senses. Sightings are shared with same-species allies
+  and leaders.
+- Villagers flee and, when threatened and not trading/sleeping/leashed/riding/no-AI/in love,
+  may seek refuge near an iron golem.
+- Gap-capable mobs can safely leap small horizontal path gaps over open air to solid, safe
+  landing blocks; projectile-aware mobs dodge incoming projectiles with bounded sensing.
+- Daytime shade seeking, cover approach, and safe destination selection use real world
+  checks for floors, headroom, hazards, sky exposure, and occlusion.
+
+**Leaders, packs, and groups**
+- Leader identity comes only from the vanilla `minecraft:leader_zombie_bonus` attribute
+  modifier. The mod never sets or clears attributes, health, or vanilla leader flags.
+- Natural zombie leader rolls are adjusted by need (nearby monster count and absence of
+  leaders) up to the configured maximum chance, while preserving vanilla attributes,
+  reinforcement behavior, and door breaking.
+- Organizations scale across tiers 1-4 with larger command/shared-knowledge radii, shorter
+  alert cooldowns, higher retreat thresholds, and more flank slots. Clusters are computed
+  locally per leader with the cluster's own tier radius and cached briefly. Command membership
+  and pack candidates are queried within their own bounded radii independently of the sensory
+  nearby radius.
+- Leaders issue focus-target, retreat, and seek-cover directives; members flank, rally,
+  share sighting/threat knowledge, and receive two-hop alerts with hop/time caps and
+  per-source cooldowns. Wait-for-backup is an individual intent for followers, not a leader
+  directive.
+
+**Packs**
+- Eligible wild predator species select a deterministic highest-health adult alpha and
+  coordinate pack hunting. Followers set their vanilla target, share last-known target facts
+  with the alpha through the knowledge board, and both attack eligible vanilla prey or
+  retaliatory direct attackers without proactively hunting players. Tamed pets, babies, and
+  bosses are excluded.
+
+**Tactical and special**
+- Ranged mobs use ranged positioning and friendly-fire gating on vanilla bow/crossbow,
+  Witch, Pillager, and Illusioner `performRangedAttack` paths.
+- Leader-commanded creepers can path to a bounded obstacle ray, approach a safe point, and
+  prime a vanilla swell to clear the obstacle. No blocks are written directly; priming and
+  demolition are disabled when `mobGriefing` is false. Between priming and explosion the
+  driver revalidates live `mobGriefing`, protected state, leader/target presence, and the
+  stored obstacle/approach line and range; if invalid, the swell direction defuses it before
+  explosion. Vanilla creeper explosions are never cancelled and player-ignited creepers are
+  excluded.
+
+**Memory, debugging, and configuration**
+- Per-mob attacker grudges (only direct attacks/ATTACKED alerts) and last-known positions,
+  plus per-level shared death-site memory and leader knowledge board. Sightings update
+  last-known/shared knowledge without creating attacker grudges. Dead-target tombstones
+  outlive the configured grudge/last-known memory TTLs so dead targets cannot re-enter
+  senses, memories, board facts, or directives after expiry. A live same-level entity
+  resolving to the same UUID (for example a respawned player) clears a stale tombstone
+  immediately. The tombstone map is bounded (1024 entries); if the cap evicts an
+  unexpired tombstone, that target's facts are purged from loaded brains, pending alerts,
+  board state, and directives so stale knowledge cannot re-admit it.
+- Per-player opt-in debug output with throttled action-bar/chat messages (expired entries
+  pruned and bounded) and subtle client particles for leaders (no renaming, glowing, or
+  entity tags).
+- Adaptive decision intervals keep large mob populations within the per-tick budget while
+  typical populations keep the base 10-tick cadence; destinations, paths, projectile
+  sensing, ranged scans, and demolition ray checks are cached/throttled per mob.
+
+## Compatibility and limitations
+
+- Tamed pets are never smart-controlled and are excluded from wild fear, pack, and alert
+  rules; wild packs exclude tamed pets. Bosses and neutral/conditional mobs are handled
+  according to rules (neutral mobs participate only while hostile).
+- Smart goals yield for farm/protected vanilla states: in love, tamed, sitting or ordered
+  to sit, leashed, passenger, sleeping, trading, and no-AI, plus active/running protected
+  vanilla goals (breeding, tempting, following parent/owner, sitting, villager work/trade,
+  raid goals), active raids, and spawner-spawned mobs. The runtime decision pass also skips
+  protected vanilla mobs (spawner-spawned, raiding, leashed, passenger, in-love, tamed,
+  sleeping, trading, sitting, and running protected goals) so they are not targeted,
+  directed, alerted, or written to shared knowledge; the spawner marker is saved with entity
+  NBT and survives chunk reload. Incoming alert recipients are likewise gated before brain
+  creation or any memory/board/relay/urgency write: neutral recipients, protected recipients
+  (same cheap/runtime protected checks), and disabled-category/rule recipients are skipped
+  with no side effects. Smart goals resume normal execution when the protected state ends.
+- Peaceful difficulty suppresses hostile monster smart behavior. `mobGriefing=false`
+  disables creeper demolition priming/execution; invalid mid-fuse demolition defuses via
+  swell direction, and vanilla explosion semantics are preserved.
+- Friendly-fire gating covers the listed vanilla ranged attack methods, not arbitrary
+  custom spell or projectile implementations. Creeper obstacle detection is a bounded
+  sampled ray, not a full 3D search.
+- The mod adds no blocks, items, entities, networking packets, or registry entries. Mod
+  Menu is compile-only and never bundled or required.
+
+## Build and test
+
+Requires Java 25. The Gradle wrapper downloads Gradle and dependencies on first run.
+
+```bash
+./gradlew clean test runGameTest jar --no-daemon --console=plain
+```
+
+`test` runs the JUnit 5 unit suite; `runGameTest` boots a headless Fabric GameTest server
+and runs deterministic integration tests; `jar` builds `build/libs/smartmobs-<version>.jar`.
+After dependencies are cached, add `--offline` if desired. CI runs this full command on
+Ubuntu with Temurin Java 25.
+
+## Modrinth publishing
+
+The release workflow (`.github/workflows/release.yml`) runs on tags matching `v*`. It checks
+that the tag equals `v` plus `mod_version` from `gradle.properties`, runs the full test and
+GameTest build, verifies `build/libs/smartmobs-<version>.jar`, and publishes that jar to
+Modrinth with `Kira-NT/mc-publish@v3.3.2`.
+
+Setup before the first release:
+
+1. Create the Modrinth project and note its project ID.
+2. Add repository secret `MODRINTH_TOKEN` with a Modrinth API token that can create versions.
+3. Add repository variable `MODRINTH_PROJECT_ID` (or secret `MODRINTH_PROJECT_ID`) with the
+   project ID.
+4. Push a tag matching `gradle.properties` `mod_version`, for example `v0.1.0`.
+
+If credentials are absent, the workflow still validates and builds the jar, then skips the
+publish step with a clear warning. Tokens are never printed.
+
+## License
+
+MIT - see [LICENSE](LICENSE).
