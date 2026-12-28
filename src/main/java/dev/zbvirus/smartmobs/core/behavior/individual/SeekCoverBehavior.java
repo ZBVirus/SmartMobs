@@ -45,7 +45,8 @@ public final class SeekCoverBehavior implements Behavior {
 		double proximity = threat == null ? 0.5
 				: IndividualSupport.proximity(ctx.senses().selfPosition(), threat.position());
 		double quality = IndividualSupport.effectiveQuality(ctx, destination);
-		double score = 15.0 + 20.0 * low + 15.0 * proximity + 10.0 * quality;
+		// Healthy monsters should prefer direct engagement; cover scales up sharply as health drops.
+		double score = 8.0 + 30.0 * low + 12.0 * proximity + 8.0 * quality;
 		Urgency urgency = health <= 0.3 ? Urgency.SURVIVAL : Urgency.TACTICAL;
 		Intent intent = new Intent(IntentKind.SEEK_COVER, urgency, target, destination.position(), null,
 				1.1, "approaching target using cover");

@@ -9,6 +9,7 @@ import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.Intent;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
 import dev.zbvirus.smartmobs.core.api.MobCapability;
+import dev.zbvirus.smartmobs.core.api.MobCategory;
 import dev.zbvirus.smartmobs.core.api.ScoredIntent;
 import dev.zbvirus.smartmobs.core.api.Urgency;
 
@@ -31,9 +32,20 @@ public final class HideBehavior implements Behavior {
 			return Optional.empty();
 		}
 		double health = ctx.senses().healthFraction();
-		IndividualSupport.ThreatInfo threat = IndividualSupport.threatInfo(ctx, true);
-		if (threat == null && health > 0.5) {
-			return Optional.empty();
+		boolean monster = ctx.profile().base().category() == MobCategory.MONSTER;
+		IndividualSupport.ThreatInfo threat;
+		if (monster) {
+			// Hostile monsters only hide as a low-health threat response; a visible player or
+			// current target is not a reason to hide at full health (they should engage).
+			if (health > 0.5) {
+				return Optional.empty();
+			}
+			threat = IndividualSupport.threatInfo(ctx, false);
+		} else {
+			threat = IndividualSupport.threatInfo(ctx, true);
+			if (threat == null && health > 0.5) {
+				return Optional.empty();
+			}
 		}
 		DestinationCandidate destination = IndividualSupport.bestDestination(ctx,
 				DestinationKind.HIDE, DestinationKind.SAFE_POINT);
@@ -46,7 +58,8 @@ public final class HideBehavior implements Behavior {
 		double quality = IndividualSupport.effectiveQuality(ctx, destination);
 		double score = 18.0 + 28.0 * low + 18.0 * proximity + 10.0 * quality;
 		Urgency urgency;
-		if (threat != null && (health <= 0.15 || proximity >= 0.8)) {
+		if ((threat != null && (health <= 0.15 || proximity >= 0.8))
+				|| (monster && health <= 0.15)) {
 			urgency = Urgency.EMERGENCY;
 		} else if (threat != null || health <= 0.5) {
 			urgency = Urgency.SURVIVAL;

@@ -41,7 +41,7 @@ public final class EngageBehavior implements Behavior {
 				: IndividualSupport.proximity(ctx.senses().selfPosition(), targetPos);
 		double health = ctx.senses().healthFraction();
 		double healthScale = 0.6 + 0.4 * health;
-		double score = (30.0 + 15.0 * proximity) * healthScale;
+		double score = (40.0 + 15.0 * proximity) * healthScale;
 		Intent intent = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, target, null, null, 1.15,
 				"engaging target");
 		return Optional.of(new ScoredIntent(intent, score));

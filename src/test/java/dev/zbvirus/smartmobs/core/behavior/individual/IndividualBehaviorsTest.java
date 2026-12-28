@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import dev.zbvirus.smartmobs.core.api.Behavior;
 import dev.zbvirus.smartmobs.core.api.DecisionContext;
+import dev.zbvirus.smartmobs.core.api.DecisionPolicy;
 import dev.zbvirus.smartmobs.core.api.DeathSiteMemory;
 import dev.zbvirus.smartmobs.core.api.DestinationCandidate;
 import dev.zbvirus.smartmobs.core.api.DestinationKind;
@@ -602,6 +603,110 @@ class IndividualBehaviorsTest {
 				normal(), 100);
 		assertTrue(empty(flee, tamed));
 		assertTrue(empty(hide, tamed));
+	}
+
+	@Test
+	void monstersDoNotHideAtFullHealthForVisibleTargetButDoAtLowHealth() {
+		HideBehavior hide = new HideBehavior();
+		EntityRef player = ref("monster-target", EntityKind.PLAYER);
+		EntityObservation current = playerObs(player, new Vec3(4, 64, 0));
+		List<DestinationCandidate> hideDests = List.of(
+				new DestinationCandidate(new Vec3(8, 64, 0), DestinationKind.HIDE, 0.8));
+		SenseSnapshot full = senses(100, new Vec3(0, 64, 0), 0.9, false, current, List.of(), hideDests,
+				List.of(), List.of());
+		MemoryView grudgeAndLastKnown = memory(100,
+				List.of(threatFact(player, new Vec3(4, 64, 0), 100)),
+				List.of(threatFact(player, new Vec3(4, 64, 0), 99)), List.of());
+		// A visible player/current target is not a threat that makes a healthy monster hide.
+		assertTrue(empty(hide, context(wild("minecraft:zombie"), full, memory(100, List.of(), List.of(),
+				List.of()), normal(), 100)));
+		assertTrue(empty(hide, context(wild("minecraft:zombie"), full, grudgeAndLastKnown, normal(), 100)));
+		assertTrue(empty(hide, context(wild("minecraft:skeleton"), full, grudgeAndLastKnown, normal(), 100)));
+
+		SenseSnapshot low = senses(100, new Vec3(0, 64, 0), 0.4, false, current, List.of(), hideDests,
+				List.of(), List.of());
+		ScoredIntent lowIntent = propose(hide, context(wild("minecraft:zombie"), low, grudgeAndLastKnown,
+				normal(), 100));
+		assertEquals(IntentKind.HIDE, lowIntent.intent().kind());
+		assertEquals(Urgency.SURVIVAL, lowIntent.intent().urgency());
+		assertEquals(player, lowIntent.intent().target());
+
+		SenseSnapshot critical = senses(100, new Vec3(0, 64, 0), 0.1, false, current, List.of(), hideDests,
+				List.of(), List.of());
+		ScoredIntent criticalIntent = propose(hide, context(wild("minecraft:skeleton"), critical,
+				grudgeAndLastKnown, normal(), 100));
+		assertEquals(Urgency.EMERGENCY, criticalIntent.intent().urgency());
+
+		// Animals still hide from a real attacker at high health.
+		SenseSnapshot animal = senses(100, new Vec3(0, 64, 0), 0.9, false, null, List.of(), hideDests,
+				List.of(), List.of());
+		ScoredIntent animalIntent = propose(hide, context(wild("minecraft:cow"), animal,
+				memory(100, List.of(threatFact(player, new Vec3(4, 64, 0), 100)), List.of(), List.of()),
+				normal(), 100));
+		assertEquals(IntentKind.HIDE, animalIntent.intent().kind());
+	}
+
+	@Test
+	void monstersDoNotInvestigateVisibleCurrentTargetButInvestigateLostTarget() {
+		InvestigateBehavior investigate = new InvestigateBehavior();
+		EntityRef player = ref("investigate-target", EntityKind.PLAYER);
+		Vec3 lastPos = new Vec3(12, 64, 4);
+		MemoryView lastKnown = memory(100, List.of(), List.of(threatFact(player, lastPos, 90)), List.of());
+		SenseSnapshot visible = senses(100, new Vec3(0, 64, 0), 1.0, false,
+				playerObs(player, new Vec3(4, 64, 0)), List.of(), List.of(), List.of(), List.of());
+		assertTrue(empty(investigate, context(wild("minecraft:zombie"), visible, lastKnown, normal(), 100)));
+		DecisionContext visibleAlsoGrudge = context(wild("minecraft:skeleton"), visible,
+				memory(100, List.of(threatFact(player, lastPos, 90)), List.of(threatFact(player, lastPos, 90)),
+						List.of()), normal(), 100);
+		assertTrue(empty(investigate, visibleAlsoGrudge));
+
+		SenseSnapshot lost = senses(100, new Vec3(0, 64, 0), 1.0, false, null, List.of(), List.of(), List.of(),
+				List.of());
+		ScoredIntent intent = propose(investigate,
+				context(wild("minecraft:zombie"), lost, lastKnown, normal(), 100));
+		assertEquals(IntentKind.INVESTIGATE, intent.intent().kind());
+		assertEquals(player, intent.intent().target());
+		assertEquals(lastPos, intent.intent().destination());
+	}
+
+	@Test
+	void healthyMonsterEngageDominatesCoverAndClearsHysteresis() {
+		SeekCoverBehavior cover = new SeekCoverBehavior();
+		EngageBehavior engage = new EngageBehavior();
+		EntityRef player = ref("engage-target", EntityKind.PLAYER);
+		EntityObservation current = playerObs(player, new Vec3(4, 64, 0));
+		List<DestinationCandidate> coverDests = List.of(
+				new DestinationCandidate(new Vec3(2, 64, 2), DestinationKind.COVER, 0.9),
+				new DestinationCandidate(new Vec3(3, 64, 1), DestinationKind.HIDE, 0.85));
+		SenseSnapshot healthy = senses(100, new Vec3(0, 64, 0), 0.9, false, current, List.of(), coverDests,
+				List.of(), List.of());
+		MemoryView memory = memory(100, List.of(), List.of(threatFact(player, new Vec3(4, 64, 0), 99)),
+				List.of());
+		DecisionContext ctx = context(wild("minecraft:zombie"), healthy, memory, normal(), 100);
+		ScoredIntent coverIntent = propose(cover, ctx);
+		ScoredIntent engageIntent = propose(engage, ctx);
+		assertEquals(Urgency.TACTICAL, coverIntent.intent().urgency());
+		assertTrue(engageIntent.score() > coverIntent.score());
+		assertTrue(DecisionPolicy.clearsHysteresis(coverIntent.score(), engageIntent.score()));
+
+		// Low-health cover remains an urgent response and scales above healthy cover.
+		SenseSnapshot low = senses(100, new Vec3(0, 64, 0), 0.2, false, current, List.of(), coverDests,
+				List.of(), List.of());
+		ScoredIntent lowCover = propose(cover, context(wild("minecraft:zombie"), low, memory, normal(), 100));
+		assertEquals(Urgency.SURVIVAL, lowCover.intent().urgency());
+		assertTrue(lowCover.score() > coverIntent.score());
+
+		// Full default catalog with a deterministic draw picks ENGAGE, not HIDE/INVESTIGATE.
+		DecisionEngine engine = new DecisionEngine(IndividualBehaviors.defaults(), new java.util.Random() {
+			@Override
+			public double nextDouble() {
+				return 0.5;
+			}
+		});
+		DecisionResult result = engine.decide(ctx, DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, result.chosen().intent().kind());
+		assertTrue(result.candidates().stream().noneMatch(c -> c.intent().kind() == IntentKind.HIDE
+				|| c.intent().kind() == IntentKind.INVESTIGATE));
 	}
 }
 

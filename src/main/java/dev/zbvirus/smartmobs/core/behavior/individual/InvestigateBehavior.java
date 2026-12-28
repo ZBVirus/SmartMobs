@@ -30,6 +30,10 @@ public final class InvestigateBehavior implements Behavior {
 				|| ctx.profile().has(MobCapability.COVER_APPROACH))) {
 			return Optional.empty();
 		}
+		// A visible current target should be engaged; investigation is for lost targets.
+		if (ctx.senses().currentTarget() != null) {
+			return Optional.empty();
+		}
 		ThreatFact best = null;
 		for (int i = 0; i < ctx.memory().lastKnownPositions().size(); i++) {
 			ThreatFact fact = ctx.memory().lastKnownPositions().get(i);
