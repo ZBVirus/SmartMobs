@@ -21,7 +21,12 @@
   access); leader, command, debug, combat, projectile sensing, and special S6 driver/policy
   adapters live here. `ServerDebugManager` applies live `debugDefault` config changes to
   all online players on the server thread, clearing their debug throttle state and sending
-  a chat confirmation only to players whose debug state changed.
+  a chat confirmation only to players whose debug state changed. Per-player debug focus
+  (`Map<UUID, Set<UUID>>`, bounded/immutable copies via pure `DebugFocusPolicy`) filters
+  emitted events and leader particles to selected mob UUIDs; empty focus shows all nearby
+  mobs. Focus is checked before throttling so filtered events do not consume cooldowns,
+  and is cleared on debug-off, disconnect, and server stop. `/smartmobs debug target
+  <selector>` sets focus (auto-enabling debug), while `target clear` and `debug all` reset it.
 - **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
   and the atomic per-instance `config/smartmobs.json` manager.
 - **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,
@@ -101,7 +106,8 @@
   invalidates on leader structural changes.
 - Per-mob goal caches (destination, protection guard, range evaluation, demolition obstacle
   rays) are cleared on stop/cleanup; debug throttle maps prune expired entries and are
-  hard-capped.
+  hard-capped, and per-player debug focus sets are capped at 32 entities and cleared on
+  debug-off/disconnect/stop.
 - No static collection retains levels, entities, or brains across server stop/restart.
 
 ## Extension seams

@@ -57,7 +57,13 @@ Supported keys and defaults:
 - `/smartmobs debug [on|off]` - toggle or set the invoking player's personal debug output.
   Console cannot toggle personal debug. Permission follows `debugPermissionLevel`.
   Toggling `debugDefault` (via the config screen or `/smartmobs config set`) also applies
-  live to all online players and sends them a chat confirmation.
+  live to all online players and sends them a chat confirmation. Turning debug off clears
+  any per-player target focus.
+- `/smartmobs debug target <selector>` - focus debug output and leader particles on the
+  selected mobs, e.g. `/smartmobs debug target @e[type=zombie,limit=1,sort=nearest]`.
+  Selectors may match one or many mobs (deduped, capped at 32); selecting targets enables
+  debug for that player automatically. `/smartmobs debug target clear` (or
+  `/smartmobs debug all`) clears focus and shows all nearby mobs again while keeping debug on.
 - `/smartmobs config get [key]` - show all keys or one key (requires gamemaster permission).
 - `/smartmobs config set <key> <value>` - validate, save, and apply one key live.
 - `/smartmobs config reload` - reload `config/smartmobs.json` from disk.
@@ -122,8 +128,10 @@ Supported keys and defaults:
   unexpired tombstone, that target's facts are purged from loaded brains, pending alerts,
   board state, and directives so stale knowledge cannot re-admit it.
 - Per-player opt-in debug output with throttled action-bar/chat messages (expired entries
-  pruned and bounded) and subtle client particles for leaders (no renaming, glowing, or
-  entity tags).
+  pruned and bounded), optional per-player mob targeting (`/smartmobs debug target
+  <selector>`, `clear`/`all` to reset), and subtle client particles for leaders (no
+  renaming, glowing, or entity tags). Focus filters both events and leader particles;
+  unfiltered players see all nearby mobs as before.
 - Adaptive decision intervals keep large mob populations within the per-tick budget while
   typical populations keep the base 10-tick cadence; destinations, paths, projectile
   sensing, ranged scans, and demolition ray checks are cached/throttled per mob.

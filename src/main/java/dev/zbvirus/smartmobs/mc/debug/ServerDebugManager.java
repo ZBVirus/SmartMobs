@@ -1,6 +1,7 @@
 package dev.zbvirus.smartmobs.mc.debug;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,6 +41,7 @@ public final class ServerDebugManager implements DebugSink {
 	private static final UUID NON_ENTITY_KEY = new UUID(0L, 0L);
 
 	private final Set<UUID> debugEnabled = ConcurrentHashMap.newKeySet();
+	private final Map<UUID, Set<UUID>> debugFocus = new ConcurrentHashMap<>();
 	private final DebugThrottle throttle = new DebugThrottle();
 	private final Map<UUID, LeaderMarker> leaders = new ConcurrentHashMap<>();
 	private final AtomicBoolean initialized = new AtomicBoolean();
@@ -124,6 +126,7 @@ public final class ServerDebugManager implements DebugSink {
 				debugEnabled.add(id);
 			} else {
 				debugEnabled.remove(id);
+				debugFocus.remove(id);
 			}
 			if (DebugDefaultPolicy.affectsPlayer(wasEnabled, enabled)) {
 				player.sendSystemMessage(confirmation);
@@ -138,6 +141,7 @@ public final class ServerDebugManager implements DebugSink {
 
 	private void onPlayerJoin(ServerPlayer player) {
 		throttle.clearPlayer(player.getUUID());
+		debugFocus.remove(player.getUUID());
 		if (config.debugDefault()) {
 			debugEnabled.add(player.getUUID());
 		} else {
@@ -162,6 +166,7 @@ public final class ServerDebugManager implements DebugSink {
 			return true;
 		}
 		debugEnabled.remove(id);
+		debugFocus.remove(id);
 		return false;
 	}
 
@@ -169,16 +174,56 @@ public final class ServerDebugManager implements DebugSink {
 		return setDebugEnabled(player, !isDebugEnabled(player));
 	}
 
+	/**
+	 * Sets a player's focused mob ids. Normalizes (dedupes, bounds) the selection,
+	 * clears the player's throttle, and enables debug for the player so targeting
+	 * works in one step. An empty selection clears focus (shows all mobs). Returns
+	 * the applied immutable focus set.
+	 */
+	public Set<UUID> setDebugFocus(ServerPlayer player, Collection<UUID> mobIds) {
+		Objects.requireNonNull(player, "player");
+		UUID playerId = player.getUUID();
+		Set<UUID> normalized = DebugFocusPolicy.normalize(mobIds);
+		throttle.clearPlayer(playerId);
+		debugEnabled.add(playerId);
+		if (normalized.isEmpty()) {
+			debugFocus.remove(playerId);
+		} else {
+			debugFocus.put(playerId, normalized);
+		}
+		return normalized;
+	}
+
+	/** Clears focus while leaving debug enabled, returning to all nearby mobs. */
+	public void clearDebugFocus(UUID playerId) {
+		if (playerId == null) {
+			return;
+		}
+		debugFocus.remove(playerId);
+		throttle.clearPlayer(playerId);
+	}
+
+	/** Returns the player's immutable focus set; empty means show all nearby mobs. */
+	public Set<UUID> focusedMobs(UUID playerId) {
+		if (playerId == null) {
+			return Set.of();
+		}
+		Set<UUID> focus = debugFocus.get(playerId);
+		return focus == null ? Set.of() : focus;
+	}
+
 	public void clearPlayer(UUID playerId) {
 		if (playerId == null) {
 			return;
 		}
 		debugEnabled.remove(playerId);
+		debugFocus.remove(playerId);
 		throttle.clearPlayer(playerId);
 	}
 
 	public void clearAllState() {
 		debugEnabled.clear();
+		debugFocus.clear();
 		throttle.clearAll();
 		leaders.clear();
 	}
@@ -242,9 +287,13 @@ public final class ServerDebugManager implements DebugSink {
 	}
 
 	private void emitToPlayer(ServerPlayer player, DebugEvent event) {
+		UUID playerId = player.getUUID();
+		UUID eventEntityId = event.entity() == null ? null : event.entity().id();
+		if (!DebugFocusPolicy.matches(focusedMobs(playerId), eventEntityId)) {
+			return;
+		}
 		SmartMobsConfig cfg = this.config;
 		long gameTime = event.gameTime();
-		UUID playerId = player.getUUID();
 		boolean actionBarAllowed;
 		if (event.entity() != null) {
 			actionBarAllowed = throttle.allowEntityMessage(playerId, event.entity().id(), gameTime,
@@ -306,7 +355,11 @@ public final class ServerDebugManager implements DebugSink {
 			}
 			boolean sent = false;
 			for (ServerPlayer player : level.players()) {
-				if (!debugEnabled.contains(player.getUUID())) {
+				UUID playerId = player.getUUID();
+				if (!debugEnabled.contains(playerId)) {
+					continue;
+				}
+				if (!DebugFocusPolicy.matches(focusedMobs(playerId), entity.getUUID())) {
 					continue;
 				}
 				level.sendParticles(player, ParticleTypes.ENCHANT, true, false,
