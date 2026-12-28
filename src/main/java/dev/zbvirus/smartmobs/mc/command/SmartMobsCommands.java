@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -16,14 +17,22 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import dev.zbvirus.smartmobs.config.ConfigKeys;
 import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
+import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.MobInspection;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
+import dev.zbvirus.smartmobs.mc.debug.DebugChannels;
 import dev.zbvirus.smartmobs.mc.debug.DebugFocusPolicy;
+import dev.zbvirus.smartmobs.mc.debug.DebugFormat;
 import dev.zbvirus.smartmobs.mc.debug.ServerDebugManager;
+import dev.zbvirus.smartmobs.mc.entity.EntityAdapter;
+import dev.zbvirus.smartmobs.runtime.LevelRuntime;
+import dev.zbvirus.smartmobs.runtime.SmartMobsRuntime;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.Permissions;
@@ -65,6 +74,33 @@ public final class SmartMobsCommands {
 						.executes(context -> setDebug(context, Boolean.TRUE)))
 				.then(Commands.literal("off")
 						.executes(context -> setDebug(context, Boolean.FALSE)))
+				.then(Commands.literal("chat")
+						.executes(context -> debugChannel(context, DebugChannel.CHAT, null))
+						.then(Commands.literal("on")
+								.executes(context -> debugChannel(context, DebugChannel.CHAT, Boolean.TRUE)))
+						.then(Commands.literal("off")
+								.executes(context -> debugChannel(context, DebugChannel.CHAT, Boolean.FALSE))))
+				.then(Commands.literal("bar")
+						.executes(context -> debugChannel(context, DebugChannel.BAR, null))
+						.then(Commands.literal("on")
+								.executes(context -> debugChannel(context, DebugChannel.BAR, Boolean.TRUE)))
+						.then(Commands.literal("off")
+								.executes(context -> debugChannel(context, DebugChannel.BAR, Boolean.FALSE))))
+				.then(Commands.literal("particles")
+						.executes(context -> debugChannel(context, DebugChannel.PARTICLES, null))
+						.then(Commands.literal("on")
+								.executes(context -> debugChannel(context, DebugChannel.PARTICLES, Boolean.TRUE)))
+						.then(Commands.literal("off")
+								.executes(context -> debugChannel(context, DebugChannel.PARTICLES, Boolean.FALSE))))
+				.then(Commands.literal("status")
+						.executes(SmartMobsCommands::debugStatus))
+				.then(Commands.literal("help")
+						.executes(SmartMobsCommands::debugHelp))
+				.then(Commands.literal("inspect")
+						.executes(context -> debugInspect(context, null))
+						.then(Commands.argument("target", EntityArgument.entity())
+								.executes(context -> debugInspect(context,
+										EntityArgument.getEntity(context, "target")))))
 				.then(Commands.literal("target")
 						.executes(SmartMobsCommands::debugTargetUsage)
 						.then(Commands.literal("clear")
@@ -121,10 +157,168 @@ public final class SmartMobsCommands {
 		return 1;
 	}
 
+	private enum DebugChannel {
+		CHAT("chat"),
+		BAR("action bar"),
+		PARTICLES("particles");
+
+		private final String label;
+
+		DebugChannel(String label) {
+			this.label = label;
+		}
+	}
+
+	private static int debugChannel(CommandContext<CommandSourceStack> context, DebugChannel channel,
+			Boolean forced) {
+		CommandSourceStack source = context.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal("Only a player can change personal debug channels."));
+			return 0;
+		}
+		ServerDebugManager debug = ServerDebugManager.get();
+		DebugChannels updated = debug.updateChannels(player, current -> switch (channel) {
+			case CHAT -> forced == null ? current.toggleChat() : current.withChat(forced);
+			case BAR -> forced == null ? current.toggleBar() : current.withBar(forced);
+			case PARTICLES -> forced == null ? current.toggleParticles() : current.withParticles(forced);
+		});
+		boolean state = switch (channel) {
+			case CHAT -> updated.chat();
+			case BAR -> updated.bar();
+			case PARTICLES -> updated.particles();
+		};
+		String feedback = "SmartMobs debug " + channel.label + " " + (state ? "enabled" : "disabled");
+		source.sendSuccess(() -> Component.literal(feedback), false);
+		return 1;
+	}
+
+	private static int debugStatus(CommandContext<CommandSourceStack> context) {
+		CommandSourceStack source = context.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal("Only a player can view personal debug status."));
+			return 0;
+		}
+		ServerDebugManager debug = ServerDebugManager.get();
+		SmartMobsConfig cfg = SmartMobsConfigManager.getInstance().get();
+		boolean enabled = debug.isDebugEnabled(player);
+		Set<UUID> focus = debug.focusedMobs(player.getUUID());
+		String focusText = focus.isEmpty() ? "all nearby mobs" : focus.size() + " focused mob(s)";
+		String status = "SmartMobs debug status:"
+				+ "\nEnabled: " + (enabled ? "yes" : "no")
+				+ "\nFocus: " + focusText
+				+ "\nChannels: " + debug.channelsFor(player).summary()
+				+ "\nCooldowns: mobState=" + cfg.debugMobStateCooldownTicks()
+				+ "t, chat=" + cfg.debugChatCooldownTicks() + "t"
+				+ "\nPermission level: " + cfg.debugPermissionLevel();
+		source.sendSuccess(() -> Component.literal(status), false);
+		return 1;
+	}
+
+	private static int debugHelp(CommandContext<CommandSourceStack> context) {
+		String help = "SmartMobs debug commands:"
+				+ "\n/smartmobs debug [on|off] - toggle or set personal debug"
+				+ "\n/smartmobs debug chat|bar|particles [on|off] - set output channels (per-player, default all on)"
+				+ "\n/smartmobs debug target <selector> | clear | all - focus on specific mobs"
+				+ "\n/smartmobs debug inspect [target] - inspect a mob's current decision"
+				+ "\n/smartmobs debug status - show debug state, focus, and channels"
+				+ "\n/smartmobs debug help - show this help";
+		context.getSource().sendSuccess(() -> Component.literal(help), false);
+		return 1;
+	}
+
+	private static int debugInspect(CommandContext<CommandSourceStack> context, Entity target) {
+		CommandSourceStack source = context.getSource();
+		if (target != null) {
+			if (!(target instanceof Mob mob)) {
+				source.sendFailure(Component.literal("Debug inspect only supports mobs; "
+						+ target.getName().getString() + " is not a mob."));
+				return 0;
+			}
+			return inspectMob(source, mob, context);
+		}
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal(
+					"Only a player can inspect without a target. Use /smartmobs debug inspect <target>."));
+			return 0;
+		}
+		Set<UUID> focus = ServerDebugManager.get().focusedMobs(player.getUUID());
+		if (focus.size() > 1) {
+			source.sendFailure(Component.literal("Multiple mobs are focused; specify a target: "
+					+ "/smartmobs debug inspect <target>"));
+			return 0;
+		}
+		if (focus.size() == 1) {
+			Mob focused = resolveFocusedMob(player, focus.iterator().next());
+			if (focused == null) {
+				source.sendFailure(Component.literal(
+						"Focused mob is no longer present in this dimension."));
+				return 0;
+			}
+			return inspectMob(source, focused, context);
+		}
+		Mob nearest = nearestMob(player, 16.0);
+		if (nearest == null) {
+			source.sendFailure(Component.literal(
+					"No mobs within 16 blocks to inspect. Use /smartmobs debug inspect <target>."));
+			return 0;
+		}
+		return inspectMob(source, nearest, context);
+	}
+
+	private static Mob resolveFocusedMob(ServerPlayer player, UUID mobId) {
+		if (!(player.level() instanceof ServerLevel level)) {
+			return null;
+		}
+		LevelRuntime runtime = SmartMobsRuntime.get().levelRuntimeIfPresent(level);
+		if (runtime == null) {
+			return null;
+		}
+		Entity entity = runtime.findEntity(mobId);
+		if (entity instanceof Mob mob && entity.level() == level && !entity.isRemoved() && mob.isAlive()) {
+			return mob;
+		}
+		return null;
+	}
+
+	private static Mob nearestMob(ServerPlayer player, double radius) {
+		if (!(player.level() instanceof ServerLevel level)) {
+			return null;
+		}
+		double maxSq = radius * radius;
+		Mob nearest = null;
+		double best = Double.MAX_VALUE;
+		for (Mob mob : level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(radius),
+				candidate -> candidate.isAlive() && !candidate.isRemoved())) {
+			double distance = player.distanceToSqr(mob);
+			if (distance <= maxSq && distance < best) {
+				best = distance;
+				nearest = mob;
+			}
+		}
+		return nearest;
+	}
+
+	private static int inspectMob(CommandSourceStack source, Mob mob, CommandContext<CommandSourceStack> context) {
+		EntityRef ref = EntityAdapter.refOf(mob);
+		Optional<MobInspection> inspection = SmartMobsRuntime.get().inspect(ref);
+		if (inspection.isEmpty()) {
+			String message = DebugFormat.noInspection(mob.getName().getString());
+			source.sendSuccess(() -> Component.literal(message), false);
+			return 0;
+		}
+		long currentTick = context.getSource().getLevel().getGameTime();
+		String message = DebugFormat.inspection(mob.getName().getString(), inspection.get(), currentTick);
+		source.sendSuccess(() -> Component.literal(message), false);
+		return 1;
+	}
+
 	private static int debugTargetUsage(CommandContext<CommandSourceStack> context) {
 		context.getSource().sendSuccess(() -> Component.literal(
 				"Usage: /smartmobs debug target <selector> (e.g. @e[type=zombie,limit=1,sort=nearest]) "
-						+ "or /smartmobs debug target clear"),
+						+ "or /smartmobs debug target clear; see /smartmobs debug help"),
 				false);
 		return 0;
 	}

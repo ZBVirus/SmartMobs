@@ -58,12 +58,24 @@ Supported keys and defaults:
   Console cannot toggle personal debug. Permission follows `debugPermissionLevel`.
   Toggling `debugDefault` (via the config screen or `/smartmobs config set`) also applies
   live to all online players and sends them a chat confirmation. Turning debug off clears
-  any per-player target focus.
-- `/smartmobs debug target <selector>` - focus debug output and leader particles on the
-  selected mobs, e.g. `/smartmobs debug target @e[type=zombie,limit=1,sort=nearest]`.
-  Selectors may match one or many mobs (deduped, capped at 32); selecting targets enables
-  debug for that player automatically. `/smartmobs debug target clear` (or
-  `/smartmobs debug all`) clears focus and shows all nearby mobs again while keeping debug on.
+  any per-player target focus, but keeps the player's per-session channel choices.
+- `/smartmobs debug chat|bar|particles [on|off]` - toggle or explicitly enable/disable
+  that player's chat output, action-bar output, or debug particle markers (leader and
+  focus markers). Channels are per-player session settings, default all on, reset on
+  join/disconnect, and are preserved across plain debug on/off toggles.
+- `/smartmobs debug target <selector>` - focus debug output, leader/focus particles, and
+  emitted events on the selected mobs, e.g.
+  `/smartmobs debug target @e[type=zombie,limit=1,sort=nearest]`. Selectors may match one
+  or many mobs (deduped, capped at 32); selecting targets enables debug for that player
+  automatically. `/smartmobs debug target clear` (or `/smartmobs debug all`) clears focus
+  and shows all nearby mobs again while keeping debug on.
+- `/smartmobs debug inspect [target]` - show a concise inspection of a mob's profile,
+  current intent, leader/organization tier, last decision age, and summary. Without a
+  target, inspects the single focused mob, or the nearest mob within 16 blocks when no
+  focus is set (asks for a target when multiple mobs are focused).
+- `/smartmobs debug status` - show whether debug is enabled, current focus (all nearby or
+  N focused), channel states, configured debug cooldowns, and the debug permission level.
+- `/smartmobs debug help` - show concise usage for debug commands.
 - `/smartmobs config get [key]` - show all keys or one key (requires gamemaster permission).
 - `/smartmobs config set <key> <value>` - validate, save, and apply one key live.
 - `/smartmobs config reload` - reload `config/smartmobs.json` from disk.
@@ -129,9 +141,11 @@ Supported keys and defaults:
   board state, and directives so stale knowledge cannot re-admit it.
 - Per-player opt-in debug output with throttled action-bar/chat messages (expired entries
   pruned and bounded), optional per-player mob targeting (`/smartmobs debug target
-  <selector>`, `clear`/`all` to reset), and subtle client particles for leaders (no
-  renaming, glowing, or entity tags). Focus filters both events and leader particles;
-  unfiltered players see all nearby mobs as before.
+  <selector>`, `clear`/`all` to reset), per-player output channels (chat, action bar,
+  particles; default all on per session), status/inspect commands, and subtle client
+  particles for leaders and focused mobs (no renaming, glowing, or entity tags). Focus
+  filters events and particles; unfiltered players see all nearby mobs as before. When both
+  chat and action bar are off, message events are skipped without consuming cooldowns.
 - Adaptive decision intervals keep large mob populations within the per-tick budget while
   typical populations keep the base 10-tick cadence; destinations, paths, projectile
   sensing, ranged scans, and demolition ray checks are cached/throttled per mob.

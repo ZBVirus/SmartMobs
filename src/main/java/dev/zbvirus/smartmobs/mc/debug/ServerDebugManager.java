@@ -10,11 +10,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.UnaryOperator;
 
 import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
 import dev.zbvirus.smartmobs.core.api.DebugEvent;
 import dev.zbvirus.smartmobs.core.api.DebugSink;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
+import dev.zbvirus.smartmobs.runtime.LevelRuntime;
+import dev.zbvirus.smartmobs.runtime.SmartMobsRuntime;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -42,6 +45,8 @@ public final class ServerDebugManager implements DebugSink {
 
 	private final Set<UUID> debugEnabled = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, Set<UUID>> debugFocus = new ConcurrentHashMap<>();
+	private final Map<UUID, DebugChannels> debugChannels = new ConcurrentHashMap<>();
+	private final Map<UUID, Long> lastFocusMarkerTick = new ConcurrentHashMap<>();
 	private final DebugThrottle throttle = new DebugThrottle();
 	private final Map<UUID, LeaderMarker> leaders = new ConcurrentHashMap<>();
 	private final AtomicBoolean initialized = new AtomicBoolean();
@@ -140,8 +145,11 @@ public final class ServerDebugManager implements DebugSink {
 	}
 
 	private void onPlayerJoin(ServerPlayer player) {
-		throttle.clearPlayer(player.getUUID());
-		debugFocus.remove(player.getUUID());
+		UUID playerId = player.getUUID();
+		throttle.clearPlayer(playerId);
+		debugFocus.remove(playerId);
+		debugChannels.remove(playerId);
+		lastFocusMarkerTick.remove(playerId);
 		if (config.debugDefault()) {
 			debugEnabled.add(player.getUUID());
 		} else {
@@ -212,18 +220,48 @@ public final class ServerDebugManager implements DebugSink {
 		return focus == null ? Set.of() : focus;
 	}
 
+	/** Returns the player's debug channels, defaulting to all-on when unset. */
+	public DebugChannels channelsFor(UUID playerId) {
+		if (playerId == null) {
+			return DebugChannels.DEFAULT;
+		}
+		return debugChannels.getOrDefault(playerId, DebugChannels.DEFAULT);
+	}
+
+	public DebugChannels channelsFor(ServerPlayer player) {
+		return player == null ? DebugChannels.DEFAULT : channelsFor(player.getUUID());
+	}
+
+	/** Applies an update to a player's session debug channels and returns the new value. */
+	public DebugChannels updateChannels(ServerPlayer player, UnaryOperator<DebugChannels> update) {
+		Objects.requireNonNull(player, "player");
+		Objects.requireNonNull(update, "update");
+		UUID playerId = player.getUUID();
+		DebugChannels next = update.apply(channelsFor(playerId));
+		if (next == null || DebugChannels.DEFAULT.equals(next)) {
+			debugChannels.remove(playerId);
+		} else {
+			debugChannels.put(playerId, next);
+		}
+		return next == null ? DebugChannels.DEFAULT : next;
+	}
+
 	public void clearPlayer(UUID playerId) {
 		if (playerId == null) {
 			return;
 		}
 		debugEnabled.remove(playerId);
 		debugFocus.remove(playerId);
+		debugChannels.remove(playerId);
+		lastFocusMarkerTick.remove(playerId);
 		throttle.clearPlayer(playerId);
 	}
 
 	public void clearAllState() {
 		debugEnabled.clear();
 		debugFocus.clear();
+		debugChannels.clear();
+		lastFocusMarkerTick.clear();
 		throttle.clearAll();
 		leaders.clear();
 	}
@@ -289,34 +327,37 @@ public final class ServerDebugManager implements DebugSink {
 	private void emitToPlayer(ServerPlayer player, DebugEvent event) {
 		UUID playerId = player.getUUID();
 		UUID eventEntityId = event.entity() == null ? null : event.entity().id();
-		if (!DebugFocusPolicy.matches(focusedMobs(playerId), eventEntityId)) {
+		boolean focusMatches = DebugFocusPolicy.matches(focusedMobs(playerId), eventEntityId);
+		DebugChannels channels = channelsFor(playerId);
+		if (!channels.shouldSendMessage(focusMatches)) {
 			return;
 		}
 		SmartMobsConfig cfg = this.config;
 		long gameTime = event.gameTime();
-		boolean actionBarAllowed;
-		if (event.entity() != null) {
-			actionBarAllowed = throttle.allowEntityMessage(playerId, event.entity().id(), gameTime,
-					cfg.debugMobStateCooldownTicks());
-		} else {
-			actionBarAllowed = throttle.allowEntityMessage(playerId, NON_ENTITY_KEY, gameTime,
-					cfg.debugChatCooldownTicks());
+		boolean actionBarAllowed = false;
+		if (channels.bar()) {
+			if (event.entity() != null) {
+				actionBarAllowed = throttle.allowEntityMessage(playerId, event.entity().id(), gameTime,
+						cfg.debugMobStateCooldownTicks());
+			} else {
+				actionBarAllowed = throttle.allowEntityMessage(playerId, NON_ENTITY_KEY, gameTime,
+						cfg.debugChatCooldownTicks());
+			}
 		}
-		boolean chatAllowed = throttle.allowChat(playerId, gameTime, cfg.debugChatCooldownTicks());
+		boolean chatAllowed = false;
+		if (channels.chat()) {
+			chatAllowed = throttle.allowChat(playerId, gameTime, cfg.debugChatCooldownTicks());
+		}
 		if (!actionBarAllowed && !chatAllowed) {
 			return;
 		}
-		Component message = format(event);
+		Component message = Component.literal(DebugFormat.event(event));
 		if (actionBarAllowed) {
 			player.sendOverlayMessage(message);
 		}
 		if (chatAllowed) {
 			player.sendSystemMessage(message);
 		}
-	}
-
-	private static Component format(DebugEvent event) {
-		return Component.literal("[SmartMobs] " + event.category() + ": " + event.message());
 	}
 
 	/**
@@ -335,11 +376,10 @@ public final class ServerDebugManager implements DebugSink {
 		if ((srv.getTickCount() & 63L) == 0L) {
 			throttle.prune(srv.getTickCount());
 		}
-		if (leaders.isEmpty()) {
-			return;
+		if (!leaders.isEmpty()) {
+			leaders.values().removeIf(marker -> marker.entity.isRemoved() || !marker.entity.isAlive());
 		}
-		leaders.values().removeIf(marker -> marker.entity.isRemoved() || !marker.entity.isAlive());
-		if (debugEnabled.isEmpty() || leaders.isEmpty()) {
+		if (debugEnabled.isEmpty()) {
 			return;
 		}
 		SmartMobsConfig cfg = this.config;
@@ -356,7 +396,7 @@ public final class ServerDebugManager implements DebugSink {
 			boolean sent = false;
 			for (ServerPlayer player : level.players()) {
 				UUID playerId = player.getUUID();
-				if (!debugEnabled.contains(playerId)) {
+				if (!debugEnabled.contains(playerId) || !channelsFor(playerId).particles()) {
 					continue;
 				}
 				if (!DebugFocusPolicy.matches(focusedMobs(playerId), entity.getUUID())) {
@@ -370,6 +410,50 @@ public final class ServerDebugManager implements DebugSink {
 			if (sent) {
 				marker.lastMarkerTick = now;
 			}
+		}
+		sendFocusMarkers(srv, now, interval);
+	}
+
+	private void sendFocusMarkers(MinecraftServer srv, long now, long interval) {
+		for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
+			UUID playerId = player.getUUID();
+			if (!debugEnabled.contains(playerId) || !channelsFor(playerId).particles()) {
+				continue;
+			}
+			Set<UUID> focus = focusedMobs(playerId);
+			if (focus.isEmpty()) {
+				continue;
+			}
+			Long last = lastFocusMarkerTick.get(playerId);
+			if (last != null && now - last < interval) {
+				continue;
+			}
+			if (!(player.level() instanceof ServerLevel level)) {
+				continue;
+			}
+			LevelRuntime levelRuntime = SmartMobsRuntime.get().levelRuntimeIfPresent(level);
+			if (levelRuntime == null) {
+				continue;
+			}
+			int sentTargets = 0;
+			for (UUID mobId : focus) {
+				if (sentTargets >= DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS) {
+					break;
+				}
+				if (leaders.containsKey(mobId)) {
+					// Leaders already have their own marker; avoid double particles.
+					continue;
+				}
+				Entity target = levelRuntime.findEntity(mobId);
+				if (target == null || target.level() != level || target.isRemoved() || !target.isAlive()) {
+					continue;
+				}
+				level.sendParticles(player, ParticleTypes.END_ROD, true, false,
+						target.getX(), target.getY() + target.getBbHeight() + 0.45, target.getZ(),
+						1, 0.05, 0.05, 0.05, 0.0);
+				sentTargets++;
+			}
+			lastFocusMarkerTick.put(playerId, now);
 		}
 	}
 
