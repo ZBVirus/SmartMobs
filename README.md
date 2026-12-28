@@ -233,6 +233,11 @@ Setup before the first release:
 If credentials are absent, the workflow still validates and builds the jar, then skips the
 publish step with a clear warning. Tokens are never printed.
 
+## Handoff
+
+Continuation state, invariants, limitations, and next steps for the next orchestrator are
+recorded in [HANDOFF.md](HANDOFF.md).
+
 ## License
 
 MIT - see [LICENSE](LICENSE).

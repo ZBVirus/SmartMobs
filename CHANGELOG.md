@@ -14,5 +14,6 @@ Initial release for Minecraft 26.3 (Fabric Loader 0.20.1, Java 25, Fabric API 0.
 - Farm and vanilla-state protections: smart goals yield for tamed, sitting, leashed, in-love, passenger, sleeping, trading, and no-AI mobs.
 - Shared memory: attacker grudges, last-known positions, death-site memory, and two-hop alert propagation with hop/time caps and per-source cooldowns.
 - Configuration file `config/smartmobs.json`, `/smartmobs` commands, per-player opt-in debug output with throttling and subtle leader markers.
+- Debug tooling: per-player chat/bar/particles/labels channels, debug target focus (selector or right-click multi-select with a vanilla stick), in-world labels for focused mobs, inspect/status/help commands, and session-only name-based debug tags (bundled 16,384-name list, default names) with a per-player names/UUID toggle.
 - Optional client config screen (keybind default `O` and optional Mod Menu integration) with read-only multiplayer display and single-player saving.
 - Automated unit tests, deterministic server GameTests, CI workflow, and tag-triggered Modrinth publishing workflow.
