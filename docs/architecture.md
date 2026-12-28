@@ -19,7 +19,9 @@
   narrow hooks (zombie leader roll adjustment, projectile tracking, ranged friendly-fire
   gating, creeper pre-explosion swell defuse, spawn-reason observation, Mob internals
   access); leader, command, debug, combat, projectile sensing, and special S6 driver/policy
-  adapters live here.
+  adapters live here. `ServerDebugManager` applies live `debugDefault` config changes to
+  all online players on the server thread, clearing their debug throttle state and sending
+  a chat confirmation only to players whose debug state changed.
 - **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
   and the atomic per-instance `config/smartmobs.json` manager.
 - **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,

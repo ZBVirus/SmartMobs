@@ -37,7 +37,7 @@ Supported keys and defaults:
 | `animalsEnabled` | `true` | Enable smart behavior for animals |
 | `monstersEnabled` | `true` | Enable smart behavior for monsters |
 | `leadersEnabled` | `true` | Enable leader detection, coordination, and spawn chance adjustment |
-| `debugDefault` | `false` | Enable debug output for players when they join |
+| `debugDefault` | `false` | Enable/disable debug output live for online players and apply to future joins |
 | `performanceProfile` | `balanced` | `low`, `balanced`, or `high` budget/interval profile |
 | `leaderSpawnMaxNaturalChance` | `0.25` | Maximum natural leader chance (0-1) |
 | `leaderSpawnMinNearbyMonsters` | `4` | Nearby monsters required for spawn need |
@@ -56,6 +56,8 @@ Supported keys and defaults:
 
 - `/smartmobs debug [on|off]` - toggle or set the invoking player's personal debug output.
   Console cannot toggle personal debug. Permission follows `debugPermissionLevel`.
+  Toggling `debugDefault` (via the config screen or `/smartmobs config set`) also applies
+  live to all online players and sends them a chat confirmation.
 - `/smartmobs config get [key]` - show all keys or one key (requires gamemaster permission).
 - `/smartmobs config set <key> <value>` - validate, save, and apply one key live.
 - `/smartmobs config reload` - reload `config/smartmobs.json` from disk.

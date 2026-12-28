@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
@@ -26,11 +27,13 @@ import net.minecraft.world.entity.Entity;
 /**
  * Server-side debug manager and {@link DebugSink}.
  *
- * <p>Debug output is strictly per-player opt-in (or enabled by {@code debugDefault} on
- * join). Action-bar messages are throttled per player and entity by
- * {@code debugMobStateCooldownTicks}; chat messages are throttled per player by
- * {@code debugChatCooldownTicks}. Leader markers are subtle particles sent only to
- * debug-enabled players; the entity itself is never renamed, glowing, or tagged.
+ * <p>Debug output is strictly per-player opt-in. {@code debugDefault} applies to players
+ * on join and toggling it in config applies live to all online players (enabling or
+ * disabling their debug state and clearing their throttle entries). Action-bar messages
+ * are throttled per player and entity by {@code debugMobStateCooldownTicks}; chat
+ * messages are throttled per player by {@code debugChatCooldownTicks}. Leader markers
+ * are subtle particles sent only to debug-enabled players; the entity itself is never
+ * renamed, glowing, or tagged.
  */
 public final class ServerDebugManager implements DebugSink {
 	private static final ServerDebugManager INSTANCE = new ServerDebugManager();
@@ -42,6 +45,7 @@ public final class ServerDebugManager implements DebugSink {
 	private final AtomicBoolean initialized = new AtomicBoolean();
 
 	private volatile SmartMobsConfig config = SmartMobsConfig.defaults();
+	private volatile boolean lastDebugDefault;
 	private volatile MinecraftServer server;
 
 	private ServerDebugManager() {
@@ -63,7 +67,8 @@ public final class ServerDebugManager implements DebugSink {
 	private void registerEvents() {
 		SmartMobsConfigManager configManager = SmartMobsConfigManager.getInstance();
 		this.config = configManager.get();
-		configManager.addListener(snapshot -> this.config = snapshot);
+		this.lastDebugDefault = this.config.debugDefault();
+		configManager.addListener(this::onConfigChanged);
 
 		ServerLifecycleEvents.SERVER_STARTED.register(this::onServerStarted);
 		ServerLifecycleEvents.SERVER_STOPPING.register(srv -> clearAllState());
@@ -82,6 +87,48 @@ public final class ServerDebugManager implements DebugSink {
 			}
 		});
 		ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
+	}
+
+	private synchronized void onConfigChanged(SmartMobsConfig snapshot) {
+		this.config = snapshot;
+		boolean newDefault = snapshot.debugDefault();
+		boolean changed = DebugDefaultPolicy.isChange(this.lastDebugDefault, newDefault);
+		this.lastDebugDefault = newDefault;
+		if (!changed) {
+			return;
+		}
+		MinecraftServer srv = this.server;
+		if (srv == null) {
+			// No world yet: keep the new default for future joins.
+			return;
+		}
+		try {
+			srv.executeIfPossible(() -> {
+				if (this.server != srv || this.config.debugDefault() != newDefault) {
+					return;
+				}
+				applyDebugDefaultToOnlinePlayers(srv, newDefault);
+			});
+		} catch (RejectedExecutionException e) {
+			// Server is shutting down; no live players remain to update.
+		}
+	}
+
+	private void applyDebugDefaultToOnlinePlayers(MinecraftServer srv, boolean enabled) {
+		Component confirmation = Component.literal(DebugDefaultPolicy.confirmationMessage(enabled));
+		for (ServerPlayer player : srv.getPlayerList().getPlayers()) {
+			UUID id = player.getUUID();
+			boolean wasEnabled = debugEnabled.contains(id);
+			throttle.clearPlayer(id);
+			if (enabled) {
+				debugEnabled.add(id);
+			} else {
+				debugEnabled.remove(id);
+			}
+			if (DebugDefaultPolicy.affectsPlayer(wasEnabled, enabled)) {
+				player.sendSystemMessage(confirmation);
+			}
+		}
 	}
 
 	private void onServerStarted(MinecraftServer srv) {
