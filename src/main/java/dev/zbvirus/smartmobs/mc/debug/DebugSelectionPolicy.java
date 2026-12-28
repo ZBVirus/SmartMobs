@@ -90,8 +90,14 @@ public final class DebugSelectionPolicy {
 
 	/** Concise chat feedback for a stick toggle, using the canonical entity tag. */
 	public static String toggleFeedback(UUID mobId, String mobName, ToggleResult result) {
+		return toggleFeedback(mobId, mobName, result, null);
+	}
+
+	/** Tag-provider-aware chat feedback for a stick toggle. */
+	public static String toggleFeedback(UUID mobId, String mobName, ToggleResult result,
+			DebugTagProvider provider) {
 		Objects.requireNonNull(result, "result");
-		String label = DebugFormat.labelText(mobId, mobName);
+		String label = DebugFormat.labelText(mobId, mobName, provider);
 		return switch (result.outcome()) {
 			case ADDED -> "[SmartMobs] Debug focus added " + label
 					+ " (" + result.focus().size() + " focused)";

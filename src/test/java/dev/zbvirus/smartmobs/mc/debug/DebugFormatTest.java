@@ -116,4 +116,81 @@ class DebugFormatTest {
 		assertEquals("[SmartMobs] No inspection data for Zombie (unknown, tamed, protected, or not tracked).",
 				DebugFormat.noInspection("Zombie"));
 	}
+
+	private static DebugTagProvider namesProvider() {
+		Map<UUID, String> tags = Map.of(
+				MOB_ID, "Mira Hollow",
+				TARGET_ID, "Rowan Ashford",
+				LEADER_ID, "Silas Thorne");
+		return new DebugTagProvider() {
+			@Override
+			public String tag(UUID id) {
+				return tags.getOrDefault(id, "unknown");
+			}
+
+			@Override
+			public boolean usesNameStyle() {
+				return true;
+			}
+		};
+	}
+
+	@Test
+	void namesProviderFormatsLabelsAndTargetEntriesConsistently() {
+		DebugTagProvider names = namesProvider();
+		assertEquals("Mira Hollow — Zombie", DebugFormat.labelText(MOB_ID, "Zombie", names));
+		assertEquals("Mira Hollow", DebugFormat.labelText(MOB_ID, null, names));
+		assertEquals("Mira Hollow", DebugFormat.labelText(MOB_ID, "  ", names));
+		assertEquals("Rowan Ashford — Creeper", DebugFormat.labelText(TARGET_ID, " Creeper ", names));
+		assertEquals("Mira Hollow — Zombie at (1.3, 64.0, -3.5)",
+				DebugFormat.targetEntry(MOB_ID, "Zombie", 1.25, 64.0, -3.5, names));
+		assertEquals("Mira Hollow — Mob at (0.0, 0.0, 0.0)",
+				DebugFormat.targetEntry(MOB_ID, " ", 0.0, 0.0, 0.0, names));
+		// Explicit UUID provider matches the legacy overload exactly.
+		DebugTagProvider uuid = DebugTagProvider.uuid();
+		assertEquals(DebugFormat.labelText(MOB_ID, "Zombie"),
+				DebugFormat.labelText(MOB_ID, "Zombie", uuid));
+		assertEquals(DebugFormat.targetEntry(MOB_ID, "Zombie", 1.25, 64.0, -3.5),
+				DebugFormat.targetEntry(MOB_ID, "Zombie", 1.25, 64.0, -3.5, uuid));
+	}
+
+	@Test
+	void namesProviderFormatsEventsAndInspectionWithSharedTag() {
+		DebugTagProvider names = namesProvider();
+		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
+		DebugEvent event = new DebugEvent(10L, "intent", ref, "minecraft:zombie -> ENGAGE", Map.of());
+		assertEquals("[SmartMobs] Mira Hollow intent: minecraft:zombie -> ENGAGE",
+				DebugFormat.event(event, names));
+		assertEquals("[SmartMobs] #a1b2c3d4 intent: minecraft:zombie -> ENGAGE",
+				DebugFormat.event(event, DebugTagProvider.uuid()));
+
+		MobProfile base = new MobProfile("minecraft:zombie", MobCategory.MONSTER, Set.of(), 0.25, 20.0);
+		ResolvedProfile profile = new ResolvedProfile(base, false, null, false, false, false, false, true);
+		Intent intent = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL,
+				new EntityRef(TARGET_ID, EntityKind.PLAYER), new Vec3(1.25, 64.0, -3.5),
+				null, 0.25, "close target");
+		MobInspection inspection = new MobInspection(ref, profile, intent, 12.34, 1000L,
+				Optional.of(new EntityRef(LEADER_ID, EntityKind.HOSTILE_MOB)), 2,
+				"minecraft:zombie: ENGAGE (12) target=PLAYER");
+
+		String formatted = DebugFormat.inspection("Zombie", inspection, 1045L, names);
+		assertTrue(formatted.contains("SmartMobs inspect: Zombie (Mira Hollow)"));
+		assertTrue(formatted.contains("Target: Rowan Ashford (PLAYER)"));
+		assertTrue(formatted.contains("Leader: Silas Thorne (HOSTILE_MOB), organization tier 2"));
+
+		// Same tag string appears on label, event, and inspection header for the same mob.
+		String labelTag = names.tag(MOB_ID);
+		assertEquals("Mira Hollow", labelTag);
+		assertTrue(DebugFormat.labelText(MOB_ID, "Zombie", names).startsWith(labelTag));
+		assertTrue(DebugFormat.event(event, names).contains(labelTag));
+		assertTrue(formatted.contains("(" + labelTag + ")"));
+	}
+
+	@Test
+	void nullProviderFallsBackToUuidTags() {
+		DebugTagProvider blank = id -> "  ";
+		assertEquals("#a1b2c3d4", DebugFormat.tag(MOB_ID, null));
+		assertEquals("#a1b2c3d4", DebugFormat.tag(MOB_ID, blank));
+		assertEquals("#a1b2c3d4 Zombie", DebugFormat.labelText(MOB_ID, "Zombie", null));
+	}
 }

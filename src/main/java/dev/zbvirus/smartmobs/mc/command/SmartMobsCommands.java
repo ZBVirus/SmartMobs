@@ -23,6 +23,9 @@ import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
 import dev.zbvirus.smartmobs.mc.debug.DebugChannels;
 import dev.zbvirus.smartmobs.mc.debug.DebugFocusPolicy;
 import dev.zbvirus.smartmobs.mc.debug.DebugFormat;
+import dev.zbvirus.smartmobs.mc.debug.DebugNameCatalog;
+import dev.zbvirus.smartmobs.mc.debug.DebugTagMode;
+import dev.zbvirus.smartmobs.mc.debug.DebugTagProvider;
 import dev.zbvirus.smartmobs.mc.debug.ServerDebugManager;
 import dev.zbvirus.smartmobs.mc.entity.EntityAdapter;
 import dev.zbvirus.smartmobs.runtime.LevelRuntime;
@@ -98,6 +101,12 @@ public final class SmartMobsCommands {
 								.executes(context -> debugChannel(context, DebugChannel.LABELS, Boolean.TRUE)))
 						.then(Commands.literal("off")
 								.executes(context -> debugChannel(context, DebugChannel.LABELS, Boolean.FALSE))))
+				.then(Commands.literal("tags")
+						.executes(context -> debugTags(context, null))
+						.then(Commands.literal("names")
+								.executes(context -> debugTags(context, DebugTagMode.NAMES)))
+						.then(Commands.literal("uuid")
+								.executes(context -> debugTags(context, DebugTagMode.UUID))))
 				.then(Commands.literal("status")
 						.executes(SmartMobsCommands::debugStatus))
 				.then(Commands.literal("help")
@@ -202,6 +211,29 @@ public final class SmartMobsCommands {
 		return 1;
 	}
 
+	private static int debugTags(CommandContext<CommandSourceStack> context, DebugTagMode forced) {
+		CommandSourceStack source = context.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			source.sendFailure(Component.literal("Only a player can change personal debug tag mode."));
+			return 0;
+		}
+		ServerDebugManager debug = ServerDebugManager.get();
+		DebugTagMode mode = forced != null ? debug.setTagMode(player, forced) : debug.toggleTagMode(player);
+		String example = mode == DebugTagMode.NAMES
+				? exampleName()
+				: DebugFormat.entityTag(player.getUUID());
+		String feedback = "SmartMobs debug tag mode: " + mode.commandName() + " (e.g. " + example + ")";
+		source.sendSuccess(() -> Component.literal(feedback), false);
+		return 1;
+	}
+
+	private static String exampleName() {
+		return DebugNameCatalog.names().stream()
+				.findFirst()
+				.orElse("Mira Hollow");
+	}
+
 	private static int debugStatus(CommandContext<CommandSourceStack> context) {
 		CommandSourceStack source = context.getSource();
 		ServerPlayer player = source.getPlayer();
@@ -213,6 +245,7 @@ public final class SmartMobsCommands {
 		SmartMobsConfig cfg = SmartMobsConfigManager.getInstance().get();
 		boolean enabled = debug.isDebugEnabled(player);
 		Set<UUID> focus = debug.focusedMobs(player.getUUID());
+		DebugTagProvider provider = debug.tagProviderFor(player.getUUID());
 		String focusText = focus.isEmpty() ? "all nearby mobs" : focus.size() + " focused mob(s)";
 		StringBuilder status = new StringBuilder("SmartMobs debug status:")
 				.append("\nEnabled: ").append(enabled ? "yes" : "no")
@@ -227,14 +260,15 @@ public final class SmartMobsCommands {
 				status.append("\n  ");
 				if (entity != null) {
 					status.append(DebugFormat.targetEntry(mobId, entity.getName().getString(),
-							entity.getX(), entity.getY(), entity.getZ()));
+							entity.getX(), entity.getY(), entity.getZ(), provider));
 				} else {
-					status.append(DebugFormat.entityTag(mobId)).append(" (not loaded)");
+					status.append(DebugFormat.tag(mobId, provider)).append(" (not loaded)");
 				}
 				shown++;
 			}
 		}
 		status.append("\nChannels: ").append(debug.channelsFor(player).summary())
+				.append("\nTags: ").append(debug.tagModeFor(player.getUUID()).commandName())
 				.append("\nCooldowns: mobState=").append(cfg.debugMobStateCooldownTicks())
 				.append("t, chat=").append(cfg.debugChatCooldownTicks()).append('t')
 				.append("\nPermission level: ").append(cfg.debugPermissionLevel());
@@ -247,6 +281,7 @@ public final class SmartMobsCommands {
 		String help = "SmartMobs debug commands:"
 				+ "\n/smartmobs debug [on|off] - toggle or set personal debug"
 				+ "\n/smartmobs debug chat|bar|particles|labels [on|off] - set output channels (per-player, default all on)"
+				+ "\n/smartmobs debug tags [names|uuid] - toggle or set debug tag mode (default names)"
 				+ "\n[s] Right-click a mob with a vanilla stick (debug on) to toggle it in/out of focus"
 				+ "\n/smartmobs debug target <selector> | clear | all - focus on specific mobs"
 				+ "\n/smartmobs debug inspect [target] - inspect a mob's current decision"
@@ -343,7 +378,12 @@ public final class SmartMobsCommands {
 			return 0;
 		}
 		long currentTick = context.getSource().getLevel().getGameTime();
-		String message = DebugFormat.inspection(mob.getName().getString(), inspection.get(), currentTick);
+		ServerPlayer viewer = source.getPlayer();
+		DebugTagProvider provider = viewer == null
+				? null
+				: ServerDebugManager.get().tagProviderFor(viewer.getUUID());
+		String message = DebugFormat.inspection(mob.getName().getString(), inspection.get(),
+				currentTick, provider);
 		source.sendSuccess(() -> Component.literal(message), false);
 		return 1;
 	}
@@ -364,6 +404,7 @@ public final class SmartMobsCommands {
 			return 0;
 		}
 		Collection<? extends Entity> selected = EntityArgument.getEntities(context, "targets");
+		DebugTagProvider provider = ServerDebugManager.get().tagProviderFor(player.getUUID());
 		Map<UUID, String> entries = new LinkedHashMap<>();
 		boolean capped = false;
 		for (Entity entity : selected) {
@@ -379,7 +420,7 @@ public final class SmartMobsCommands {
 				continue;
 			}
 			entries.put(mobId, DebugFormat.targetEntry(mobId, mob.getName().getString(),
-					mob.getX(), mob.getY(), mob.getZ()));
+					mob.getX(), mob.getY(), mob.getZ(), provider));
 		}
 		if (entries.isEmpty()) {
 			source.sendFailure(Component.literal(

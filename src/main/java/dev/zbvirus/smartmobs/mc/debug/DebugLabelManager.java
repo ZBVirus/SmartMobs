@@ -23,7 +23,8 @@ import net.minecraft.world.level.ChunkPos;
 
 /**
  * Sends per-player, client-only custom-name metadata packets so focused mobs display a
- * {@code #tag Name} label only for the debug player who selected them.
+ * label ({@code Mira Hollow — Name} in names mode, {@code #tag Name} in UUID mode)
+ * only for the debug player who selected them.
  *
  * <p>The server entity's custom name, visibility, glow, and persistence are never
  * changed. Each refresh overrides only the receiving client's synced custom-name values
@@ -45,6 +46,7 @@ final class DebugLabelManager {
 
 		boolean show = manager.isDebugEnabled(playerId) && manager.channelsFor(playerId).labels();
 		if (show && player.level() instanceof ServerLevel level) {
+			DebugTagProvider provider = manager.tagProviderFor(playerId);
 			Set<UUID> focus = manager.focusedMobs(playerId);
 			int checked = 0;
 			for (UUID mobId : focus) {
@@ -57,7 +59,7 @@ final class DebugLabelManager {
 					continue;
 				}
 				desired.put(mobId, entity.getId());
-				sendLabel(player, entity, mobId);
+				sendLabel(player, entity, mobId, provider);
 			}
 		}
 
@@ -167,8 +169,9 @@ final class DebugLabelManager {
 		return level.getChunkSource().chunkMap.isChunkTracked(player, pos.x(), pos.z());
 	}
 
-	private static void sendLabel(ServerPlayer player, Entity entity, UUID mobId) {
-		String text = DebugFormat.labelText(mobId, entity.getName().getString());
+	private static void sendLabel(ServerPlayer player, Entity entity, UUID mobId,
+			DebugTagProvider provider) {
+		String text = DebugFormat.labelText(mobId, entity.getName().getString(), provider);
 		sendData(player, entity.getId(), Optional.of(Component.literal(text)), true);
 	}
 

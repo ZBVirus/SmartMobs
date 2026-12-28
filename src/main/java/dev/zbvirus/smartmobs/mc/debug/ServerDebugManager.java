@@ -46,6 +46,7 @@ public final class ServerDebugManager implements DebugSink {
 	private final Set<UUID> debugEnabled = ConcurrentHashMap.newKeySet();
 	private final Map<UUID, Set<UUID>> debugFocus = new ConcurrentHashMap<>();
 	private final Map<UUID, DebugChannels> debugChannels = new ConcurrentHashMap<>();
+	private final Map<UUID, DebugTagMode> debugTagModes = new ConcurrentHashMap<>();
 	private final Map<UUID, Long> lastFocusMarkerTick = new ConcurrentHashMap<>();
 	private final DebugThrottle throttle = new DebugThrottle();
 	private final Map<UUID, LeaderMarker> leaders = new ConcurrentHashMap<>();
@@ -55,6 +56,7 @@ public final class ServerDebugManager implements DebugSink {
 	private volatile SmartMobsConfig config = SmartMobsConfig.defaults();
 	private volatile boolean lastDebugDefault;
 	private volatile MinecraftServer server;
+	private volatile DebugNameAssigner nameAssigner = createNameAssigner();
 
 	private ServerDebugManager() {
 	}
@@ -155,6 +157,7 @@ public final class ServerDebugManager implements DebugSink {
 		throttle.clearPlayer(playerId);
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
+		debugTagModes.remove(playerId);
 		lastFocusMarkerTick.remove(playerId);
 		labels.clearPlayer(playerId);
 		if (config.debugDefault()) {
@@ -279,6 +282,54 @@ public final class ServerDebugManager implements DebugSink {
 		return player == null ? DebugChannels.DEFAULT : channelsFor(player.getUUID());
 	}
 
+	/** Returns the player's debug tag mode, defaulting to names. */
+	public DebugTagMode tagModeFor(UUID playerId) {
+		if (playerId == null) {
+			return DebugTagMode.DEFAULT;
+		}
+		return debugTagModes.getOrDefault(playerId, DebugTagMode.DEFAULT);
+	}
+
+	/** Sets the player's tag mode, refreshes labels immediately, and returns the applied mode. */
+	public DebugTagMode setTagMode(ServerPlayer player, DebugTagMode mode) {
+		Objects.requireNonNull(player, "player");
+		Objects.requireNonNull(mode, "mode");
+		debugTagModes.put(player.getUUID(), mode);
+		labels.syncPlayer(this, player);
+		return mode;
+	}
+
+	/** Toggles the player's tag mode between names and UUID tags. */
+	public DebugTagMode toggleTagMode(ServerPlayer player) {
+		Objects.requireNonNull(player, "player");
+		DebugTagMode next = tagModeFor(player.getUUID()).toggled();
+		return setTagMode(player, next);
+	}
+
+	/** Returns the tag provider used for this player's labels and debug feedback. */
+	public DebugTagProvider tagProviderFor(UUID playerId) {
+		if (tagModeFor(playerId) == DebugTagMode.UUID) {
+			return UUID_TAG_PROVIDER;
+		}
+		return DebugTagProvider.names(nameAssigner);
+	}
+
+	public DebugTagProvider tagProviderFor(ServerPlayer player) {
+		return tagProviderFor(player == null ? null : player.getUUID());
+	}
+
+	/** Returns the shared bounded name assigner (session-only). */
+	public DebugNameAssigner nameAssigner() {
+		return nameAssigner;
+	}
+
+	private static final DebugTagProvider UUID_TAG_PROVIDER = DebugTagProvider.uuid();
+
+	private static DebugNameAssigner createNameAssigner() {
+		return new DebugNameAssigner(DebugNameCatalog.names(),
+				Math.min(DebugNameAssigner.DEFAULT_MAX_ASSIGNMENTS, DebugNameCatalog.size()));
+	}
+
 	/** Applies an update to a player's session debug channels and returns the new value. */
 	public DebugChannels updateChannels(ServerPlayer player, UnaryOperator<DebugChannels> update) {
 		Objects.requireNonNull(player, "player");
@@ -302,6 +353,7 @@ public final class ServerDebugManager implements DebugSink {
 		debugEnabled.remove(playerId);
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
+		debugTagModes.remove(playerId);
 		lastFocusMarkerTick.remove(playerId);
 		labels.clearPlayer(playerId);
 		throttle.clearPlayer(playerId);
@@ -311,10 +363,12 @@ public final class ServerDebugManager implements DebugSink {
 		debugEnabled.clear();
 		debugFocus.clear();
 		debugChannels.clear();
+		debugTagModes.clear();
 		lastFocusMarkerTick.clear();
 		throttle.clearAll();
 		leaders.clear();
 		labels.clearAll();
+		nameAssigner = createNameAssigner();
 	}
 
 	/** Returns a {@link DebugSink} scoped to one player for runtime callers. */
@@ -402,7 +456,7 @@ public final class ServerDebugManager implements DebugSink {
 		if (!actionBarAllowed && !chatAllowed) {
 			return;
 		}
-		Component message = Component.literal(DebugFormat.event(event));
+		Component message = Component.literal(DebugFormat.event(event, tagProviderFor(playerId)));
 		if (actionBarAllowed) {
 			player.sendOverlayMessage(message);
 		}

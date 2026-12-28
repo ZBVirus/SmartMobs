@@ -37,15 +37,40 @@ public final class DebugFormat {
 	}
 
 	/**
+	 * Returns the tag supplied by {@code provider}, falling back to the canonical UUID
+	 * tag when the provider is absent or returns blank.
+	 */
+	public static String tag(UUID id, DebugTagProvider provider) {
+		if (provider == null) {
+			return entityTag(id);
+		}
+		String value = provider.tag(id);
+		if (value == null || value.isBlank()) {
+			return entityTag(id);
+		}
+		return value.trim();
+	}
+
+	/**
 	 * Builds the per-player in-world label text: the canonical {@code #tag} followed by
 	 * the mob's display name when available, for example {@code #a1b2c3d4 Zombie}.
+	 * A names-mode provider yields {@code Mira Hollow — Zombie}.
 	 */
 	public static String labelText(UUID id, String mobName) {
-		String tag = entityTag(id);
+		return labelText(id, mobName, null);
+	}
+
+	/** Tag-provider-aware label formatting. */
+	public static String labelText(UUID id, String mobName, DebugTagProvider provider) {
+		String tag = tag(id, provider);
 		if (mobName == null || mobName.isBlank()) {
 			return tag;
 		}
-		return tag + " " + mobName.trim();
+		return tag + separator(provider) + mobName.trim();
+	}
+
+	private static String separator(DebugTagProvider provider) {
+		return provider != null && provider.usesNameStyle() ? " — " : " ";
 	}
 
 	/** Formats a position as {@code (x, y, z)} with one decimal place. */
@@ -55,15 +80,26 @@ public final class DebugFormat {
 
 	/** Concise selection list entry: {@code #tag Name at (x, y, z)}. */
 	public static String targetEntry(UUID id, String mobName, double x, double y, double z) {
+		return targetEntry(id, mobName, x, y, z, null);
+	}
+
+	/** Tag-provider-aware selection list entry. */
+	public static String targetEntry(UUID id, String mobName, double x, double y, double z,
+			DebugTagProvider provider) {
 		String name = mobName == null || mobName.isBlank() ? "Mob" : mobName.trim();
-		return entityTag(id) + " " + name + " at " + coordinates(x, y, z);
+		return tag(id, provider) + separator(provider) + name + " at " + coordinates(x, y, z);
 	}
 
 	/** Concise debug event format with a short entity id when the event has an entity. */
 	public static String event(DebugEvent event) {
+		return event(event, null);
+	}
+
+	/** Tag-provider-aware debug event format. */
+	public static String event(DebugEvent event, DebugTagProvider provider) {
 		StringBuilder out = new StringBuilder("[SmartMobs] ");
 		if (event.entity() != null) {
-			out.append(entityTag(event.entity().id())).append(' ');
+			out.append(tag(event.entity().id(), provider)).append(' ');
 		}
 		out.append(event.category()).append(": ").append(event.message());
 		return out.toString();
@@ -78,10 +114,16 @@ public final class DebugFormat {
 
 	/** Formats a concise multiline inspection report. */
 	public static String inspection(String mobName, MobInspection inspection, long currentTick) {
+		return inspection(mobName, inspection, currentTick, null);
+	}
+
+	/** Tag-provider-aware inspection report. */
+	public static String inspection(String mobName, MobInspection inspection, long currentTick,
+			DebugTagProvider provider) {
 		String name = mobName == null || mobName.isBlank() ? "Mob" : mobName;
 		StringBuilder out = new StringBuilder();
 		out.append("SmartMobs inspect: ").append(name)
-				.append(" (").append(entityTag(inspection.entity().id())).append(')');
+				.append(" (").append(tag(inspection.entity().id(), provider)).append(')');
 		out.append("\nProfile: ").append(inspection.profile().base().id());
 
 		Intent intent = inspection.intent();
@@ -93,7 +135,7 @@ public final class DebugFormat {
 					.append(" score=").append(formatDecimal(inspection.intentScore()))
 					.append(" reason=").append(intent.reason());
 			if (intent.target() != null) {
-				out.append("\nTarget: ").append(formatRef(intent.target()));
+				out.append("\nTarget: ").append(formatRef(intent.target(), provider));
 			}
 			if (intent.destination() != null) {
 				out.append("\nDestination: ").append(formatVec(intent.destination()));
@@ -102,7 +144,7 @@ public final class DebugFormat {
 
 		if (inspection.leader().isPresent() || inspection.organizationTier() > 0) {
 			String leader = inspection.leader().isPresent()
-					? formatRef(inspection.leader().get())
+					? formatRef(inspection.leader().get(), provider)
 					: "none";
 			out.append("\nLeader: ").append(leader)
 					.append(", organization tier ").append(inspection.organizationTier());
@@ -119,8 +161,8 @@ public final class DebugFormat {
 		return out.toString();
 	}
 
-	private static String formatRef(EntityRef ref) {
-		return entityTag(ref.id()) + " (" + ref.kind().name() + ")";
+	private static String formatRef(EntityRef ref, DebugTagProvider provider) {
+		return tag(ref.id(), provider) + " (" + ref.kind().name() + ")";
 	}
 
 	private static String formatVec(Vec3 vec) {

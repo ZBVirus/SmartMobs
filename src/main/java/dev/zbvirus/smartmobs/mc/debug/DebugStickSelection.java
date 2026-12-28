@@ -48,7 +48,8 @@ public final class DebugStickSelection {
 		}
 		DebugSelectionPolicy.ToggleResult result = manager.toggleFocusedMob(serverPlayer, mob);
 		String feedback = DebugSelectionPolicy.toggleFeedback(
-				mob.getUUID(), mob.getName().getString(), result);
+				mob.getUUID(), mob.getName().getString(), result,
+				manager.tagProviderFor(serverPlayer.getUUID()));
 		serverPlayer.sendSystemMessage(Component.literal(feedback));
 		return InteractionResult.CONSUME;
 	}

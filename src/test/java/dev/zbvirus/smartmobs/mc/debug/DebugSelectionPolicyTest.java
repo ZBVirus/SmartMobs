@@ -128,4 +128,15 @@ class DebugSelectionPolicyTest {
 		assertEquals("[SmartMobs] Debug focus full (2); cannot add #cccccccc Creeper",
 				DebugSelectionPolicy.toggleFeedback(C, "Creeper", capped));
 	}
+
+	@Test
+	void toggleFeedbackUsesNameProviderWhenSupplied() {
+		DebugSelectionPolicy.ToggleResult added = new DebugSelectionPolicy.ToggleResult(
+				Set.of(A, B), DebugSelectionPolicy.Outcome.ADDED);
+		DebugTagProvider names = DebugTagProvider.names(new DebugNameAssigner(List.of("Mira Hollow")));
+		assertEquals("[SmartMobs] Debug focus added Mira Hollow — Zombie (2 focused)",
+				DebugSelectionPolicy.toggleFeedback(A, "Zombie", added, names));
+		assertEquals("[SmartMobs] Debug focus added #a1b2c3d4 Zombie (2 focused)",
+				DebugSelectionPolicy.toggleFeedback(A, "Zombie", added, DebugTagProvider.uuid()));
+	}
 }

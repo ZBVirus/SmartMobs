@@ -38,9 +38,16 @@
   stored by player UUID) are cleared on join/disconnect/server stop but preserved across
   plain debug on/off toggles. `DebugChannels.shouldSendMessage` combines focus matching with
   message channel enablement; when both chat and bar are off, events are skipped before
-  throttling. `DebugFormat.entityTag` is the single canonical `#` + first 8 hex characters
-  of the entity UUID used by debug events, inspection, command/selection feedback, and
-  in-world labels; `DebugFormat.labelText` builds `#tag Name` labels. Tick particle markers
+  throttling. Per-player session tag mode (`Map<UUID, DebugTagMode>`, default `NAMES`,
+  cleared on join/disconnect/stop) selects the `DebugTagProvider`: `DebugNameAssigner`
+  deterministically maps UUIDs to unique names from the bundled 16,384-line
+  `/smartmobs/debug_names.txt` (loaded by `DebugNameCatalog`, bounded at 8192 assignments,
+  linear probing on collisions, UUID tag fallback on exhaustion, reset on server
+  start/stop), while UUID mode keeps `DebugFormat.entityTag` (`#` + first 8 hex chars).
+  Labels, events, inspect, status, and selection feedback all format through the invoking
+  player's provider (`Mira Hollow — Zombie` vs `#a1b2c3d4 Zombie`); changing mode
+  immediately re-syncs labels, and name assignments are shared across debug players.
+  Tick particle markers
   respect the particles channel and focus: leader markers use `ENCHANT`, and focused
   non-leader mobs get bounded `END_ROD` focus markers on the same marker interval (at most
   32 targets per player, resolved via the level runtime and skipped when
@@ -52,9 +59,10 @@
   chunks. Clearing focus, turning labels/debug off, disconnect, or server stop resets the
   client to the entity's real server custom-name values; server entity names, glow,
   persistence, other players, and farms are untouched. `/smartmobs debug status` reports
-  enabled state, focus (with focused `#tag`/name/coordinates), channels, cooldowns, and
-  permission level; `/smartmobs debug inspect [target]` uses `InspectionApi` and formats
-  concise multiline output via the pure `DebugFormat` helper.
+  enabled state, focus (with focused tag/name/coordinates), channels, tag mode, cooldowns,
+  and permission level; `/smartmobs debug inspect [target]` uses `InspectionApi` and
+  formats concise multiline output via the pure `DebugFormat` helper with the invoking
+  player's tag provider.
 - **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
   and the atomic per-instance `config/smartmobs.json` manager.
 - **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,
