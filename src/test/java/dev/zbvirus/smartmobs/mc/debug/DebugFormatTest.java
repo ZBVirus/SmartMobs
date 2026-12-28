@@ -35,6 +35,33 @@ class DebugFormatTest {
 	}
 
 	@Test
+	void entityTagUsesSingleCanonicalShortHashFormat() {
+		assertEquals("#a1b2c3d4", DebugFormat.entityTag(MOB_ID));
+		assertEquals("#deadbeef", DebugFormat.entityTag(TARGET_ID));
+		assertEquals("#unknown", DebugFormat.entityTag(null));
+		assertEquals("#" + DebugFormat.shortEntityId(MOB_ID), DebugFormat.entityTag(MOB_ID));
+	}
+
+	@Test
+	void labelTextIncludesCanonicalTagAndMobName() {
+		assertEquals("#a1b2c3d4 Zombie", DebugFormat.labelText(MOB_ID, "Zombie"));
+		assertEquals("#a1b2c3d4", DebugFormat.labelText(MOB_ID, null));
+		assertEquals("#a1b2c3d4", DebugFormat.labelText(MOB_ID, "  "));
+		assertEquals("#deadbeef Creeper", DebugFormat.labelText(TARGET_ID, " Creeper "));
+		assertTrue(DebugFormat.labelText(MOB_ID, "Zombie")
+				.startsWith(DebugFormat.entityTag(MOB_ID)));
+	}
+
+	@Test
+	void coordinatesAndTargetEntryUseSharedTagAndCoordinates() {
+		assertEquals("(1.3, 64.0, -3.5)", DebugFormat.coordinates(1.25, 64.0, -3.5));
+		assertEquals("#a1b2c3d4 Zombie at (1.3, 64.0, -3.5)",
+				DebugFormat.targetEntry(MOB_ID, "Zombie", 1.25, 64.0, -3.5));
+		assertEquals("#a1b2c3d4 Mob at (0.0, 0.0, 0.0)",
+				DebugFormat.targetEntry(MOB_ID, " ", 0.0, 0.0, 0.0));
+	}
+
+	@Test
 	void eventFormatIncludesShortEntityIdCategoryAndMessage() {
 		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
 		DebugEvent withEntity = new DebugEvent(10L, "intent", ref, "minecraft:zombie -> ENGAGE", Map.of());

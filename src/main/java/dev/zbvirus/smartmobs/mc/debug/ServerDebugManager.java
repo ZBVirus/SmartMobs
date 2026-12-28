@@ -49,6 +49,7 @@ public final class ServerDebugManager implements DebugSink {
 	private final Map<UUID, Long> lastFocusMarkerTick = new ConcurrentHashMap<>();
 	private final DebugThrottle throttle = new DebugThrottle();
 	private final Map<UUID, LeaderMarker> leaders = new ConcurrentHashMap<>();
+	private final DebugLabelManager labels = new DebugLabelManager();
 	private final AtomicBoolean initialized = new AtomicBoolean();
 
 	private volatile SmartMobsConfig config = SmartMobsConfig.defaults();
@@ -78,7 +79,10 @@ public final class ServerDebugManager implements DebugSink {
 		configManager.addListener(this::onConfigChanged);
 
 		ServerLifecycleEvents.SERVER_STARTED.register(this::onServerStarted);
-		ServerLifecycleEvents.SERVER_STOPPING.register(srv -> clearAllState());
+		ServerLifecycleEvents.SERVER_STOPPING.register(srv -> {
+			labels.resetAll(srv, this);
+			clearAllState();
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(srv -> {
 			clearAllState();
 			this.server = null;
@@ -94,6 +98,7 @@ public final class ServerDebugManager implements DebugSink {
 			}
 		});
 		ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
+		DebugStickSelection.register(this);
 	}
 
 	private synchronized void onConfigChanged(SmartMobsConfig snapshot) {
@@ -133,6 +138,7 @@ public final class ServerDebugManager implements DebugSink {
 				debugEnabled.remove(id);
 				debugFocus.remove(id);
 			}
+			labels.syncPlayer(this, player);
 			if (DebugDefaultPolicy.affectsPlayer(wasEnabled, enabled)) {
 				player.sendSystemMessage(confirmation);
 			}
@@ -150,6 +156,7 @@ public final class ServerDebugManager implements DebugSink {
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
 		lastFocusMarkerTick.remove(playerId);
+		labels.clearPlayer(playerId);
 		if (config.debugDefault()) {
 			debugEnabled.add(player.getUUID());
 		} else {
@@ -175,6 +182,7 @@ public final class ServerDebugManager implements DebugSink {
 		}
 		debugEnabled.remove(id);
 		debugFocus.remove(id);
+		labels.syncPlayer(this, player);
 		return false;
 	}
 
@@ -199,6 +207,7 @@ public final class ServerDebugManager implements DebugSink {
 		} else {
 			debugFocus.put(playerId, normalized);
 		}
+		labels.syncPlayer(this, player);
 		return normalized;
 	}
 
@@ -209,6 +218,44 @@ public final class ServerDebugManager implements DebugSink {
 		}
 		debugFocus.remove(playerId);
 		throttle.clearPlayer(playerId);
+		ServerPlayer player = resolveOnlinePlayer(playerId);
+		if (player != null) {
+			labels.syncPlayer(this, player);
+		} else {
+			labels.clearPlayer(playerId);
+		}
+	}
+
+	/** Toggles a mob in/out of the player's debug focus and refreshes their labels. */
+	public DebugSelectionPolicy.ToggleResult toggleFocusedMob(ServerPlayer player, Entity mob) {
+		Objects.requireNonNull(player, "player");
+		Objects.requireNonNull(mob, "mob");
+		DebugSelectionPolicy.ToggleResult result = DebugSelectionPolicy.toggle(
+				focusedMobs(player.getUUID()), mob.getUUID(), DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS);
+		if (result.added() || result.removed()) {
+			setDebugFocus(player, result.focus());
+		}
+		return result;
+	}
+
+	/** Sends a throttled hint when the stick is used while debug is disabled. */
+	public void sendDebugDisabledStickHint(ServerPlayer player) {
+		if (player == null) {
+			return;
+		}
+		long now = player.level().getGameTime();
+		int cooldown = Math.max(40, config.debugChatCooldownTicks());
+		if (throttle.allowChat(player.getUUID(), now, cooldown)) {
+			player.sendSystemMessage(Component.literal(DebugSelectionPolicy.disabledStickHint()));
+		}
+	}
+
+	private ServerPlayer resolveOnlinePlayer(UUID playerId) {
+		MinecraftServer srv = this.server;
+		if (srv == null) {
+			return null;
+		}
+		return srv.getPlayerList().getPlayer(playerId);
 	}
 
 	/** Returns the player's immutable focus set; empty means show all nearby mobs. */
@@ -243,7 +290,9 @@ public final class ServerDebugManager implements DebugSink {
 		} else {
 			debugChannels.put(playerId, next);
 		}
-		return next == null ? DebugChannels.DEFAULT : next;
+		DebugChannels applied = next == null ? DebugChannels.DEFAULT : next;
+		labels.syncPlayer(this, player);
+		return applied;
 	}
 
 	public void clearPlayer(UUID playerId) {
@@ -254,6 +303,7 @@ public final class ServerDebugManager implements DebugSink {
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
 		lastFocusMarkerTick.remove(playerId);
+		labels.clearPlayer(playerId);
 		throttle.clearPlayer(playerId);
 	}
 
@@ -264,6 +314,7 @@ public final class ServerDebugManager implements DebugSink {
 		lastFocusMarkerTick.clear();
 		throttle.clearAll();
 		leaders.clear();
+		labels.clearAll();
 	}
 
 	/** Returns a {@link DebugSink} scoped to one player for runtime callers. */
@@ -379,12 +430,13 @@ public final class ServerDebugManager implements DebugSink {
 		if (!leaders.isEmpty()) {
 			leaders.values().removeIf(marker -> marker.entity.isRemoved() || !marker.entity.isAlive());
 		}
-		if (debugEnabled.isEmpty()) {
-			return;
-		}
 		SmartMobsConfig cfg = this.config;
 		long now = srv.getTickCount();
 		long interval = Math.max(40L, (long) cfg.debugMobStateCooldownTicks() * 2L);
+		labels.tick(this, srv, now, interval);
+		if (debugEnabled.isEmpty()) {
+			return;
+		}
 		for (LeaderMarker marker : leaders.values()) {
 			if (marker.lastMarkerTick != Long.MIN_VALUE && now - marker.lastMarkerTick < interval) {
 				continue;

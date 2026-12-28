@@ -16,8 +16,9 @@ class DebugChannelsTest {
 		assertTrue(channels.chat());
 		assertTrue(channels.bar());
 		assertTrue(channels.particles());
+		assertTrue(channels.labels());
 		assertTrue(channels.anyMessageChannel());
-		assertEquals("chat=on, bar=on, particles=on", channels.summary());
+		assertEquals("chat=on, bar=on, particles=on, labels=on", channels.summary());
 	}
 
 	@Test
@@ -33,7 +34,12 @@ class DebugChannelsTest {
 		assertFalse(noBar.bar());
 		DebugChannels noParticles = noBar.withParticles(false);
 		assertFalse(noParticles.particles());
-		assertEquals("chat=off, bar=off, particles=off", noParticles.summary());
+		assertTrue(noParticles.labels());
+		assertEquals("chat=off, bar=off, particles=off, labels=on", noParticles.summary());
+
+		DebugChannels noLabels = noParticles.withLabels(false);
+		assertFalse(noLabels.labels());
+		assertEquals("chat=off, bar=off, particles=off, labels=off", noLabels.summary());
 	}
 
 	@Test
@@ -51,6 +57,11 @@ class DebugChannelsTest {
 		channels = channels.toggleParticles();
 		assertFalse(channels.particles());
 		assertFalse(channels.anyMessageChannel());
+		assertTrue(channels.labels());
+
+		channels = channels.toggleLabels();
+		assertFalse(channels.labels());
+		assertTrue(channels.summary().contains("labels=off"));
 
 		channels = channels.toggleChat();
 		assertTrue(channels.anyMessageChannel());
@@ -81,5 +92,21 @@ class DebugChannelsTest {
 		assertFalse(barOnly.shouldSendMessage(DebugFocusPolicy.matches(Set.of(), focusedMob)
 				&& false));
 		assertTrue(barOnly.shouldSendMessage(DebugFocusPolicy.matches(Set.of(), otherMob)));
+	}
+
+	@Test
+	void labelsChannelTogglesIndependentlyOfMessageChannelsAndParticles() {
+		DebugChannels noLabels = DebugChannels.DEFAULT.toggleLabels();
+		assertFalse(noLabels.labels());
+		assertTrue(noLabels.chat());
+		assertTrue(noLabels.bar());
+		assertTrue(noLabels.particles());
+		assertTrue(noLabels.anyMessageChannel());
+
+		DebugChannels onlyLabels = DebugChannels.DEFAULT
+				.withChat(false).withBar(false).withParticles(false);
+		assertTrue(onlyLabels.labels());
+		assertFalse(onlyLabels.anyMessageChannel());
+		assertEquals("chat=off, bar=off, particles=off, labels=on", onlyLabels.summary());
 	}
 }

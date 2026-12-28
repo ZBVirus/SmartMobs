@@ -26,19 +26,35 @@
   emitted events and leader particles to selected mob UUIDs; empty focus shows all nearby
   mobs. Focus is checked before throttling so filtered events do not consume cooldowns,
   and is cleared on debug-off, disconnect, and server stop. `/smartmobs debug target
-  <selector>` sets focus (auto-enabling debug), while `target clear` and `debug all` reset it.
-  Per-player session channels (`DebugChannels`, default chat/bar/particles all on, stored by
-  player UUID) are cleared on join/disconnect/server stop but preserved across plain debug
-  on/off toggles. `DebugChannels.shouldSendMessage` combines focus matching with message
-  channel enablement; when both chat and bar are off, events are skipped before throttling.
-  Debug events are formatted with a short `#entityId` when the event has an entity
-  (`DebugFormat`). Tick particle markers respect the particles channel and focus: leader
-  markers use `ENCHANT`, and focused non-leader mobs get bounded `END_ROD` focus markers on
-  the same marker interval (at most 32 targets per player, resolved via the level runtime
-  and skipped when removed/dead/other-level). `/smartmobs debug status` reports enabled
-  state, focus, channels, cooldowns, and permission level; `/smartmobs debug inspect
-  [target]` uses `InspectionApi` and formats concise multiline output via the pure
-  `DebugFormat` helper.
+  <selector>` sets focus (auto-enabling debug) and lists each selected mob with its `#tag`,
+  name, and coordinates, while `target clear` and `debug all` reset it. The debug selection
+  stick registers Fabric's server-side `UseEntityCallback` (`DebugStickSelection`): holding
+  a vanilla `minecraft:stick` and right-clicking a live mob toggles it via pure
+  `DebugSelectionPolicy.toggle(currentFocus, mobId, max)` (deduped, capped at 32, removals
+  always allowed; empty focus restores "show all nearby mobs"), sends concise feedback with
+  the canonical `#tag`, cancels vanilla interaction, and sends a throttled enable-debug hint
+  when debug is disabled.
+  Per-player session channels (`DebugChannels`, default chat/bar/particles/labels all on,
+  stored by player UUID) are cleared on join/disconnect/server stop but preserved across
+  plain debug on/off toggles. `DebugChannels.shouldSendMessage` combines focus matching with
+  message channel enablement; when both chat and bar are off, events are skipped before
+  throttling. `DebugFormat.entityTag` is the single canonical `#` + first 8 hex characters
+  of the entity UUID used by debug events, inspection, command/selection feedback, and
+  in-world labels; `DebugFormat.labelText` builds `#tag Name` labels. Tick particle markers
+  respect the particles channel and focus: leader markers use `ENCHANT`, and focused
+  non-leader mobs get bounded `END_ROD` focus markers on the same marker interval (at most
+  32 targets per player, resolved via the level runtime and skipped when
+  removed/dead/other-level). Per-player focused-mob labels (`DebugLabelManager`) send
+  `ClientboundSetEntityDataPacket` overrides for only the receiving client's custom-name
+  component/visible flag (accessors exposed by the narrow `EntityDebugAccessor` mixin),
+  refreshed on the same bounded marker interval and only when debug is on, focus is
+  non-empty, labels are on, and the entity is alive/same-level/in the player's tracked
+  chunks. Clearing focus, turning labels/debug off, disconnect, or server stop resets the
+  client to the entity's real server custom-name values; server entity names, glow,
+  persistence, other players, and farms are untouched. `/smartmobs debug status` reports
+  enabled state, focus (with focused `#tag`/name/coordinates), channels, cooldowns, and
+  permission level; `/smartmobs debug inspect [target]` uses `InspectionApi` and formats
+  concise multiline output via the pure `DebugFormat` helper.
 - **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
   and the atomic per-instance `config/smartmobs.json` manager.
 - **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,

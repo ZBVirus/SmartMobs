@@ -27,11 +27,43 @@ public final class DebugFormat {
 		return value.length() <= SHORT_ID_LENGTH ? value : value.substring(0, SHORT_ID_LENGTH);
 	}
 
+	/**
+	 * Returns the single canonical short entity tag, for example {@code #a1b2c3d4}.
+	 * Debug text, command feedback, selection feedback, and in-world labels all use this
+	 * helper so the tag always matches.
+	 */
+	public static String entityTag(UUID id) {
+		return "#" + shortEntityId(id);
+	}
+
+	/**
+	 * Builds the per-player in-world label text: the canonical {@code #tag} followed by
+	 * the mob's display name when available, for example {@code #a1b2c3d4 Zombie}.
+	 */
+	public static String labelText(UUID id, String mobName) {
+		String tag = entityTag(id);
+		if (mobName == null || mobName.isBlank()) {
+			return tag;
+		}
+		return tag + " " + mobName.trim();
+	}
+
+	/** Formats a position as {@code (x, y, z)} with one decimal place. */
+	public static String coordinates(double x, double y, double z) {
+		return "(" + formatDecimal(x) + ", " + formatDecimal(y) + ", " + formatDecimal(z) + ")";
+	}
+
+	/** Concise selection list entry: {@code #tag Name at (x, y, z)}. */
+	public static String targetEntry(UUID id, String mobName, double x, double y, double z) {
+		String name = mobName == null || mobName.isBlank() ? "Mob" : mobName.trim();
+		return entityTag(id) + " " + name + " at " + coordinates(x, y, z);
+	}
+
 	/** Concise debug event format with a short entity id when the event has an entity. */
 	public static String event(DebugEvent event) {
 		StringBuilder out = new StringBuilder("[SmartMobs] ");
 		if (event.entity() != null) {
-			out.append('#').append(shortEntityId(event.entity().id())).append(' ');
+			out.append(entityTag(event.entity().id())).append(' ');
 		}
 		out.append(event.category()).append(": ").append(event.message());
 		return out.toString();
@@ -49,7 +81,7 @@ public final class DebugFormat {
 		String name = mobName == null || mobName.isBlank() ? "Mob" : mobName;
 		StringBuilder out = new StringBuilder();
 		out.append("SmartMobs inspect: ").append(name)
-				.append(" (#").append(shortEntityId(inspection.entity().id())).append(')');
+				.append(" (").append(entityTag(inspection.entity().id())).append(')');
 		out.append("\nProfile: ").append(inspection.profile().base().id());
 
 		Intent intent = inspection.intent();
@@ -88,12 +120,11 @@ public final class DebugFormat {
 	}
 
 	private static String formatRef(EntityRef ref) {
-		return "#" + shortEntityId(ref.id()) + " (" + ref.kind().name() + ")";
+		return entityTag(ref.id()) + " (" + ref.kind().name() + ")";
 	}
 
 	private static String formatVec(Vec3 vec) {
-		return "(" + formatDecimal(vec.x()) + ", " + formatDecimal(vec.y()) + ", "
-				+ formatDecimal(vec.z()) + ")";
+		return coordinates(vec.x(), vec.y(), vec.z());
 	}
 
 	private static String formatDecimal(double value) {

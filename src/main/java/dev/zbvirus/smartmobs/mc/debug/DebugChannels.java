@@ -7,19 +7,23 @@ package dev.zbvirus.smartmobs.mc.debug;
  * player UUID by {@link ServerDebugManager} and preserved across plain debug on/off
  * toggles within the same session.
  */
-public record DebugChannels(boolean chat, boolean bar, boolean particles) {
-	public static final DebugChannels DEFAULT = new DebugChannels(true, true, true);
+public record DebugChannels(boolean chat, boolean bar, boolean particles, boolean labels) {
+	public static final DebugChannels DEFAULT = new DebugChannels(true, true, true, true);
 
 	public DebugChannels withChat(boolean enabled) {
-		return new DebugChannels(enabled, bar, particles);
+		return new DebugChannels(enabled, bar, particles, labels);
 	}
 
 	public DebugChannels withBar(boolean enabled) {
-		return new DebugChannels(chat, enabled, particles);
+		return new DebugChannels(chat, enabled, particles, labels);
 	}
 
 	public DebugChannels withParticles(boolean enabled) {
-		return new DebugChannels(chat, bar, enabled);
+		return new DebugChannels(chat, bar, enabled, labels);
+	}
+
+	public DebugChannels withLabels(boolean enabled) {
+		return new DebugChannels(chat, bar, particles, enabled);
 	}
 
 	public DebugChannels toggleChat() {
@@ -32,6 +36,10 @@ public record DebugChannels(boolean chat, boolean bar, boolean particles) {
 
 	public DebugChannels toggleParticles() {
 		return withParticles(!particles);
+	}
+
+	public DebugChannels toggleLabels() {
+		return withLabels(!labels);
 	}
 
 	/** True when at least one message channel (chat or action bar) is enabled. */
@@ -48,10 +56,11 @@ public record DebugChannels(boolean chat, boolean bar, boolean particles) {
 		return focusMatches && anyMessageChannel();
 	}
 
-	/** Concise human-readable state, for example {@code chat=on, bar=off, particles=on}. */
+	/** Concise human-readable state, for example {@code chat=on, bar=off, particles=on, labels=on}. */
 	public String summary() {
 		return "chat=" + (chat ? "on" : "off")
 				+ ", bar=" + (bar ? "on" : "off")
-				+ ", particles=" + (particles ? "on" : "off");
+				+ ", particles=" + (particles ? "on" : "off")
+				+ ", labels=" + (labels ? "on" : "off");
 	}
 }

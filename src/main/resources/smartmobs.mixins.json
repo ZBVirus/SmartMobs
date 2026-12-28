@@ -12,7 +12,8 @@
     "WitchRangedMixin",
     "PillagerRangedMixin",
     "IllusionerRangedMixin",
-    "CreeperDemolitionGuardMixin"
+    "CreeperDemolitionGuardMixin",
+    "EntityDebugAccessor"
   ],
   "client": [],
   "server": [],

@@ -92,6 +92,12 @@ public final class SmartMobsCommands {
 								.executes(context -> debugChannel(context, DebugChannel.PARTICLES, Boolean.TRUE)))
 						.then(Commands.literal("off")
 								.executes(context -> debugChannel(context, DebugChannel.PARTICLES, Boolean.FALSE))))
+				.then(Commands.literal("labels")
+						.executes(context -> debugChannel(context, DebugChannel.LABELS, null))
+						.then(Commands.literal("on")
+								.executes(context -> debugChannel(context, DebugChannel.LABELS, Boolean.TRUE)))
+						.then(Commands.literal("off")
+								.executes(context -> debugChannel(context, DebugChannel.LABELS, Boolean.FALSE))))
 				.then(Commands.literal("status")
 						.executes(SmartMobsCommands::debugStatus))
 				.then(Commands.literal("help")
@@ -160,7 +166,8 @@ public final class SmartMobsCommands {
 	private enum DebugChannel {
 		CHAT("chat"),
 		BAR("action bar"),
-		PARTICLES("particles");
+		PARTICLES("particles"),
+		LABELS("labels");
 
 		private final String label;
 
@@ -182,11 +189,13 @@ public final class SmartMobsCommands {
 			case CHAT -> forced == null ? current.toggleChat() : current.withChat(forced);
 			case BAR -> forced == null ? current.toggleBar() : current.withBar(forced);
 			case PARTICLES -> forced == null ? current.toggleParticles() : current.withParticles(forced);
+			case LABELS -> forced == null ? current.toggleLabels() : current.withLabels(forced);
 		});
 		boolean state = switch (channel) {
 			case CHAT -> updated.chat();
 			case BAR -> updated.bar();
 			case PARTICLES -> updated.particles();
+			case LABELS -> updated.labels();
 		};
 		String feedback = "SmartMobs debug " + channel.label + " " + (state ? "enabled" : "disabled");
 		source.sendSuccess(() -> Component.literal(feedback), false);
@@ -205,21 +214,40 @@ public final class SmartMobsCommands {
 		boolean enabled = debug.isDebugEnabled(player);
 		Set<UUID> focus = debug.focusedMobs(player.getUUID());
 		String focusText = focus.isEmpty() ? "all nearby mobs" : focus.size() + " focused mob(s)";
-		String status = "SmartMobs debug status:"
-				+ "\nEnabled: " + (enabled ? "yes" : "no")
-				+ "\nFocus: " + focusText
-				+ "\nChannels: " + debug.channelsFor(player).summary()
-				+ "\nCooldowns: mobState=" + cfg.debugMobStateCooldownTicks()
-				+ "t, chat=" + cfg.debugChatCooldownTicks() + "t"
-				+ "\nPermission level: " + cfg.debugPermissionLevel();
-		source.sendSuccess(() -> Component.literal(status), false);
+		StringBuilder status = new StringBuilder("SmartMobs debug status:")
+				.append("\nEnabled: ").append(enabled ? "yes" : "no")
+				.append("\nFocus: ").append(focusText);
+		if (!focus.isEmpty()) {
+			int shown = 0;
+			for (UUID mobId : focus) {
+				if (shown >= DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS) {
+					break;
+				}
+				Entity entity = resolveFocusedEntity(player, mobId);
+				status.append("\n  ");
+				if (entity != null) {
+					status.append(DebugFormat.targetEntry(mobId, entity.getName().getString(),
+							entity.getX(), entity.getY(), entity.getZ()));
+				} else {
+					status.append(DebugFormat.entityTag(mobId)).append(" (not loaded)");
+				}
+				shown++;
+			}
+		}
+		status.append("\nChannels: ").append(debug.channelsFor(player).summary())
+				.append("\nCooldowns: mobState=").append(cfg.debugMobStateCooldownTicks())
+				.append("t, chat=").append(cfg.debugChatCooldownTicks()).append('t')
+				.append("\nPermission level: ").append(cfg.debugPermissionLevel());
+		String statusMessage = status.toString();
+		source.sendSuccess(() -> Component.literal(statusMessage), false);
 		return 1;
 	}
 
 	private static int debugHelp(CommandContext<CommandSourceStack> context) {
 		String help = "SmartMobs debug commands:"
 				+ "\n/smartmobs debug [on|off] - toggle or set personal debug"
-				+ "\n/smartmobs debug chat|bar|particles [on|off] - set output channels (per-player, default all on)"
+				+ "\n/smartmobs debug chat|bar|particles|labels [on|off] - set output channels (per-player, default all on)"
+				+ "\n[s] Right-click a mob with a vanilla stick (debug on) to toggle it in/out of focus"
 				+ "\n/smartmobs debug target <selector> | clear | all - focus on specific mobs"
 				+ "\n/smartmobs debug inspect [target] - inspect a mob's current decision"
 				+ "\n/smartmobs debug status - show debug state, focus, and channels"
@@ -268,7 +296,7 @@ public final class SmartMobsCommands {
 		return inspectMob(source, nearest, context);
 	}
 
-	private static Mob resolveFocusedMob(ServerPlayer player, UUID mobId) {
+	private static Entity resolveFocusedEntity(ServerPlayer player, UUID mobId) {
 		if (!(player.level() instanceof ServerLevel level)) {
 			return null;
 		}
@@ -277,10 +305,15 @@ public final class SmartMobsCommands {
 			return null;
 		}
 		Entity entity = runtime.findEntity(mobId);
-		if (entity instanceof Mob mob && entity.level() == level && !entity.isRemoved() && mob.isAlive()) {
-			return mob;
+		if (entity != null && entity.level() == level && !entity.isRemoved() && entity.isAlive()) {
+			return entity;
 		}
 		return null;
+	}
+
+	private static Mob resolveFocusedMob(ServerPlayer player, UUID mobId) {
+		Entity entity = resolveFocusedEntity(player, mobId);
+		return entity instanceof Mob mob ? mob : null;
 	}
 
 	private static Mob nearestMob(ServerPlayer player, double radius) {
@@ -331,49 +364,45 @@ public final class SmartMobsCommands {
 			return 0;
 		}
 		Collection<? extends Entity> selected = EntityArgument.getEntities(context, "targets");
-		Map<UUID, String> names = new LinkedHashMap<>();
+		Map<UUID, String> entries = new LinkedHashMap<>();
 		boolean capped = false;
 		for (Entity entity : selected) {
 			if (!(entity instanceof Mob mob)) {
 				continue;
 			}
 			UUID mobId = mob.getUUID();
-			if (names.containsKey(mobId)) {
+			if (entries.containsKey(mobId)) {
 				continue;
 			}
-			if (names.size() >= DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS) {
+			if (entries.size() >= DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS) {
 				capped = true;
 				continue;
 			}
-			names.put(mobId, mob.getName().getString());
+			entries.put(mobId, DebugFormat.targetEntry(mobId, mob.getName().getString(),
+					mob.getX(), mob.getY(), mob.getZ()));
 		}
-		if (names.isEmpty()) {
+		if (entries.isEmpty()) {
 			source.sendFailure(Component.literal(
 					"No matching mobs found for that selector. Debug targeting only applies to mobs; "
 							+ "try @e[type=zombie,limit=1,sort=nearest]."));
 			return 0;
 		}
-		Set<UUID> applied = ServerDebugManager.get().setDebugFocus(player, names.keySet());
+		Set<UUID> applied = ServerDebugManager.get().setDebugFocus(player, entries.keySet());
 		int count = applied.size();
-		StringBuilder firstNames = new StringBuilder();
-		int shown = 0;
-		for (Map.Entry<UUID, String> entry : names.entrySet()) {
+		StringBuilder feedback = new StringBuilder("SmartMobs debug focused on ")
+				.append(count).append(" mob(s):");
+		for (Map.Entry<UUID, String> entry : entries.entrySet()) {
 			if (!applied.contains(entry.getKey())) {
 				continue;
 			}
-			if (shown == 2) {
-				firstNames.append(", ...");
-				break;
-			}
-			if (shown > 0) {
-				firstNames.append(", ");
-			}
-			firstNames.append(entry.getValue());
-			shown++;
+			feedback.append('\n').append(entry.getValue());
 		}
-		String suffix = capped ? " (capped at " + DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS + ")" : "";
-		String feedback = "SmartMobs debug focused on " + count + " mob(s): " + firstNames + suffix;
-		source.sendSuccess(() -> Component.literal(feedback), false);
+		if (capped) {
+			feedback.append("\n(capped at ").append(DebugFocusPolicy.MAX_FOCUSED_ENTITY_IDS)
+					.append(')');
+		}
+		String message = feedback.toString();
+		source.sendSuccess(() -> Component.literal(message), false);
 		return count;
 	}
 
