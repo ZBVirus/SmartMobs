@@ -7,6 +7,7 @@ import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.DirectiveKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
+import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.target.TargetSource;
 
 /**
@@ -105,6 +106,16 @@ public final class ExplanationText {
 		};
 	}
 
+	public static String label(Urgency urgency) {
+		Objects.requireNonNull(urgency, "urgency");
+		return switch (urgency) {
+			case EMERGENCY -> "emergency";
+			case SURVIVAL -> "survival";
+			case TACTICAL -> "tactical";
+			case IDLE -> "idle";
+		};
+	}
+
 	public static String label(IntentKind kind) {
 		Objects.requireNonNull(kind, "kind");
 		return switch (kind) {
@@ -189,7 +200,7 @@ public final class ExplanationText {
 			case SELF -> "leads itself";
 			case INITIAL -> "assigned to nearby leader";
 			case RETAINED -> "keeping current leader";
-			case SWITCHED -> "switched to a closer leader";
+			case SWITCHED -> "switched to another leader";
 			case OUT_OF_RANGE_GRACE -> "keeping leader during out-of-range grace";
 			case UNLOADED_GRACE -> "keeping leader while it is temporarily unloaded";
 			case LOST -> "leader lost";
@@ -301,6 +312,11 @@ public final class ExplanationText {
 		};
 	}
 
+	/** Wording for a weighted pick when the option count is unknown. */
+	public static String weightedChoice(double score) {
+		return "picked by weighted choice (score " + formatScore(score) + ")";
+	}
+
 	/** Wording for a weighted pick; never calls the option "best" or "strongest". */
 	public static String weightedChoice(double score, int optionCount) {
 		if (optionCount < 1) {
@@ -324,8 +340,9 @@ public final class ExplanationText {
 	public static String describeComparison(ScoreComparison comparison) {
 		Objects.requireNonNull(comparison, "comparison");
 		return switch (comparison.method()) {
-			case WEIGHTED -> weightedChoice(comparison.chosenScore(),
-					comparison.optionCount() > 0 ? comparison.optionCount() : 1);
+			case WEIGHTED -> comparison.optionCount() > 0
+					? weightedChoice(comparison.chosenScore(), comparison.optionCount())
+					: weightedChoice(comparison.chosenScore());
 			case DETERMINISTIC -> deterministicChoice(comparison.chosenScore(), comparison.rivalScore(),
 					comparison.requiredScore());
 			case THRESHOLD -> thresholdChoice(comparison.chosenScore(), comparison.requiredScore());

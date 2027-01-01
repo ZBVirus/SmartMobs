@@ -68,6 +68,7 @@ import dev.zbvirus.smartmobs.core.explain.DecisionMethod;
 import dev.zbvirus.smartmobs.core.explain.DirectiveChangeKind;
 import dev.zbvirus.smartmobs.core.explain.DirectiveRationale;
 import dev.zbvirus.smartmobs.core.explain.ExplanationText;
+import dev.zbvirus.smartmobs.core.explain.FlankReason;
 import dev.zbvirus.smartmobs.core.explain.ScoreComparison;
 import dev.zbvirus.smartmobs.core.explain.TriggerSource;
 import dev.zbvirus.smartmobs.core.pack.PackCoordinator;
@@ -733,10 +734,6 @@ public final class LevelRuntime implements RuntimeContext {
 		// complete destinations from the reconciled target position.
 		SenseBuilder.BaseSenses base = senseBuilder.buildBase(mob, level, selfRef, profile, brain, now, rules,
 				config, leaderSystem);
-		// Submit bounded pack threat proposals from the already-collected sensory lists; no
-		// new world query is performed here.
-		leaderSystem.recordPackThreatProposals(selfRef, base.selfPos(), base.memoryView(),
-				base.finalNearby(), now, config);
 		SenseSnapshot rawSenses = senseBuilder.toRawSenseSnapshot(base);
 		LeaderSystem.CoordinationResult coordination = base.coordination();
 		GroupView groupView = base.group();
@@ -825,6 +822,10 @@ public final class LevelRuntime implements RuntimeContext {
 		SenseBundle bundle = senseBuilder.finish(mob, level, selfRef, profile, base, authoritativeObservation,
 				authoritativeTargetPos, brain, now, config);
 		SenseSnapshot senses = bundle.senses();
+		if (authoritativeObservation != null) {
+			recordOwnTargetSighting(brain, selfRef, brain.targetRef, authoritativeObservation, senses,
+					levelKey, now);
+		}
 		Predicate<UUID> loadedPredicate = id -> loadedEntities.get(id) != null;
 		MemoryView decisionMemory = filterUnloadedMemory(bundle.memory(), loadedPredicate);
 		SenseSnapshot decisionSenses = filterUnloadedSenses(senses, loadedPredicate);
@@ -865,6 +866,7 @@ public final class LevelRuntime implements RuntimeContext {
 			brain.decisionState = new DecisionState(commandScore, stateBeforeDecision.lastTransitionTick(), 0);
 			brain.currentIntent = command;
 			brain.currentIntentScore = 0.0;
+			brain.clearDecisionHoldContext();
 			intent = command;
 			kind = IntentKind.IDLE;
 			leaderSuppressed = true;
@@ -904,6 +906,9 @@ public final class LevelRuntime implements RuntimeContext {
 			ScoredIntent appliedScore = new ScoredIntent(appliedIntent, brain.currentIntentScore);
 			DecisionState ds = brain.decisionState;
 			brain.decisionState = ds.with(appliedScore, ds.lastTransitionTick(), ds.absentDecisions());
+			if (appliedIntent.kind() == IntentKind.IDLE) {
+				brain.clearDecisionHoldContext();
+			}
 			intent = appliedIntent;
 			kind = intent.kind();
 		}
@@ -1346,6 +1351,7 @@ public final class LevelRuntime implements RuntimeContext {
 		brain.currentIntent = idle;
 		brain.currentIntentScore = 0.0;
 		brain.decisionState = ds.with(scored, ds.lastTransitionTick(), ds.absentDecisions());
+		brain.clearDecisionHoldContext();
 	}
 
 	private EntityRef directiveTargetFor(GroupView groupView) {
@@ -1901,18 +1907,18 @@ public final class LevelRuntime implements RuntimeContext {
 			if (previousSlot <= 0 && nextSlot > 0) {
 				recordGroupChange(brain, now, ChangeDomain.GROUP, ChangeCause.FLANK_SLOT_ASSIGNED, "",
 						"slot " + nextSlot + "/" + next.flankMax(),
-						"flank " + next.flankReason().toLowerCase(Locale.ROOT));
+						flankDetail(next.flankReason()));
 			} else if (previousSlot > 0 && nextSlot <= 0) {
 				recordGroupChange(brain, now, ChangeDomain.GROUP, ChangeCause.FLANK_SLOT_RELEASED,
 						"slot " + previousSlot + "/" + previous.flankMax(), "",
 						next.flankReason().isBlank() ? "flank released"
-								: "flank " + next.flankReason().toLowerCase(Locale.ROOT));
+								: flankDetail(next.flankReason()));
 			} else if (previousSlot > 0 && nextSlot > 0 && previousSlot != nextSlot) {
 				recordGroupChange(brain, now, ChangeDomain.GROUP, ChangeCause.FLANK_SLOT_RELEASED,
 						"slot " + previousSlot + "/" + previous.flankMax(), "", "flank slot changed");
 				recordGroupChange(brain, now, ChangeDomain.GROUP, ChangeCause.FLANK_SLOT_ASSIGNED, "",
 						"slot " + nextSlot + "/" + next.flankMax(),
-						"flank " + next.flankReason().toLowerCase(Locale.ROOT));
+						flankDetail(next.flankReason()));
 			}
 		}
 		// Pack semantic diff runs after the group/directive/flank diff so a pack formation or
@@ -1961,6 +1967,17 @@ public final class LevelRuntime implements RuntimeContext {
 		}
 		// Only reachable for an inconsistent snapshot: keep a human label, never an enum name.
 		return new DirectiveTermination(ChangeCause.DIRECTIVE_CLEARED, null);
+	}
+
+	private static String flankDetail(String storedReason) {
+		if (storedReason == null || storedReason.isBlank()) {
+			return "flank status changed";
+		}
+		try {
+			return ExplanationText.label(FlankReason.valueOf(storedReason));
+		} catch (IllegalArgumentException ex) {
+			return "flank status changed";
+		}
 	}
 
 	private static String leaderChangeDetail(GroupWhy why) {
@@ -2266,6 +2283,7 @@ public final class LevelRuntime implements RuntimeContext {
 		brain.lastGroupSemantic = MobBrain.GroupSemanticKey.empty();
 		brain.lastPackSemantic = MobBrain.PackSemanticKey.empty();
 		brain.emergencyBypass = false;
+		brain.clearDecisionHoldContext();
 		pathing.cancelPath(selfRef);
 	}
 
@@ -2488,12 +2506,38 @@ public final class LevelRuntime implements RuntimeContext {
 		}
 	}
 
-	private boolean isTargetVisible(SenseSnapshot senses, EntityRef target) {
-		if (senses.currentTarget() != null && senses.currentTarget().entity().id().equals(target.id())) {
+	/**
+	 * Records a bounded own-sighting last-known fact when the reconciled target is actually
+	 * visible in the final authoritative senses. Keeps solo mobs' remembered positions fresh.
+	 */
+	static boolean recordOwnTargetSighting(MobBrain brain, EntityRef selfRef, EntityRef target,
+			EntityObservation authoritative, SenseSnapshot senses, String levelKey, long now) {
+		if (brain == null || selfRef == null || target == null || authoritative == null
+				|| senses == null || levelKey == null || levelKey.isBlank() || now < 0) {
+			return false;
+		}
+		if (target.id().equals(selfRef.id()) || authoritative.entity() == null
+				|| !authoritative.entity().id().equals(target.id())) {
+			return false;
+		}
+		Vec3 position = authoritative.position();
+		if (position == null || !isTargetVisible(senses, target)) {
+			return false;
+		}
+		brain.memory().recordLastKnown(new ThreatFact(target, position, now, selfRef, levelKey, 0.9));
+		return true;
+	}
+
+	static boolean isTargetVisible(SenseSnapshot senses, EntityRef target) {
+		if (senses == null || target == null) {
+			return false;
+		}
+		if (senses.currentTarget() != null && senses.currentTarget().entity() != null
+				&& senses.currentTarget().entity().id().equals(target.id())) {
 			return true;
 		}
 		for (EntityRef visible : senses.visibleEntities()) {
-			if (visible.id().equals(target.id())) {
+			if (visible != null && visible.id().equals(target.id())) {
 				return true;
 			}
 		}

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 
 import dev.zbvirus.smartmobs.core.api.DirectiveKind;
+import dev.zbvirus.smartmobs.core.api.Urgency;
 import org.junit.jupiter.api.Test;
 
 class ExplanationTextTest {
@@ -51,11 +52,14 @@ class ExplanationTextTest {
 		assertTrue(described.contains("among 4 options"));
 		assertFalse(described.toLowerCase().contains("best"));
 
-		// The preserved four-argument constructor still yields the clause.
+		// The preserved four-argument constructor omits the option count rather than inventing one.
 		String legacy = ExplanationText.describeComparison(
 				new ScoreComparison(12.0, 10.0, 0.0, DecisionMethod.WEIGHTED));
-		assertTrue(legacy.contains("among "));
-		assertTrue(legacy.contains("options"));
+		assertTrue(legacy.contains("picked by weighted choice"));
+		assertTrue(legacy.contains("score"));
+		assertFalse(legacy.contains("among"));
+		assertFalse(legacy.toLowerCase().contains("best"));
+		assertFalse(legacy.toLowerCase().contains("strongest"));
 	}
 
 	@Test
@@ -66,6 +70,9 @@ class ExplanationTextTest {
 		}
 		for (ChangeDomain domain : ChangeDomain.values()) {
 			assertFalse(ExplanationText.label(domain).isBlank());
+		}
+		for (Urgency urgency : Urgency.values()) {
+			assertHumanLabel(ExplanationText.label(urgency), urgency.name());
 		}
 		for (TriggerSource source : TriggerSource.values()) {
 			assertFalse(ExplanationText.label(source).isBlank());
@@ -128,6 +135,8 @@ class ExplanationTextTest {
 		assertEquals("no flank slot: flank cap reached", ExplanationText.label(FlankReason.CAP_FULL));
 		assertEquals("follower left the roster", ExplanationText.label(DirectiveRationale.LEFT_ROSTER));
 		assertEquals("leader changed", ExplanationText.label(DirectiveRationale.LEADER_CHANGED));
+		assertEquals("switched to another leader", ExplanationText.label(LeaderAssignmentReason.SWITCHED));
+		assertEquals("emergency", ExplanationText.label(Urgency.EMERGENCY));
 
 		String missing = ExplanationText.rationaleLabel(null);
 		assertNotNull(missing);

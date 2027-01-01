@@ -96,9 +96,17 @@ public final class SenseBuilder {
 		EntityObservation currentTarget = buildCurrentTarget(mob, level, selfRef, profile);
 		List<EntityObservation> nearby = collectNearby(mob, level, selfPos, config);
 
+		// Build the pre-decision memory view with shared death sites before pack coordination
+		// so memory-backed direct-attacker proposals are visible before target resolution.
+		List<dev.zbvirus.smartmobs.core.api.DeathSiteMemory> externalDeathSites = leaderSystem
+				.knowledgeBoard().deathSitesInRadius(selfPos, levelKey, config.memoryDeathSiteRadius(), now);
+		MemoryView preCoordinationMemory = filterDeadMemory(
+				brain.memory().view(now, config, externalDeathSites), selfRef, level, levelKey,
+				leaderSystem, now);
+
 		// Resolve group/pack, authority, flank state, and explanation from leader system.
 		LeaderSystem.CoordinationResult coordination = leaderSystem.coordinate(mob, selfRef, profile,
-				selfPos, nearby, rules, now, config);
+				selfPos, nearby, preCoordinationMemory, rules, now, config);
 		GroupView group = coordination.group();
 
 		// Board shared knowledge within the organization's shared radius.
@@ -148,9 +156,7 @@ public final class SenseBuilder {
 			}
 		}
 
-		// Memory view with shared death sites from the level knowledge board.
-		List<dev.zbvirus.smartmobs.core.api.DeathSiteMemory> externalDeathSites = leaderSystem.knowledgeBoard()
-				.deathSitesInRadius(selfPos, levelKey, config.memoryDeathSiteRadius(), now);
+		// Memory view refreshed after board sightings updated last-known memory.
 		MemoryView memoryView = filterDeadMemory(brain.memory().view(now, config, externalDeathSites), selfRef,
 				level, levelKey, leaderSystem, now);
 

@@ -124,7 +124,7 @@ public final class SmartMobGoal extends Goal {
 		}
 		if (kind == IntentKind.DODGE
 				&& !DodgePolicy.threatActive(brain.dodgeLastThreatTick(), now,
-						DodgePolicy.DODGE_RELEASE_GRACE_TICKS)
+						DodgePolicy.releaseGraceTicks(brain.effectiveDecisionIntervalTicks()))
 				&& !brain.hasDodgeEpisode()) {
 			return false;
 		}
@@ -640,8 +640,8 @@ public final class SmartMobGoal extends Goal {
 	}
 
 	private boolean updateDodgeEpisode(LevelRuntime lr, MobBrain brain, Intent intent, long now) {
-		if (DodgePolicy.releaseExpired(brain.dodgeLastThreatTick(), now,
-				DodgePolicy.DODGE_RELEASE_GRACE_TICKS)) {
+		int grace = DodgePolicy.releaseGraceTicks(brain.effectiveDecisionIntervalTicks());
+		if (DodgePolicy.releaseExpired(brain.dodgeLastThreatTick(), now, grace)) {
 			endDodgeEpisode(lr, brain, now, "dodge threat release grace expired", true);
 			return false;
 		}
@@ -926,11 +926,7 @@ public final class SmartMobGoal extends Goal {
 				|| profile.tamed() || profile.neutral()) {
 			return null;
 		}
-		if (intent.target() == null || brain.lastLeader().isEmpty()) {
-			return null;
-		}
-		EntityRef selfRef = EntityAdapter.refOf(mob);
-		if (brain.lastLeader().get().id().equals(selfRef.id())) {
+		if (intent.target() == null || !isDemolitionLeaderAlive(lr, brain)) {
 			return null;
 		}
 		LivingEntity liveTarget = CreeperDemolitionDriver.resolveLiveTarget(brain, lr, level, now);
@@ -1143,15 +1139,19 @@ public final class SmartMobGoal extends Goal {
 	}
 
 	private boolean isDemolitionLeaderAlive(LevelRuntime lr, MobBrain brain) {
-		if (lr == null || brain == null || brain.lastLeader().isEmpty()) {
+		if (lr == null || brain == null) {
 			return false;
 		}
+		boolean hasLeader = brain.lastLeader().isPresent();
 		EntityRef selfRef = brain.selfRef();
-		if (selfRef != null && brain.lastLeader().get().id().equals(selfRef.id())) {
-			return false;
-		}
-		Entity leader = lr.findEntity(brain.lastLeader().get().id());
-		return leader != null && leader.isAlive() && !leader.isRemoved();
+		boolean selfIsLeader = hasLeader && selfRef != null
+				&& brain.lastLeader().get().id().equals(selfRef.id());
+		Entity leader = hasLeader && !selfIsLeader
+				? lr.findEntity(brain.lastLeader().get().id())
+				: null;
+		return CreeperDemolitionPolicy.isLeaderAliveForDemolition(hasLeader, selfIsLeader,
+				leader != null, leader != null && leader.isAlive(),
+				leader != null && leader.isRemoved());
 	}
 
 	private void clearCreeperDemolitionState(LevelRuntime lr, boolean defuse) {

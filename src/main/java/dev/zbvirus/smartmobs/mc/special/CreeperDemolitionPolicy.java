@@ -56,6 +56,15 @@ public final class CreeperDemolitionPolicy {
 		return true;
 	}
 
+	/**
+	 * Shared leader liveness gate: a demolition follower needs a distinct, loaded, living,
+	 * non-removed leader so goal entry, start, execution, and guard all reject the same state.
+	 */
+	public static boolean isLeaderAliveForDemolition(boolean hasLeader, boolean selfIsLeader,
+			boolean leaderLoaded, boolean leaderAlive, boolean leaderRemoved) {
+		return hasLeader && !selfIsLeader && leaderLoaded && leaderAlive && !leaderRemoved;
+	}
+
 	/** Live runtime/config/peaceful gate matching the scheduled runtime pause predicate. */
 	public static boolean runtimeAllowsDemolition(SmartMobsConfig config, ResolvedProfile profile,
 			RuleSnapshot rules) {

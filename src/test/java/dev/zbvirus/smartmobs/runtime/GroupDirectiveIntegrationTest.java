@@ -197,14 +197,20 @@ class GroupDirectiveIntegrationTest {
 				Optional.empty(), Optional.of(new FlankWhy(1, 1, FlankReason.ASSIGNED, 100)));
 		LevelRuntime.recordGroupSemanticChanges(flankBrain, groupLeader(LEADER_A), flanked,
 				Optional.empty(), 100);
-		assertEquals(ChangeCause.FLANK_SLOT_ASSIGNED,
-				flankBrain.changeLog().latest().orElseThrow().cause());
+		ChangeExplanation assigned = flankBrain.changeLog().latest().orElseThrow();
+		assertEquals(ChangeCause.FLANK_SLOT_ASSIGNED, assigned.cause());
+		assertTrue(assigned.detail().contains("assigned flank slot"));
+		assertFalse(assigned.detail().contains("_"));
+		assertFalse(assigned.detail().contains("ASSIGNED"));
 		GroupWhy released = why(LEADER_A, false, 1, LeaderAssignmentReason.INITIAL, true,
 				Optional.empty(), Optional.of(new FlankWhy(0, 1, FlankReason.RELEASED_CAP, 120)));
 		LevelRuntime.recordGroupSemanticChanges(flankBrain, groupLeader(LEADER_A), released,
 				Optional.empty(), 120);
-		assertEquals(ChangeCause.FLANK_SLOT_RELEASED,
-				flankBrain.changeLog().latest().orElseThrow().cause());
+		ChangeExplanation releasedChange = flankBrain.changeLog().latest().orElseThrow();
+		assertEquals(ChangeCause.FLANK_SLOT_RELEASED, releasedChange.cause());
+		assertTrue(releasedChange.detail().contains("released flank slot"));
+		assertFalse(releasedChange.detail().contains("_"));
+		assertFalse(releasedChange.detail().contains("RELEASED"));
 	}
 
 	@Test

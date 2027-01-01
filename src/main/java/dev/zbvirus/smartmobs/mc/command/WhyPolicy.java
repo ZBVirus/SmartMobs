@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 
 import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.DirectiveAuthority;
+import dev.zbvirus.smartmobs.core.api.DirectiveKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.FlankWhy;
@@ -23,14 +24,23 @@ import dev.zbvirus.smartmobs.core.api.LeaderWhy;
 import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
 import dev.zbvirus.smartmobs.core.api.PackWhy;
+import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.core.decision.DestinationCommitment;
 import dev.zbvirus.smartmobs.core.explain.ChangeCause;
 import dev.zbvirus.smartmobs.core.explain.ChangeDomain;
 import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
 import dev.zbvirus.smartmobs.core.explain.DecisionMethod;
+import dev.zbvirus.smartmobs.core.explain.DirectiveChangeKind;
+import dev.zbvirus.smartmobs.core.explain.DirectiveRationale;
 import dev.zbvirus.smartmobs.core.explain.ExplanationText;
+import dev.zbvirus.smartmobs.core.explain.FlankReason;
+import dev.zbvirus.smartmobs.core.explain.LeaderAssignmentReason;
+import dev.zbvirus.smartmobs.core.explain.PackAlphaReason;
+import dev.zbvirus.smartmobs.core.explain.PackStatusReason;
+import dev.zbvirus.smartmobs.core.explain.PackTargetReason;
 import dev.zbvirus.smartmobs.core.explain.ScoreComparison;
+import dev.zbvirus.smartmobs.core.explain.TriggerSource;
 import dev.zbvirus.smartmobs.core.target.TargetSelection;
 import dev.zbvirus.smartmobs.core.target.TargetSource;
 
@@ -50,7 +60,10 @@ public final class WhyPolicy {
 	private static final Pattern UUID_PATTERN = Pattern.compile(
 			"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 	private static final Pattern SLASH_PAIR_PATTERN = Pattern.compile("(\\d+)\\s*/\\s*(\\d+)");
-	private static final Map<String, String> TOKEN_LABELS = buildTokenLabels();
+	private static final List<TokenPattern> TOKEN_PATTERNS = buildTokenPatterns();
+
+	private record TokenPattern(Pattern pattern, String replacement) {
+	}
 
 	private WhyPolicy() {
 	}
@@ -280,6 +293,9 @@ public final class WhyPolicy {
 			case WEIGHTED_CHOICE -> (change.before().isBlank() ? "Started " : "Switched to ") + behavior
 					+ " (" + ExplanationText.weightedPickPhrase() + ")" + suffix;
 			case INITIAL_CHOICE -> (change.before().isBlank() ? "Started " : "Changed to ") + behavior
+					+ (hasWeightedComparison(change)
+							? " (" + ExplanationText.weightedPickPhrase() + ")"
+							: "")
 					+ suffix;
 			case STRONGER_OPTION -> "Switched to " + behavior + " because it was a stronger option"
 					+ (detail.isEmpty() ? "" : " (" + detail + ")");
@@ -397,9 +413,16 @@ public final class WhyPolicy {
 		return describeChange(change);
 	}
 
+	private static boolean hasWeightedComparison(ChangeExplanation change) {
+		return change != null && change.comparison()
+				.map(comparison -> comparison.method() == DecisionMethod.WEIGHTED)
+				.orElse(false);
+	}
+
 	private static String comparisonLine(MobWhy why) {
 		if (why.lastChange().isPresent()
-				&& why.lastChange().get().cause() == ChangeCause.WEIGHTED_CHOICE) {
+				&& (why.lastChange().get().cause() == ChangeCause.WEIGHTED_CHOICE
+						|| hasWeightedComparison(why.lastChange().get()))) {
 			return null;
 		}
 		Optional<TargetSelection> selection = why.target();
@@ -496,14 +519,14 @@ public final class WhyPolicy {
 
 	private static String humanizeTokens(String text) {
 		String result = text;
-		for (Map.Entry<String, String> entry : TOKEN_LABELS.entrySet()) {
-			Pattern pattern = Pattern.compile("\\b" + Pattern.quote(entry.getKey()) + "\\b");
-			result = pattern.matcher(result).replaceAll(Matcher.quoteReplacement(entry.getValue()));
+		for (TokenPattern token : TOKEN_PATTERNS) {
+			result = token.pattern().matcher(result)
+					.replaceAll(Matcher.quoteReplacement(token.replacement()));
 		}
 		return result;
 	}
 
-	private static Map<String, String> buildTokenLabels() {
+	private static List<TokenPattern> buildTokenPatterns() {
 		Map<String, String> labels = new LinkedHashMap<>();
 		for (IntentKind kind : IntentKind.values()) {
 			labels.put(kind.name(), ExplanationText.label(kind));
@@ -512,6 +535,9 @@ public final class WhyPolicy {
 			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
 		}
 		for (TargetSource source : TargetSource.values()) {
+			labels.putIfAbsent(source.name(), ExplanationText.label(source));
+		}
+		for (TriggerSource source : TriggerSource.values()) {
 			labels.putIfAbsent(source.name(), ExplanationText.label(source));
 		}
 		for (EntityKind kind : EntityKind.values()) {
@@ -523,13 +549,44 @@ public final class WhyPolicy {
 		for (ChangeDomain domain : ChangeDomain.values()) {
 			labels.putIfAbsent(domain.name(), ExplanationText.label(domain));
 		}
+		for (Urgency urgency : Urgency.values()) {
+			labels.putIfAbsent(urgency.name(), ExplanationText.label(urgency));
+		}
+		for (DirectiveKind kind : DirectiveKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (DirectiveRationale rationale : DirectiveRationale.values()) {
+			labels.putIfAbsent(rationale.name(), ExplanationText.label(rationale));
+		}
+		for (DirectiveChangeKind kind : DirectiveChangeKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (LeaderAssignmentReason reason : LeaderAssignmentReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (FlankReason reason : FlankReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackAlphaReason reason : PackAlphaReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackStatusReason reason : PackStatusReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackTargetReason reason : PackTargetReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
 		List<Map.Entry<String, String>> entries = new ArrayList<>(labels.entrySet());
 		entries.sort((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length()));
-		Map<String, String> sorted = new LinkedHashMap<>();
+		List<TokenPattern> patterns = new ArrayList<>();
 		for (Map.Entry<String, String> entry : entries) {
-			sorted.put(entry.getKey(), entry.getValue());
+			String key = entry.getKey();
+			String regex = key.indexOf('_') >= 0
+					? "(?i)\\b" + Pattern.quote(key) + "\\b"
+					: "\\b" + Pattern.quote(key) + "\\b";
+			patterns.add(new TokenPattern(Pattern.compile(regex), entry.getValue()));
 		}
-		return sorted;
+		return List.copyOf(patterns);
 	}
 
 	private static String coordinates(Vec3 point) {

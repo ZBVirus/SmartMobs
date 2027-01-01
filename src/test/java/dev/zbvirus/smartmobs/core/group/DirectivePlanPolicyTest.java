@@ -215,6 +215,30 @@ class DirectivePlanPolicyTest {
 	}
 
 	@Test
+	void samePointDestinationQualityUpgradeIsNotSilentlyDropped() {
+		DirectivePlanPolicy.Update entered = DirectivePlanPolicy.resolve(Optional.empty(),
+				request(100, LEADER, true, true, 0.60, true, Optional.empty(), true,
+						List.of(cover(5, 0.5))));
+		DirectivePlan plan = entered.plan().orElseThrow();
+
+		DirectivePlanPolicy.Update upgraded = DirectivePlanPolicy.resolve(Optional.of(plan),
+				request(150, LEADER, true, true, 0.60, true, Optional.empty(), true,
+						List.of(cover(5, 0.9))));
+		assertEquals(DirectiveChangeKind.CHANGED, upgraded.changeKind());
+		DirectivePlan next = upgraded.plan().orElseThrow();
+		assertEquals(new Vec3(5, 64, 0), next.directive().destination());
+		assertEquals(0.9, next.destinationQuality(), 1e-9);
+		assertTrue(upgraded.diff().destinationChanged());
+		assertEquals(2, next.epoch());
+
+		DirectivePlanPolicy.Update renewed = DirectivePlanPolicy.resolve(Optional.of(next),
+				request(160, LEADER, true, true, 0.60, true, Optional.empty(), true,
+						List.of(cover(5, 0.9))));
+		assertEquals(DirectiveChangeKind.RENEWED, renewed.changeKind());
+		assertEquals(0.9, renewed.plan().orElseThrow().destinationQuality(), 1e-9);
+	}
+
+	@Test
 	void leaseExpiryAndLeaderInvalidOrNoFollowersClear() {
 		DirectivePlan plan = DirectivePlanPolicy.resolve(Optional.empty(),
 				request(100, LEADER, true, true, 0.9, false, Optional.of(loadedTarget()), true,

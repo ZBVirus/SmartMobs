@@ -162,38 +162,36 @@ public final class PackTargetIncumbentPolicy {
 		List<PackTargetProposal> bounded = boundedProposals(proposals);
 
 		PackTargetIncumbent current = incumbent.orElse(null);
-		if (current != null && now > current.leaseExpiresAtTick()) {
-			return new PackTargetDecision(Optional.empty(), PackTargetReason.LOST, true);
-		}
-
-		PackTargetIncumbent retained = current;
 		TargetObservation observation = incumbentObservation.orElse(null);
-		if (retained != null && observation != null && observation.hardInvalid()) {
-			return new PackTargetDecision(Optional.empty(), PackTargetReason.LOST, true);
-		}
+		boolean invalid = current != null
+				&& (now > current.leaseExpiresAtTick()
+						|| (observation != null && observation.hardInvalid()));
 
 		PackTargetProposal attacker = selectDirectAttacker(bounded);
 		if (attacker != null) {
-			if (retained == null || !retained.target().equals(attacker.target())) {
-				boolean previousWasAttacker = retained != null
-						&& (retained.reason() == PackTargetReason.DIRECT_ATTACKER
-								|| retained.reason() == PackTargetReason.NEWER_ATTACKER);
+			PackTargetIncumbent base = invalid ? null : current;
+			if (base == null || !base.target().equals(attacker.target())) {
+				boolean previousWasAttacker = base != null && isAttackerReason(base.reason());
 				PackTargetReason reason = previousWasAttacker ? PackTargetReason.NEWER_ATTACKER
 						: PackTargetReason.DIRECT_ATTACKER;
 				PackTargetIncumbent next = new PackTargetIncumbent(attacker.target(),
 						attacker.position(), now, now + PACK_TARGET_LEASE_TICKS, -1, reason);
 				return new PackTargetDecision(Optional.of(next), reason, true);
 			}
-			boolean attackedAgain = retained.reason() == PackTargetReason.DIRECT_ATTACKER
-					|| retained.reason() == PackTargetReason.NEWER_ATTACKER;
+			boolean attackedAgain = isAttackerReason(base.reason());
 			PackTargetReason reason = attackedAgain ? PackTargetReason.NEWER_ATTACKER
 					: PackTargetReason.DIRECT_ATTACKER;
-			PackTargetIncumbent next = new PackTargetIncumbent(retained.target(),
-					attacker.position(), retained.sinceTick(), now + PACK_TARGET_LEASE_TICKS,
+			PackTargetIncumbent next = new PackTargetIncumbent(base.target(),
+					attacker.position(), base.sinceTick(), now + PACK_TARGET_LEASE_TICKS,
 					-1, reason);
 			return new PackTargetDecision(Optional.of(next), reason, false);
 		}
 
+		if (invalid) {
+			return new PackTargetDecision(Optional.empty(), PackTargetReason.LOST, true);
+		}
+
+		PackTargetIncumbent retained = current;
 		if (retained != null) {
 			if (observation == null) {
 				// No observation yet: immutable until the lease expires without observation.
@@ -213,7 +211,9 @@ public final class PackTargetIncumbentPolicy {
 			// Loaded observation: reset unloaded grace and renew lease.
 			Vec3 observedPosition = observation.position();
 			long renewedLease = now + PACK_TARGET_LEASE_TICKS;
-			if (alphaRefresh && now - retained.sinceTick() >= PACK_TARGET_SWITCH_GRACE_TICKS) {
+			boolean retainedAttacker = isAttackerReason(retained.reason());
+			if (!retainedAttacker && alphaRefresh
+					&& now - retained.sinceTick() >= PACK_TARGET_SWITCH_GRACE_TICKS) {
 				PackTargetProposal challenger = selectPrey(bounded, alphaPosition, retained.target());
 				if (challenger != null) {
 					double incumbentDistanceSquared = alphaPosition.distanceSquared(observedPosition);
@@ -233,7 +233,8 @@ public final class PackTargetIncumbentPolicy {
 							PackTargetReason.RETAINED_MARGIN)), PackTargetReason.RETAINED_MARGIN, false);
 				}
 			}
-			PackTargetReason reason = PackTargetReason.INCUMBENT_RETAINED;
+			PackTargetReason reason = retainedAttacker ? retained.reason()
+					: PackTargetReason.INCUMBENT_RETAINED;
 			PackTargetIncumbent next = new PackTargetIncumbent(retained.target(), observedPosition,
 					retained.sinceTick(), renewedLease, -1, reason);
 			return new PackTargetDecision(Optional.of(next), reason, false);
@@ -259,6 +260,10 @@ public final class PackTargetIncumbentPolicy {
 			list.add(proposal);
 		}
 		list.sort((left, right) -> {
+			int rank = Integer.compare(proposalRank(left), proposalRank(right));
+			if (rank != 0) {
+				return rank;
+			}
 			int tick = Long.compare(right.observedAtTick(), left.observedAtTick());
 			if (tick != 0) {
 				return tick;
@@ -273,6 +278,15 @@ public final class PackTargetIncumbentPolicy {
 			return list;
 		}
 		return List.copyOf(list.subList(0, MAX_PACK_TARGET_PROPOSALS));
+	}
+
+	private static int proposalRank(PackTargetProposal proposal) {
+		return proposal.directAttacker() && proposal.legal() ? 0 : 1;
+	}
+
+	private static boolean isAttackerReason(PackTargetReason reason) {
+		return reason == PackTargetReason.DIRECT_ATTACKER
+				|| reason == PackTargetReason.NEWER_ATTACKER;
 	}
 
 	private static PackTargetProposal selectDirectAttacker(List<PackTargetProposal> proposals) {

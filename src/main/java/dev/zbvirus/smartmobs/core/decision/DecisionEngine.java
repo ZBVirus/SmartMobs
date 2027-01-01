@@ -156,12 +156,14 @@ public final class DecisionEngine {
 				ScoredIntent idle = idleIntent(0.0);
 				return resultChoice(idle, lastTransition, now, 0, originalKind, candidates,
 						ChangeCause.EMERGENCY_RECONSIDERED, DecisionMethod.DETERMINISTIC, 0.0, 0.0,
-						normal.size(), null);
+						normal.size(), null,
+						new DecisionResult.HoldOutcome(DecisionResult.HoldKind.EMERGENCY, false));
 			}
 			ScoredIntent picked = pickBestDeterministic(normal);
 			return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
 					ChangeCause.EMERGENCY_RECONSIDERED, DecisionMethod.DETERMINISTIC,
-					secondBestScore(normal, picked), 0.0, normal.size(), null);
+					secondBestScore(normal, picked), 0.0, normal.size(), null,
+					new DecisionResult.HoldOutcome(DecisionResult.HoldKind.EMERGENCY, false));
 		}
 
 		// Immediate lane: EMERGENCY proposals and an EMERGENCY incumbent bypass all gates.
@@ -176,7 +178,8 @@ public final class DecisionEngine {
 								ChangeCause.EMERGENCY_SWITCH, DecisionMethod.DETERMINISTIC,
 								liveIncumbentScore, 0.0, immediate.size(), null);
 					}
-					return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates);
+					return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates,
+							DecisionResult.HoldKind.URGENT, false);
 				}
 				// Immediate incumbent absent: release immediately with no grace.
 				if (!immediate.isEmpty()) {
@@ -194,7 +197,8 @@ public final class DecisionEngine {
 			} else if (!immediate.isEmpty()) {
 				ScoredIntent picked = pickBestDeterministic(immediate);
 				if (current != null && picked.intent().kind() == current.intent().kind()) {
-					return result(picked, lastTransition, now, nextAbsent, originalKind, candidates);
+					return result(picked, lastTransition, now, nextAbsent, originalKind, candidates,
+							DecisionResult.HoldKind.URGENT, false);
 				}
 				return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
 						ChangeCause.EMERGENCY_SWITCH, DecisionMethod.DETERMINISTIC,
@@ -230,7 +234,8 @@ public final class DecisionEngine {
 				if (!dodgeCandidates.isEmpty()) {
 					ScoredIntent picked = aggregate(dodgeCandidates, current).get(0);
 					if (current != null && picked.intent().kind() == current.intent().kind()) {
-						return result(picked, lastTransition, now, 0, originalKind, candidates);
+						return result(picked, lastTransition, now, 0, originalKind, candidates,
+								DecisionResult.HoldKind.DIRECTIVE, false);
 					}
 					return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
 							picked.intent().urgency() == Urgency.SURVIVAL
@@ -244,7 +249,8 @@ public final class DecisionEngine {
 					if (!personalRetreats.isEmpty()) {
 						ScoredIntent picked = aggregate(personalRetreats, current).get(0);
 						if (current != null && picked.intent().kind() == current.intent().kind()) {
-							return result(picked, lastTransition, now, 0, originalKind, candidates);
+							return result(picked, lastTransition, now, 0, originalKind, candidates,
+									DecisionResult.HoldKind.DIRECTIVE, false);
 						}
 						return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
 								ChangeCause.SUSTAINED_SURVIVAL, DecisionMethod.DETERMINISTIC,
@@ -286,10 +292,12 @@ public final class DecisionEngine {
 							ChangeCause.SUSTAINED_SURVIVAL, DecisionMethod.DETERMINISTIC,
 							liveIncumbentScore, 0.0, sustained.size(), null);
 				}
-				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates);
+				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates,
+						DecisionResult.HoldKind.URGENT, false);
 			}
 			if (nextAbsent <= DecisionPolicy.ABSENCE_GRACE_DECISIONS) {
-				return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+				return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+						DecisionResult.HoldKind.ABSENT_GRACE, false);
 			}
 			if (!sustained.isEmpty()) {
 				ScoredIntent picked = pickBestDeterministic(sustained);
@@ -305,10 +313,12 @@ public final class DecisionEngine {
 					return resultChoice(idle, lastTransition, now, 0, originalKind, candidates,
 							ChangeCause.URGENCY_RELEASED, DecisionMethod.DETERMINISTIC, 0.0, 0.0, 0, null);
 				}
-				return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+				return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+						DecisionResult.HoldKind.STALE_COOLDOWN, false);
 			}
 			if (!satisfiesDwell(lastTransition, now, DecisionPolicy.TRANSITION_COOLDOWN_TICKS)) {
-				return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+				return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+						DecisionResult.HoldKind.STALE_COOLDOWN, false);
 			}
 			ScoredIntent picked = pickBestDeterministic(normal);
 			return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
@@ -317,7 +327,8 @@ public final class DecisionEngine {
 		} else if (!sustained.isEmpty()) {
 			ScoredIntent picked = pickBestDeterministic(sustained);
 			if (current != null && picked.intent().kind() == current.intent().kind()) {
-				return result(picked, lastTransition, now, nextAbsent, originalKind, candidates);
+				return result(picked, lastTransition, now, nextAbsent, originalKind, candidates,
+						DecisionResult.HoldKind.URGENT, false);
 			}
 			return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
 					ChangeCause.SUSTAINED_SURVIVAL, DecisionMethod.DETERMINISTIC,
@@ -328,20 +339,24 @@ public final class DecisionEngine {
 		if (normal.isEmpty()) {
 			if (current == null) {
 				ScoredIntent idle = idleIntent(0.0);
-				return result(idle, lastTransition, now, 0, originalKind, candidates);
+				return result(idle, lastTransition, now, 0, originalKind, candidates,
+						DecisionResult.HoldKind.NO_CHALLENGER, false);
 			}
 			if (current.intent().kind() == IntentKind.IDLE) {
-				return result(current, lastTransition, now, 0, originalKind, candidates);
+				return result(current, lastTransition, now, 0, originalKind, candidates,
+						DecisionResult.HoldKind.NO_CHALLENGER, false);
 			}
 			if (nextAbsent <= DecisionPolicy.ABSENCE_GRACE_DECISIONS) {
-				return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+				return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+						DecisionResult.HoldKind.ABSENT_GRACE, false);
 			}
 			if (canReturnToIdle(lastTransition, now)) {
 				ScoredIntent idle = idleIntent(0.0);
 				return resultChoice(idle, lastTransition, now, 0, originalKind, candidates,
 						ChangeCause.URGENCY_RELEASED, DecisionMethod.DETERMINISTIC, 0.0, 0.0, 0, null);
 			}
-			return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+			return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+					DecisionResult.HoldKind.STALE_COOLDOWN, false);
 		}
 
 		if (current == null) {
@@ -360,12 +375,17 @@ public final class DecisionEngine {
 			long idleGateTicks = HoldGates.requiredHoldTicks(IntentKind.IDLE, Urgency.IDLE,
 					effectiveDecisionIntervalTicks);
 			if (!satisfiesDwell(lastTransition, now, idleGateTicks)) {
-				return result(idleRepresentative, lastTransition, now, 0, originalKind, candidates);
+				return result(idleRepresentative, lastTransition, now, 0, originalKind, candidates,
+						DecisionResult.HoldKind.COOLDOWN, false);
 			}
 			ScoredIntent challenger = bestChallenger(normal, IntentKind.IDLE, liveIdleScore,
 					DecisionPolicy.HYSTERESIS_FRACTION);
 			if (challenger == null) {
-				return result(idleRepresentative, lastTransition, now, 0, originalKind, candidates);
+				boolean evaluated = hasRival(normal, IntentKind.IDLE);
+				return result(idleRepresentative, lastTransition, now, 0, originalKind, candidates,
+						evaluated ? DecisionResult.HoldKind.BELOW_MARGIN
+								: DecisionResult.HoldKind.NO_CHALLENGER,
+						evaluated);
 			}
 			return resultChoice(challenger, lastTransition, now, 0, originalKind, candidates,
 					ChangeCause.STRONGER_OPTION, DecisionMethod.DETERMINISTIC, liveIdleScore, 0.0,
@@ -376,12 +396,20 @@ public final class DecisionEngine {
 			long gateTicks = HoldGates.requiredHoldTicks(current.intent().kind(),
 					current.intent().urgency(), effectiveDecisionIntervalTicks);
 			if (!satisfiesDwell(lastTransition, now, gateTicks)) {
-				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates);
+				long elapsed = now >= lastTransition ? now - lastTransition : 0L;
+				DecisionResult.HoldKind holdKind = elapsed < DecisionPolicy.TRANSITION_COOLDOWN_TICKS
+						? DecisionResult.HoldKind.COOLDOWN : DecisionResult.HoldKind.COMMITMENT;
+				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates,
+						holdKind, false);
 			}
 			ScoredIntent challenger = bestChallenger(normal, current.intent().kind(), liveIncumbentScore,
 					DecisionPolicy.HYSTERESIS_FRACTION);
 			if (challenger == null) {
-				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates);
+				boolean evaluated = hasRival(normal, current.intent().kind());
+				return result(incumbentCandidate, lastTransition, now, 0, originalKind, candidates,
+						evaluated ? DecisionResult.HoldKind.BELOW_MARGIN
+								: DecisionResult.HoldKind.NO_CHALLENGER,
+						evaluated);
 			}
 			return resultChoice(challenger, lastTransition, now, 0, originalKind, candidates,
 					ChangeCause.STRONGER_OPTION, DecisionMethod.DETERMINISTIC, liveIncumbentScore,
@@ -390,11 +418,13 @@ public final class DecisionEngine {
 
 		// Normal incumbent absent.
 		if (nextAbsent <= DecisionPolicy.ABSENCE_GRACE_DECISIONS) {
-			return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+			return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+					DecisionResult.HoldKind.ABSENT_GRACE, false);
 		}
 		// Stale: ignore hysteresis/commitment but keep the 10-tick cooldown.
 		if (!satisfiesDwell(lastTransition, now, DecisionPolicy.TRANSITION_COOLDOWN_TICKS)) {
-			return result(current, lastTransition, now, nextAbsent, originalKind, candidates);
+			return result(current, lastTransition, now, nextAbsent, originalKind, candidates,
+					DecisionResult.HoldKind.STALE_COOLDOWN, false);
 		}
 		ScoredIntent picked = pickBestDeterministic(normal);
 		return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
@@ -463,7 +493,7 @@ public final class DecisionEngine {
 		IntentKind previousKind = originalKind == null ? IntentKind.IDLE : originalKind;
 		boolean initial = originalKind == null;
 		boolean transitioned = chosen.intent().kind() != previousKind;
-		long transitionTick = transitioned ? now : lastTransition;
+		long transitionTick = (initial || transitioned) ? now : lastTransition;
 		Optional<ChangeExplanation> change = Optional.empty();
 		if (initial || transitioned) {
 			ScoreComparison comparison = new ScoreComparison(chosen.score(),
@@ -474,8 +504,11 @@ public final class DecisionEngine {
 					originalKind == null ? "" : originalKind.name(), chosen.intent().kind().name(),
 					detail, Optional.of(comparison)));
 		}
+		Optional<DecisionResult.HoldOutcome> hold = (initial || transitioned)
+				? Optional.empty()
+				: Optional.of(new DecisionResult.HoldOutcome(DecisionResult.HoldKind.DIRECTIVE, false));
 		return new DecisionResult(chosen, new DecisionState(chosen, transitionTick, 0), candidates,
-				transitioned, change);
+				transitioned, change, hold);
 	}
 
 	private static boolean satisfiesDwell(long lastTransition, long now, long requiredTicks) {
@@ -486,19 +519,29 @@ public final class DecisionEngine {
 	}
 
 	private static DecisionResult result(ScoredIntent chosen, long lastTransition, long now, int absentDecisions,
-			IntentKind originalKind, List<ScoredIntent> candidates) {
+			IntentKind originalKind, List<ScoredIntent> candidates, DecisionResult.HoldKind holdKind,
+			boolean marginEvaluated) {
 		return resultChoice(chosen, lastTransition, now, absentDecisions, originalKind, candidates,
-				null, DecisionMethod.DETERMINISTIC, 0.0, 0.0, candidates.size(), null);
+				null, DecisionMethod.DETERMINISTIC, 0.0, 0.0, candidates.size(), null,
+				holdKind == null ? null : new DecisionResult.HoldOutcome(holdKind, marginEvaluated));
 	}
 
 	private static DecisionResult resultChoice(ScoredIntent chosen, long lastTransition, long now,
 			int absentDecisions, IntentKind originalKind, List<ScoredIntent> candidates,
 			ChangeCause requestedCause, DecisionMethod method, double rivalScore, double requiredScore,
 			int optionCount, String detail) {
+		return resultChoice(chosen, lastTransition, now, absentDecisions, originalKind, candidates,
+				requestedCause, method, rivalScore, requiredScore, optionCount, detail, null);
+	}
+
+	private static DecisionResult resultChoice(ScoredIntent chosen, long lastTransition, long now,
+			int absentDecisions, IntentKind originalKind, List<ScoredIntent> candidates,
+			ChangeCause requestedCause, DecisionMethod method, double rivalScore, double requiredScore,
+			int optionCount, String detail, DecisionResult.HoldOutcome hold) {
 		IntentKind previousKind = originalKind == null ? IntentKind.IDLE : originalKind;
 		boolean initial = originalKind == null;
 		boolean transitioned = chosen.intent().kind() != previousKind;
-		long transitionTick = transitioned ? now : lastTransition;
+		long transitionTick = (initial || transitioned) ? now : lastTransition;
 		Optional<ChangeExplanation> change = Optional.empty();
 		if (initial || transitioned) {
 			ChangeCause cause;
@@ -522,8 +565,20 @@ public final class DecisionEngine {
 					originalKind == null ? "" : originalKind.name(), chosen.intent().kind().name(),
 					changeDetail, Optional.of(comparison)));
 		}
+		Optional<DecisionResult.HoldOutcome> holdOutcome = (initial || transitioned || hold == null)
+				? Optional.empty() : Optional.of(hold);
 		return new DecisionResult(chosen, new DecisionState(chosen, transitionTick, absentDecisions), candidates,
-				transitioned, change);
+				transitioned, change, holdOutcome);
+	}
+
+	private static boolean hasRival(List<ScoredIntent> options, IntentKind incumbentKind) {
+		for (int i = 0; i < options.size(); i++) {
+			ScoredIntent option = options.get(i);
+			if (option != null && option.intent().kind() != incumbentKind) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static double secondBestScore(List<ScoredIntent> options, ScoredIntent chosen) {

@@ -405,7 +405,7 @@ public final class PackStabilityPolicy {
 		}
 
 		if (hardInvalid) {
-			return replaceAlpha(pack, now, others, PackAlphaReason.CHANGED_ALPHA_LOST);
+			return replaceAlpha(pack, now, others, alphaObs, PackAlphaReason.CHANGED_ALPHA_LOST);
 		}
 		if (unavailable) {
 			long since = alphaInvalidSinceTick >= 0 ? alphaInvalidSinceTick : now;
@@ -414,16 +414,14 @@ public final class PackStabilityPolicy {
 				return new PackAlphaDecision(Optional.of(pack.alpha()), PackAlphaReason.HELD_GRACE,
 						pack.alphaSinceTick(), since, changed);
 			}
-			return replaceAlpha(pack, now, others, PackAlphaReason.CHANGED_ALPHA_LOST);
+			return replaceAlpha(pack, now, others, alphaObs, PackAlphaReason.CHANGED_ALPHA_LOST);
 		}
 
 		boolean resetGrace = alphaInvalidSinceTick != -1;
-		MemberObservation bestChallenger = bestChallenger(pack, others);
+		MemberObservation bestChallenger = bestChallenger(pack, others, alphaObs);
 		long tenure = now - pack.alphaSinceTick();
 		if (bestChallenger == null) {
-			PackAlphaReason reason = tenure < PACK_ALPHA_MIN_TENURE_TICKS
-					? PackAlphaReason.RETAINED_TENURE : PackAlphaReason.RETAINED_MARGIN;
-			return new PackAlphaDecision(Optional.of(pack.alpha()), reason,
+			return new PackAlphaDecision(Optional.of(pack.alpha()), PackAlphaReason.RETAINED_TENURE,
 					pack.alphaSinceTick(), -1, resetGrace);
 		}
 		if (tenure < PACK_ALPHA_MIN_TENURE_TICKS) {
@@ -440,12 +438,10 @@ public final class PackStabilityPolicy {
 	}
 
 	private static PackAlphaDecision replaceAlpha(PackIncumbent pack, long now,
-			List<MemberObservation> others, PackAlphaReason reason) {
+			List<MemberObservation> others, MemberObservation alphaObservation, PackAlphaReason reason) {
 		MemberObservation best = null;
 		for (MemberObservation candidate : others) {
-			if (!candidate.loaded()
-					|| !isEligiblePackHunter(candidate, pack.levelKey(), pack.speciesId())
-					|| candidate.entity().equals(pack.alpha())) {
+			if (!isAlphaCandidate(pack, candidate, alphaObservation)) {
 				continue;
 			}
 			if (best == null || alphaOrder(candidate, best) < 0) {
@@ -458,12 +454,11 @@ public final class PackStabilityPolicy {
 		return new PackAlphaDecision(Optional.of(best.entity()), reason, now, -1, true);
 	}
 
-	private static MemberObservation bestChallenger(PackIncumbent pack, List<MemberObservation> others) {
+	private static MemberObservation bestChallenger(PackIncumbent pack, List<MemberObservation> others,
+			MemberObservation alphaObservation) {
 		MemberObservation best = null;
 		for (MemberObservation candidate : others) {
-			if (!candidate.loaded()
-					|| !isEligiblePackHunter(candidate, pack.levelKey(), pack.speciesId())
-					|| candidate.entity().equals(pack.alpha())) {
+			if (!isAlphaCandidate(pack, candidate, alphaObservation)) {
 				continue;
 			}
 			if (best == null || alphaOrder(candidate, best) < 0) {
@@ -473,13 +468,31 @@ public final class PackStabilityPolicy {
 		return best;
 	}
 
+	/**
+	 * Returns whether the observation may be promoted as alpha: it must be a currently
+	 * loaded, eligible pack member (not the alpha) within the leave radius of the alpha
+	 * observation when one is available.
+	 */
+	private static boolean isAlphaCandidate(PackIncumbent pack, MemberObservation candidate,
+			MemberObservation alphaObservation) {
+		if (!candidate.loaded()
+				|| !isEligiblePackHunter(candidate, pack.levelKey(), pack.speciesId())
+				|| candidate.entity().equals(pack.alpha())
+				|| !pack.members().contains(candidate.entity())) {
+			return false;
+		}
+		return alphaObservation == null
+				|| alphaObservation.position().distance(candidate.position()) <= PACK_LEAVE_RADIUS;
+	}
+
 	private static boolean outOfRangeAlpha(PackIncumbent pack, MemberObservation alphaObs,
 			List<MemberObservation> others) {
 		boolean anyObservedFollower = false;
 		for (MemberObservation candidate : others) {
 			if (!candidate.loaded()
 					|| !isEligiblePackHunter(candidate, pack.levelKey(), pack.speciesId())
-					|| candidate.entity().equals(pack.alpha())) {
+					|| candidate.entity().equals(pack.alpha())
+					|| !pack.members().contains(candidate.entity())) {
 				continue;
 			}
 			anyObservedFollower = true;

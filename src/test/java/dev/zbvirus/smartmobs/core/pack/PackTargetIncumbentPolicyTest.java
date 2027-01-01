@@ -180,6 +180,70 @@ class PackTargetIncumbentPolicyTest {
 	}
 
 	@Test
+	void activeAttackerIncumbentIsNotReplacedByCloserPreyAfterGrace() {
+		EntityRef attackerTarget = ref(30);
+		EntityRef preyTarget = ref(40);
+		PackTargetIncumbentPolicy.PackTargetIncumbent attackerIncumbent =
+				new PackTargetIncumbentPolicy.PackTargetIncumbent(attackerTarget, new Vec3(10, 64, 0),
+						100, 900, -1, PackTargetReason.DIRECT_ATTACKER);
+
+		PackTargetIncumbentPolicy.PackTargetDecision held = PackTargetIncumbentPolicy.resolve(130,
+				true, ORIGIN, Optional.of(attackerIncumbent),
+				Optional.of(observation(attackerTarget, 10, true, false)),
+				List.of(prey(preyTarget, 1, 130)));
+		assertEquals(Optional.of(attackerTarget), held.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, held.reason());
+		assertFalse(held.changed());
+
+		PackTargetIncumbentPolicy.PackTargetDecision refreshed = PackTargetIncumbentPolicy.resolve(160,
+				true, ORIGIN, held.incumbent(),
+				Optional.of(observation(attackerTarget, 10, true, false)),
+				List.of(prey(preyTarget, 1, 160)));
+		assertEquals(Optional.of(attackerTarget), refreshed.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, refreshed.reason());
+		assertFalse(refreshed.changed());
+	}
+
+	@Test
+	void expiredOrHardInvalidIncumbentStillAdoptsLegalAttackerInSameResolve() {
+		EntityRef expiredTarget = ref(10);
+		EntityRef attackerLease = ref(50);
+		PackTargetIncumbentPolicy.PackTargetIncumbent expired = incumbent(expiredTarget, 10, 0, 320);
+		PackTargetIncumbentPolicy.PackTargetDecision onLeaseExpiry = PackTargetIncumbentPolicy.resolve(
+				321, false, ORIGIN, Optional.of(expired), Optional.empty(),
+				List.of(attacker(attackerLease, OBSERVER_LOW, 5, 321, true)));
+		assertEquals(Optional.of(attackerLease), onLeaseExpiry.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, onLeaseExpiry.reason());
+		assertTrue(onLeaseExpiry.changed());
+		assertEquals(321, onLeaseExpiry.incumbent().orElseThrow().sinceTick());
+
+		EntityRef attackerHard = ref(51);
+		PackTargetIncumbentPolicy.PackTargetIncumbent active = incumbent(expiredTarget, 10, 100, 500);
+		PackTargetIncumbentPolicy.PackTargetDecision onHardInvalid = PackTargetIncumbentPolicy.resolve(
+				110, false, ORIGIN, Optional.of(active),
+				Optional.of(observation(expiredTarget, 10, true, true)),
+				List.of(attacker(attackerHard, OBSERVER_LOW, 5, 110, true)));
+		assertEquals(Optional.of(attackerHard), onHardInvalid.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, onHardInvalid.reason());
+		assertTrue(onHardInvalid.changed());
+	}
+
+	@Test
+	void boundedProposalsRetainLegalAttackerBeforeNewerPrey() {
+		List<PackTargetIncumbentPolicy.PackTargetProposal> proposals = new ArrayList<>();
+		EntityRef attackerTarget = ref(300);
+		proposals.add(attacker(attackerTarget, OBSERVER_LOW, 5, 1, true));
+		for (int i = 1; i <= 8; i++) {
+			proposals.add(prey(ref(400 + i), 10 + i, 100 + i));
+		}
+		PackTargetIncumbentPolicy.PackTargetDecision decision = PackTargetIncumbentPolicy.resolve(200,
+				true, ORIGIN, Optional.empty(), Optional.empty(), proposals);
+		assertEquals(Optional.of(attackerTarget), decision.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, decision.reason());
+		assertTrue(decision.changed());
+	}
+
+	@Test
 	void proposalsAreBoundedToEightPerResolution() {
 		List<PackTargetIncumbentPolicy.PackTargetProposal> proposals = new ArrayList<>();
 		EntityRef oldNearest = ref(100);

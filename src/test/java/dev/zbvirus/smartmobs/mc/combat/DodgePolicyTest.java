@@ -43,6 +43,25 @@ class DodgePolicyTest {
 	}
 
 	@Test
+	void releaseGraceScalesWithDecisionInterval() {
+		assertEquals(10, DodgePolicy.releaseGraceTicks(0));
+		assertEquals(10, DodgePolicy.releaseGraceTicks(-5));
+		assertEquals(12, DodgePolicy.releaseGraceTicks(10));
+		assertEquals(22, DodgePolicy.releaseGraceTicks(20));
+		assertEquals(42, DodgePolicy.releaseGraceTicks(40));
+		assertEquals(162, DodgePolicy.releaseGraceTicks(160));
+		assertEquals(15, DodgePolicy.releaseGraceTicks(15, 10));
+		assertEquals(7, DodgePolicy.releaseGraceTicks(7, 2));
+
+		// A threat sensed at tick 100 survives until the next 20-tick decision refresh.
+		int grace20 = DodgePolicy.releaseGraceTicks(20);
+		assertTrue(DodgePolicy.threatActive(100L, 119L, grace20));
+		assertTrue(DodgePolicy.threatActive(100L, 121L, grace20));
+		assertTrue(DodgePolicy.releaseExpired(100L, 122L, grace20));
+		assertFalse(DodgePolicy.releaseExpired(100L, 121L, grace20));
+	}
+
+	@Test
 	void sidePointIsPerpendicularAndUsabilityUsesSafePredicate() {
 		Vec3 self = new Vec3(0, 64, 0);
 		Vec3 threat = new Vec3(0, 64, 10);

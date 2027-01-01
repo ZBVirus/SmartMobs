@@ -122,7 +122,8 @@ class MechanicEpisodeStateTest {
 		assertTrue(brain.changeLog().snapshot().stream()
 				.anyMatch(change -> change.cause() == ChangeCause.CREEPER_OBSTACLE_LOCKED));
 
-		// Obstacle loss and defuse are recorded; a second defuse call is a no-op.
+		// With no prior obstacle lock, obstacle loss is not recorded; defuse is recorded once
+		// and a second defuse call is a no-op.
 		CreeperDemolitionDriver.logObstacleLost(brain, 120L, "obstacle re-ray validation failed");
 		brain.setDemolitionPriming(true);
 		CreeperDemolitionDriver.defusePriming(null, brain, 121L, false, "obstacle lost");

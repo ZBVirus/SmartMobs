@@ -4,18 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
+import dev.zbvirus.smartmobs.core.api.EntityObservation;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.Intent;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
 import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
+import dev.zbvirus.smartmobs.core.api.ScoredIntent;
+import dev.zbvirus.smartmobs.core.api.SenseSnapshot;
+import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
+import dev.zbvirus.smartmobs.core.api.ThreatFact;
 import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
+import dev.zbvirus.smartmobs.core.decision.DecisionResult;
+import dev.zbvirus.smartmobs.core.decision.DecisionState;
 import dev.zbvirus.smartmobs.core.explain.ChangeCause;
 import dev.zbvirus.smartmobs.core.explain.ChangeDomain;
 import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
@@ -96,6 +104,74 @@ class MobExplanationTest {
 				TriggerSource.TARGET_SELECTOR, "other", "T12", "updated", Optional.empty()));
 		assertEquals(8, brain.changeLog().size());
 		assertEquals("updated", brain.changeLog().latest().orElseThrow().detail());
+	}
+
+	@Test
+	void directiveHoldDoesNotReportFalseCooldownCommitmentOrMarginHolds() {
+		MobBrain brain = brain();
+		Intent engage = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, TARGET, null, null, 1.1,
+				"group directive target");
+		brain.currentIntent = engage;
+		brain.currentIntentScore = 30.0;
+		brain.setEffectiveDecisionIntervalTicks(10);
+		brain.decisionState = new DecisionState(new ScoredIntent(engage, 30.0), 100L, 0);
+		ScoredIntent rival = new ScoredIntent(new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL,
+				TARGET, null, null, 0.9, "rival proposal"), 40.0);
+		DecisionResult directiveHold = new DecisionResult(new ScoredIntent(engage, 30.0),
+				brain.decisionState, List.of(new ScoredIntent(engage, 30.0), rival), false,
+				Optional.empty(),
+				Optional.of(new DecisionResult.HoldOutcome(DecisionResult.HoldKind.DIRECTIVE, false)));
+		brain.updateDecisionHoldContext(directiveHold);
+
+		for (long tick : List.of(105L, 125L)) {
+			MobWhy why = brain.why(tick).orElseThrow();
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.COOLDOWN_HOLD), "tick " + tick);
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.COMMITMENT_HOLD), "tick " + tick);
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN), "tick " + tick);
+		}
+
+		// Overriding the applied intent to IDLE clears stale hold context from the decision.
+		LevelRuntime.neutralizeRejectedFinalTarget(brain, 106L);
+		assertEquals(IntentKind.IDLE, brain.currentIntent().kind());
+		MobWhy overridden = brain.why(107L).orElseThrow();
+		assertFalse(overridden.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.COOLDOWN_HOLD));
+		assertFalse(overridden.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.COMMITMENT_HOLD));
+		assertFalse(overridden.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN));
+	}
+
+	@Test
+	void visibleAuthoritativeTargetSightingPopulatesBoundedLastKnownMemory() {
+		MobBrain brain = brain();
+		ResolvedProfile targetProfile = ProtectionPolicy.wild(
+				MobProfileRegistry.vanillaDefaults().resolve("minecraft:zombie"));
+		EntityObservation authoritative = new EntityObservation(TARGET, new Vec3(4, 64, 0),
+				targetProfile, 1.0);
+		SenseSnapshot visibleSenses = new SenseSnapshot(new Vec3(0, 64, 0), 100L, List.of(),
+				List.of(TARGET), 1.0, false, authoritative, List.of(authoritative), List.of(),
+				List.of());
+		assertTrue(LevelRuntime.recordOwnTargetSighting(brain, brain.selfRef(), TARGET, authoritative,
+				visibleSenses, "minecraft:overworld", 100L));
+		SmartMobsConfig config = SmartMobsConfig.defaults();
+		ThreatFact remembered = brain.memory().lastKnownOf(TARGET, 105L, config).orElseThrow();
+		assertEquals(new Vec3(4, 64, 0), remembered.lastKnownPosition());
+		assertEquals(100L, remembered.observedAtTick());
+		assertEquals(brain.selfRef(), remembered.observer());
+
+		// An invisible target is never recorded, and a missing authoritative observation is ignored.
+		SenseSnapshot invisible = new SenseSnapshot(new Vec3(0, 64, 0), 110L, List.of(), List.of(),
+				1.0, false, null, List.of(), List.of(), List.of());
+		assertFalse(LevelRuntime.recordOwnTargetSighting(brain, brain.selfRef(), TARGET, null,
+				invisible, "minecraft:overworld", 110L));
+		assertFalse(LevelRuntime.recordOwnTargetSighting(brain, brain.selfRef(), TARGET, authoritative,
+				invisible, "minecraft:overworld", 110L));
+		assertEquals(100L, brain.memory().lastKnownOf(TARGET, 110L, config).orElseThrow()
+				.observedAtTick());
 	}
 
 	@Test

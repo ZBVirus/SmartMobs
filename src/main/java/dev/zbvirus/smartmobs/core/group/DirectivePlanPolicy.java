@@ -282,7 +282,8 @@ public final class DirectivePlanPolicy {
 		GroupDirective candidate = new GroupDirective(desired, request.leader(), directiveTarget,
 				destinationPoint, urgencyFor(desired), now);
 
-		if (current.isPresent() && semanticallySame(current.get(), candidate)) {
+		if (current.isPresent()
+				&& semanticallySame(current.get(), candidate, destinationKind, destinationQuality)) {
 			DirectivePlan plan = new DirectivePlan(current.get().directive(), current.get().epoch(),
 					now + DIRECTIVE_LEASE_TICKS, current.get().adoptedAtTick(), now,
 					current.get().rationale(), current.get().destinationKind(),
@@ -311,7 +312,8 @@ public final class DirectivePlanPolicy {
 		return plan.map(DirectivePlan::directive);
 	}
 
-	private static boolean semanticallySame(DirectivePlan before, GroupDirective after) {
+	private static boolean semanticallySame(DirectivePlan before, GroupDirective after,
+			DestinationKind nextKind, double nextQuality) {
 		GroupDirective prior = before.directive();
 		if (prior.kind() != after.kind()) {
 			return false;
@@ -327,8 +329,14 @@ public final class DirectivePlanPolicy {
 		if ((priorDestination == null) != (nextDestination == null)) {
 			return false;
 		}
-		return priorDestination == null
-				|| priorDestination.distance(nextDestination) <= DESTINATION_CHANGE_EPSILON;
+		if (priorDestination == null) {
+			return true;
+		}
+		if (before.destinationKind() != nextKind
+				|| Double.compare(before.destinationQuality(), nextQuality) != 0) {
+			return false;
+		}
+		return priorDestination.distance(nextDestination) <= DESTINATION_CHANGE_EPSILON;
 	}
 
 	private static DirectiveDiff diff(DirectivePlan before, DirectivePlan after) {
@@ -359,7 +367,8 @@ public final class DirectivePlanPolicy {
 			return false;
 		}
 		return left.distance(right) > DESTINATION_CHANGE_EPSILON
-				|| before.destinationKind() != after.destinationKind();
+				|| before.destinationKind() != after.destinationKind()
+				|| Double.compare(before.destinationQuality(), after.destinationQuality()) != 0;
 	}
 
 	private static Update cleared(Optional<DirectivePlan> current, DirectiveChangeKind kind,

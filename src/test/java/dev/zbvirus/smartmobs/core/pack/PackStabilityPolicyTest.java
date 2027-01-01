@@ -229,6 +229,47 @@ class PackStabilityPolicyTest {
 	}
 
 	@Test
+	void alphaPromotionIgnoresNonMembersAndOutOfRangeMembers() {
+		EntityRef alpha = ref(1);
+		EntityRef member = ref(2);
+		EntityRef farMember = ref(4);
+		EntityRef nonMember = ref(3);
+		PackStabilityPolicy.PackIncumbent pack = new PackStabilityPolicy.PackIncumbent(1, OVERWORLD,
+				WOLF, alpha, List.of(member, farMember), 0, 0, 0, -1);
+
+		PackStabilityPolicy.PackAlphaDecision healthy = PackStabilityPolicy.reconcileAlpha(pack, 40, -1,
+				Optional.of(wolf(alpha, 0, 0.5)), false,
+				List.of(wolf(member, 2, 0.6), wolf(nonMember, 1, 1.0), wolf(farMember, 100, 1.0)));
+		assertEquals(Optional.of(member), healthy.alpha());
+		assertEquals(PackAlphaReason.CHANGED_HEALTH, healthy.reason());
+		assertTrue(healthy.changed());
+
+		PackStabilityPolicy.PackAlphaDecision retained = PackStabilityPolicy.reconcileAlpha(pack, 40, -1,
+				Optional.of(wolf(alpha, 0, 0.5)), false,
+				List.of(wolf(member, 2, 0.55), wolf(nonMember, 1, 1.0), wolf(farMember, 100, 1.0)));
+		assertEquals(Optional.of(alpha), retained.alpha());
+		assertEquals(PackAlphaReason.RETAINED_MARGIN, retained.reason());
+
+		PackStabilityPolicy.PackAlphaDecision lost = PackStabilityPolicy.reconcileAlpha(pack, 100, -1,
+				Optional.of(wolf(alpha, 0, 0.5)), true,
+				List.of(wolf(nonMember, 1, 1.0), wolf(farMember, 100, 1.0)));
+		assertTrue(lost.alpha().isEmpty());
+		assertEquals(PackAlphaReason.CHANGED_ALPHA_LOST, lost.reason());
+	}
+
+	@Test
+	void noChallengerRetainsWithTenureReasonNotMargin() {
+		EntityRef alpha = ref(1);
+		EntityRef follower = ref(2);
+		PackStabilityPolicy.PackIncumbent pack = new PackStabilityPolicy.PackIncumbent(1, OVERWORLD,
+				WOLF, alpha, List.of(follower), 0, 0, 0, -1);
+		PackStabilityPolicy.PackAlphaDecision decision = PackStabilityPolicy.reconcileAlpha(pack, 100,
+				-1, Optional.of(wolf(alpha, 0, 0.5)), false, List.of());
+		assertEquals(Optional.of(alpha), decision.alpha());
+		assertEquals(PackAlphaReason.RETAINED_TENURE, decision.reason());
+	}
+
+	@Test
 	void alphaUnavailableHoldsGraceThenReplacesAndHardInvalidationIsImmediate() {
 		EntityRef alpha = ref(1);
 		EntityRef challenger = ref(2);

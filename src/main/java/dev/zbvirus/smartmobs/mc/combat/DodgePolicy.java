@@ -38,6 +38,20 @@ public final class DodgePolicy {
 		return (hash & 1) == 0 ? 1 : -1;
 	}
 
+	/**
+	 * Scales the release grace with the mob's effective decision interval so a threat sensed
+	 * at one decision does not expire before the next decision can refresh it.
+	 */
+	public static int releaseGraceTicks(int baseGraceTicks, int decisionIntervalTicks) {
+		long base = Math.max(0L, baseGraceTicks);
+		long scaled = decisionIntervalTicks > 0 ? (long) decisionIntervalTicks + 2L : 0L;
+		return (int) Math.min(Integer.MAX_VALUE, Math.max(base, scaled));
+	}
+
+	public static int releaseGraceTicks(int decisionIntervalTicks) {
+		return releaseGraceTicks(DODGE_RELEASE_GRACE_TICKS, decisionIntervalTicks);
+	}
+
 	/** Whether a confirmed threat is still within the release grace window. */
 	public static boolean threatActive(long lastThreatTick, long now, int graceTicks) {
 		if (lastThreatTick == NO_TICK || graceTicks < 0 || now < lastThreatTick) {

@@ -8,12 +8,17 @@ the source of truth.
 
 - Repository: `/workspace/SmartMobs` (GitHub `ZBVirus/SmartMobs`), working branch
   `feat/smartmobs-implementation`, upstream at `origin/feat/smartmobs-implementation`.
-- Latest commit: the 0.2.0 change set on top of `9ff89c3` (current HEAD; see `git log -1`
-  and the PR review packet `meta.json` for the exact head SHA); all described changes are
-  committed.
+- Latest commits: the 0.2.0 change set on top of `9ff89c3` is now two commits — the
+  initial feat commit plus the deep-review fix commit on top of it (current HEAD; see
+  `git log -2` and the PR review packet `meta.json` for exact head SHAs); all described
+  changes are committed.
 - 0.2.0 change set (committed):
   - Decisive/explainable behavior + group/pack completion changes across `core/**`,
     `runtime/**`, `mc/**`, and new/updated test suites.
+  - Deep-review fix batch (second commit): decision/target/pack policy corrections,
+    LeaderSystem/runtime wiring fixes, ranged/dodge/creeper stability fixes, and
+    debug/`why` explanation fixes, with added regression tests. Re-review at the new head
+    is pending.
   - Release/docs: `gradle.properties` (`mod_version=0.2.0`), `CHANGELOG.md` (`0.2.0 -
     2027-01-01` entry), `README.md`, `docs/architecture.md`, and
     `src/gametest/resources/fabric.mod.json` (`"version": "0.2.0"`).
@@ -36,12 +41,11 @@ export GRADLE_USER_HOME=/home/openchamber/smartmobs-tools/gradle-home
 ```
 
 - Exit code: `0` (`BUILD SUCCESSFUL`).
-- Unit tests (`build/test-results/test/TEST-*.xml`): 82 suites, 478 tests, 0 failures,
+- Unit tests (`build/test-results/test/TEST-*.xml`): 84 suites, 511 tests, 0 failures,
   0 errors, 0 skipped.
-- GameTests (`build/run/gameTest/logs/latest.log`):
-  `All 9 required tests passed :)` (`9 GAME TESTS COMPLETE IN 8.033 s`).
-- Artifact: `build/libs/smartmobs-0.2.0.jar`, 813108 bytes, sha256
-  `6f218608fcbfd5a5dfc03eb7a60cd4be5b361ca62c082077949f2be96cdadb6f`.
+- GameTests (`build/run/gameTest/logs/latest.log`): `All 9 required tests passed :)`.
+- Artifact: `build/libs/smartmobs-0.2.0.jar` (exact size/sha256 in the review packet
+  `logs/` and `artifacts/`).
 - Loader log confirms both `smartmobs 0.2.0` and `smartmobs-test 0.2.0` loaded.
 
 ## 0.2.0 scope (committed)
@@ -156,10 +160,11 @@ export GRADLE_USER_HOME=/home/openchamber/smartmobs-tools/gradle-home
 
 ## Next orchestrator actions
 
-1. The 0.2.0 change set is committed on `feat/smartmobs-implementation`. Generate/verify
-   the PR review packet (`/tmp/opencode/pr-review/<repo-slug>/<head12>/`, where `<head12>`
-   is the first 12 chars of the current head SHA) with schema v2 `meta.json`, diff, base
-   instructions snapshot, and validation logs for the current head.
+1. The 0.2.0 change set (including the review-fix commit) is committed on
+   `feat/smartmobs-implementation`. Verify the new head's PR review packet
+   (`/tmp/opencode/pr-review/<repo-slug>/<head12>/`, where `<head12>` is the first 12 chars
+   of the current head SHA — schema v2 `meta.json`, diff, base instructions snapshot, and
+   head-bound validation logs) and dispatch re-review at the new head.
 2. Run the **major-merge review gate** (`pr-reviewer`; escalate to `pr-reviewer-deep` for
    the large/behavioral 0.2.0 diff per the merge rules) before any merge.
 3. **Manual live-client verification**: debug labels, selection stick, names/UUID tags,

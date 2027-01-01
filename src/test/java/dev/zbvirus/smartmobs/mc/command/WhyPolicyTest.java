@@ -98,6 +98,31 @@ class WhyPolicyTest {
 	}
 
 	@Test
+	void weightedInitialChoiceWithWeightedComparisonUsesWeightedWordingAndSuppressesComparisonNote() {
+		Intent intent = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, TARGET, null, null, 1.1,
+				"close target");
+		ChangeExplanation last = new ChangeExplanation(195L, ChangeDomain.INTENT, ChangeCause.INITIAL_CHOICE,
+				TriggerSource.DECISION_ENGINE, "", "ENGAGE", "close target",
+				Optional.of(ScoreComparison.weighted(12.0, 10.0, 0.0, 3)));
+		TargetSelection held = new TargetSelection(TARGET, new Vec3(3, 64, 0), 20.0, -1L, false, false,
+				false, "score margin not cleared", Optional.of(TARGET), 23.0, 24.0,
+				TargetSource.TARGET_SELECTOR);
+		MobWhy snapshot = why(intent, Optional.of(held), Optional.empty(), Optional.of(last),
+				List.of(last), List.of());
+		String output = WhyPolicy.formatWhy("Zombie", snapshot, target -> "Alex");
+		String lower = output.toLowerCase();
+
+		assertTrue(output.contains("Why: Started engaging (picked after a weighted choice)"));
+		assertFalse(lower.contains("best"));
+		assertFalse(lower.contains("strongest"));
+		assertFalse(output.contains("Switching would need a stronger option"));
+		assertFalse(output.contains("INITIAL_CHOICE"));
+		assertFalse(output.contains("WEIGHTED"));
+		assertFalse(output.contains("ENGAGE"));
+		assertFalse(output.contains(TARGET_ID.toString()));
+	}
+
+	@Test
 	void ordinaryOutputRevealsStartedFleeingReasonAndRememberedTarget() {
 		Intent intent = new Intent(IntentKind.FLEE, Urgency.EMERGENCY, TARGET, null, null, 1.3,
 				"it was hurt and a threat was close");
@@ -195,6 +220,32 @@ class WhyPolicyTest {
 		assertFalse(output.contains("PLAYER:"));
 		assertFalse(output.contains(TARGET_ID.toString()));
 		assertFalse(output.contains("DESTINATION_COMMITTED"));
+	}
+
+	@Test
+	void flankReleaseDetailsHumanizeLowercaseSnakeCaseReasonTokens() {
+		Intent intent = new Intent(IntentKind.FLANK, Urgency.TACTICAL, TARGET, null, null, 1.05,
+				"flank target");
+		List<String> cases = List.of("flank released_roster", "flank released_cap",
+				"flank cap_full", "flank not_eligible");
+		List<String> expectedPhrases = List.of("released flank slot after leaving the roster",
+				"released flank slot when the tier shrank", "no flank slot: flank cap reached",
+				"not eligible for a flank slot");
+		for (int i = 0; i < cases.size(); i++) {
+			ChangeExplanation change = new ChangeExplanation(195L, ChangeDomain.GROUP,
+					ChangeCause.FLANK_SLOT_RELEASED, TriggerSource.RUNTIME, "", "",
+					cases.get(i), Optional.empty());
+			MobWhy snapshot = why(intent, Optional.empty(), Optional.empty(),
+					Optional.of(change), List.of(change), List.of());
+			String output = WhyPolicy.formatWhy("Zombie", snapshot);
+			assertFalse(output.contains("_"), output);
+			assertTrue(output.contains(expectedPhrases.get(i)), output);
+			assertFalse(output.contains("released_roster"));
+			assertFalse(output.contains("released_cap"));
+			assertFalse(output.contains("cap_full"));
+			assertFalse(output.contains("not_eligible"));
+			assertFalse(output.contains("FLANK_SLOT_RELEASED"));
+		}
 	}
 
 	@Test

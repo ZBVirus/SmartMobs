@@ -39,6 +39,20 @@ class CreeperDemolitionPolicyTest {
 	}
 
 	@Test
+	void deadOrUnloadedLeaderBlocksDemolitionGateBeforeLockOrPathing() {
+		assertTrue(CreeperDemolitionPolicy.isLeaderAliveForDemolition(true, false, true, true, false));
+		// Unloaded leader: no loaded entity reference.
+		assertFalse(CreeperDemolitionPolicy.isLeaderAliveForDemolition(true, false, false, false, false));
+		// Dead leader.
+		assertFalse(CreeperDemolitionPolicy.isLeaderAliveForDemolition(true, false, true, false, false));
+		// Removed leader.
+		assertFalse(CreeperDemolitionPolicy.isLeaderAliveForDemolition(true, false, true, true, true));
+		// Self leader or absent leader group.
+		assertFalse(CreeperDemolitionPolicy.isLeaderAliveForDemolition(true, true, true, true, false));
+		assertFalse(CreeperDemolitionPolicy.isLeaderAliveForDemolition(false, false, false, false, false));
+	}
+
+	@Test
 	void firstSolidWalksRayAndRespectsBounds() {
 		Vec3 from = new Vec3(0, 0.5, 0);
 		Vec3 to = new Vec3(10, 0.5, 0);

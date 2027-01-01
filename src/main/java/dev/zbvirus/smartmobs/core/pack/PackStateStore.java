@@ -42,6 +42,10 @@ public final class PackStateStore {
 			.thenComparingInt(ref -> ref.kind().ordinal());
 
 	private static final Comparator<PackTargetProposal> PROPOSAL_ORDER = (left, right) -> {
+		int rank = Integer.compare(proposalRank(left), proposalRank(right));
+		if (rank != 0) {
+			return rank;
+		}
 		int tick = Long.compare(right.observedAtTick(), left.observedAtTick());
 		if (tick != 0) {
 			return tick;
@@ -52,6 +56,10 @@ public final class PackStateStore {
 		}
 		return ENTITY_ORDER.compare(left.target(), right.target());
 	};
+
+	private static int proposalRank(PackTargetProposal proposal) {
+		return proposal.directAttacker() && proposal.legal() ? 0 : 1;
+	}
 
 	private final Map<Long, MutablePack> packs = new LinkedHashMap<>();
 	private final Map<EntityRef, Long> memberToPack = new HashMap<>();
@@ -69,14 +77,24 @@ public final class PackStateStore {
 		Objects.requireNonNull(levelKey, "levelKey");
 		Objects.requireNonNull(speciesId, "speciesId");
 		Objects.requireNonNull(observations, "observations");
-		if (packs.size() >= MAX_PACKS) {
-			evictOldestPack();
+		List<PackStabilityPolicy.MemberObservation> available = new ArrayList<>(observations.size());
+		for (PackStabilityPolicy.MemberObservation observation : observations) {
+			if (observation == null) {
+				throw new NullPointerException("observations must not contain null");
+			}
+			if (memberToPack.containsKey(observation.entity())) {
+				continue;
+			}
+			available.add(observation);
 		}
 		long candidateId = nextPackId;
 		Optional<PackIncumbent> formed = PackStabilityPolicy.form(candidateId, now, levelKey,
-				speciesId, observations);
+				speciesId, available);
 		if (formed.isEmpty()) {
 			return Optional.empty();
+		}
+		if (packs.size() >= MAX_PACKS) {
+			evictOldestPack();
 		}
 		nextPackId++;
 		PackIncumbent incumbent = formed.get();
@@ -95,8 +113,8 @@ public final class PackStateStore {
 		state.status = PackStatusReason.FORMED;
 		state.target = null;
 		List<EntityRef> formedMembers = incumbent.members();
-		for (PackStabilityPolicy.MemberObservation observation : observations) {
-			if (observation != null && formedMembers.contains(observation.entity())) {
+		for (PackStabilityPolicy.MemberObservation observation : available) {
+			if (formedMembers.contains(observation.entity())) {
 				state.cache.put(observation.entity(), observation);
 			}
 		}
@@ -125,20 +143,27 @@ public final class PackStateStore {
 		if (!PackStabilityPolicy.shouldRefresh(now, state.lastRefreshTick, trigger)) {
 			return Optional.of(snapshot(state));
 		}
+		List<PackStabilityPolicy.MemberObservation> filtered = new ArrayList<>(observations.size());
 		for (PackStabilityPolicy.MemberObservation observation : observations) {
 			if (observation == null) {
 				throw new NullPointerException("observations must not contain null");
 			}
+			Long mappedPack = memberToPack.get(observation.entity());
+			if (mappedPack != null && mappedPack != packId) {
+				continue;
+			}
+			filtered.add(observation);
 			state.cache.put(observation.entity(), observation);
 		}
 		Map<EntityRef, PackStabilityPolicy.MemberObservation> effective = new LinkedHashMap<>();
-		for (EntityRef member : state.members()) {
+		List<EntityRef> currentMembersBeforeAlpha = state.members();
+		for (EntityRef member : currentMembersBeforeAlpha) {
 			PackStabilityPolicy.MemberObservation cached = state.cache.get(member);
 			if (cached != null) {
 				effective.put(member, cached);
 			}
 		}
-		for (PackStabilityPolicy.MemberObservation observation : observations) {
+		for (PackStabilityPolicy.MemberObservation observation : filtered) {
 			effective.put(observation.entity(), observation);
 		}
 
@@ -146,8 +171,12 @@ public final class PackStateStore {
 		Optional<PackStabilityPolicy.MemberObservation> alphaObservation = Optional.ofNullable(
 				effective.get(state.alpha));
 		List<PackStabilityPolicy.MemberObservation> others = new ArrayList<>();
-		for (PackStabilityPolicy.MemberObservation observation : effective.values()) {
-			if (!observation.entity().equals(state.alpha)) {
+		for (EntityRef member : currentMembersBeforeAlpha) {
+			if (member.equals(state.alpha)) {
+				continue;
+			}
+			PackStabilityPolicy.MemberObservation observation = effective.get(member);
+			if (observation != null) {
 				others.add(observation);
 			}
 		}

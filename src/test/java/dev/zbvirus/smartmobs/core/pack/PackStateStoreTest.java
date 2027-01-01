@@ -308,6 +308,107 @@ class PackStateStoreTest {
 	}
 
 	@Test
+	void storedProposalEvictionKeepsLegalAttackerBeforeNewerPrey() {
+		PackStateStore store = new PackStateStore();
+		EntityRef alpha = ref(1);
+		EntityRef follower = ref(2);
+		long packId = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.6))).orElseThrow().packId();
+		EntityRef attackerTarget = ref(60);
+		for (int i = 1; i <= PackStateStore.MAX_PACK_TARGET_PROPOSALS; i++) {
+			store.addTargetProposal(packId, new PackTargetIncumbentPolicy.PackTargetProposal(
+					ref(100 + i), new Vec3(10 + i, 64, 0), follower, 100 + i, false, true, true));
+		}
+		store.addTargetProposal(packId, new PackTargetIncumbentPolicy.PackTargetProposal(
+				attackerTarget, new Vec3(5, 64, 0), follower, 1, true, true, true));
+		assertEquals(PackStateStore.MAX_PACK_TARGET_PROPOSALS, store.proposalCount(packId));
+
+		PackTargetIncumbentPolicy.PackTargetDecision decision = store.resolveTarget(200, packId, true,
+				Optional.empty());
+		assertEquals(Optional.of(attackerTarget), decision.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, decision.reason());
+		assertTrue(decision.changed());
+	}
+
+	@Test
+	void failedFormationAtCapacityDoesNotEvictOldestPack() {
+		PackStateStore store = new PackStateStore();
+		int nextMember = 2000;
+		for (int pack = 0; pack < PackStateStore.MAX_PACKS; pack++) {
+			EntityRef alpha = ref(nextMember++);
+			EntityRef follower = ref(nextMember++);
+			store.formPack(0, OVERWORLD, WOLF,
+					List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.4))).orElseThrow();
+		}
+		assertEquals(PackStateStore.MAX_PACKS, store.packCount());
+		assertTrue(store.snapshot(1L).isPresent());
+
+		Optional<PackStabilityPolicy.PackIncumbent> failed = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(ref(9999), 0, 0.8)));
+		assertTrue(failed.isEmpty());
+		assertEquals(PackStateStore.MAX_PACKS, store.packCount());
+		assertTrue(store.snapshot(1L).isPresent());
+		assertEquals(Optional.of(1L), store.packIdOf(ref(2000)));
+	}
+
+	@Test
+	void refreshDoesNotPromoteNonMemberHighHealthObservationToAlpha() {
+		PackStateStore store = new PackStateStore();
+		EntityRef alpha = ref(1);
+		EntityRef follower = ref(2);
+		EntityRef nearbyNonMember = ref(3);
+		EntityRef distantNonMember = ref(4);
+		long packId = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.6))).orElseThrow().packId();
+
+		store.refresh(40, packId, PackRefreshTrigger.HEALTH_CHANGED,
+				List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.6),
+						obs(nearbyNonMember, 1, 1.0), obs(distantNonMember, 100, 1.0)));
+		PackStabilityPolicy.PackIncumbent snapshot = store.snapshot(packId).orElseThrow();
+		assertEquals(alpha, snapshot.alpha());
+		assertEquals(Optional.of(packId), store.packIdOf(alpha));
+		assertFalse(snapshot.members().contains(distantNonMember));
+	}
+
+	@Test
+	void nearbyPacksDoNotStealMembersAcrossRefreshOrFormation() {
+		PackStateStore store = new PackStateStore();
+		EntityRef a1 = ref(11);
+		EntityRef a2 = ref(12);
+		EntityRef b1 = ref(21);
+		EntityRef b2 = ref(22);
+		EntityRef newcomer = ref(31);
+		long packA = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(a1, 0, 0.9), obs(a2, 2, 0.5))).orElseThrow().packId();
+		long packB = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(b1, 5, 0.8), obs(b2, 7, 0.4))).orElseThrow().packId();
+		assertEquals(2, store.packCount());
+		assertEquals(Optional.of(packA), store.packIdOf(a1));
+		assertEquals(Optional.of(packB), store.packIdOf(b1));
+
+		// Refreshing A while observing B's high-health members must not steal or promote them.
+		store.refresh(40, packA, PackRefreshTrigger.HEALTH_CHANGED,
+				List.of(obs(a1, 0, 0.9), obs(a2, 2, 0.5), obs(b1, 5, 1.0), obs(b2, 7, 1.0),
+						obs(newcomer, 3, 0.4)));
+		PackStabilityPolicy.PackIncumbent aSnapshot = store.snapshot(packA).orElseThrow();
+		assertEquals(a1, aSnapshot.alpha());
+		assertFalse(aSnapshot.members().contains(b1));
+		assertFalse(aSnapshot.members().contains(b2));
+		assertEquals(Optional.of(packB), store.packIdOf(b1));
+		assertEquals(Optional.of(packB), store.packIdOf(b2));
+		PackStabilityPolicy.PackIncumbent bSnapshot = store.snapshot(packB).orElseThrow();
+		assertEquals(b1, bSnapshot.alpha());
+		assertTrue(bSnapshot.members().contains(b2));
+
+		// Forming a new pack from observations already mapped to A must exclude them.
+		int packsBefore = store.packCount();
+		assertTrue(store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(a1, 0, 0.9), obs(a2, 2, 0.5), obs(newcomer, 3, 0.4))).isEmpty());
+		assertEquals(packsBefore, store.packCount());
+		assertEquals(Optional.of(packA), store.packIdOf(a1));
+	}
+
+	@Test
 	void storeEvictsOldestPackWhenFull() {
 		PackStateStore store = new PackStateStore();
 		List<Long> ids = new ArrayList<>();

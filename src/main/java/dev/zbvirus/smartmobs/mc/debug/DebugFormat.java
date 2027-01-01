@@ -1,5 +1,7 @@
 package dev.zbvirus.smartmobs.mc.debug;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -10,22 +12,39 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.zbvirus.smartmobs.core.api.DebugEvent;
+import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.DirectiveAuthority;
+import dev.zbvirus.smartmobs.core.api.DirectiveKind;
+import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.FlankWhy;
 import dev.zbvirus.smartmobs.core.api.GroupDirective;
 import dev.zbvirus.smartmobs.core.api.GroupWhy;
 import dev.zbvirus.smartmobs.core.api.Intent;
+import dev.zbvirus.smartmobs.core.api.IntentKind;
 import dev.zbvirus.smartmobs.core.api.LeaderWhy;
 import dev.zbvirus.smartmobs.core.api.MobInspection;
 import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
 import dev.zbvirus.smartmobs.core.api.PackWhy;
+import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.core.decision.DestinationCommitment;
+import dev.zbvirus.smartmobs.core.explain.ChangeCause;
+import dev.zbvirus.smartmobs.core.explain.ChangeDomain;
 import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
+import dev.zbvirus.smartmobs.core.explain.DecisionMethod;
+import dev.zbvirus.smartmobs.core.explain.DirectiveChangeKind;
+import dev.zbvirus.smartmobs.core.explain.DirectiveRationale;
 import dev.zbvirus.smartmobs.core.explain.ExplanationText;
+import dev.zbvirus.smartmobs.core.explain.FlankReason;
+import dev.zbvirus.smartmobs.core.explain.LeaderAssignmentReason;
+import dev.zbvirus.smartmobs.core.explain.PackAlphaReason;
+import dev.zbvirus.smartmobs.core.explain.PackStatusReason;
+import dev.zbvirus.smartmobs.core.explain.PackTargetReason;
+import dev.zbvirus.smartmobs.core.explain.TriggerSource;
 import dev.zbvirus.smartmobs.core.target.TargetSelection;
+import dev.zbvirus.smartmobs.core.target.TargetSource;
 
 /**
  * Pure debug message and inspection formatting helpers (no Minecraft classes).
@@ -34,6 +53,10 @@ public final class DebugFormat {
 	public static final int SHORT_ID_LENGTH = 8;
 	private static final Pattern UUID_PATTERN = Pattern.compile(
 			"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+	private static final List<TokenPattern> EVENT_TOKEN_PATTERNS = buildEventTokenPatterns();
+
+	private record TokenPattern(Pattern pattern, String replacement) {
+	}
 
 	private DebugFormat() {
 	}
@@ -115,13 +138,13 @@ public final class DebugFormat {
 		return event(event, null);
 	}
 
-	/** Tag-provider-aware debug event format with compact sorted event data. */
+	/** Tag-provider-aware debug event format with compact sorted, sanitized event data. */
 	public static String event(DebugEvent event, DebugTagProvider provider) {
 		StringBuilder out = new StringBuilder("[SmartMobs] ");
 		if (event.entity() != null) {
 			out.append(tag(event.entity().id(), provider)).append(' ');
 		}
-		out.append(event.category()).append(": ").append(event.message());
+		out.append(event.category()).append(": ").append(sanitizeEventText(event.message(), provider));
 		if (!event.data().isEmpty()) {
 			out.append(" [");
 			boolean first = true;
@@ -129,12 +152,110 @@ public final class DebugFormat {
 				if (!first) {
 					out.append(", ");
 				}
-				out.append(entry.getKey()).append('=').append(entry.getValue());
+				out.append(entry.getKey()).append('=')
+						.append(sanitizeEventValue(entry.getValue(), provider));
 				first = false;
 			}
 			out.append(']');
 		}
 		return out.toString();
+	}
+
+	private static String sanitizeEventValue(String value, DebugTagProvider provider) {
+		if (value == null || value.isEmpty()) {
+			return "";
+		}
+		String trimmed = value.trim();
+		if (UUID_PATTERN.matcher(trimmed).matches()) {
+			try {
+				return tag(UUID.fromString(trimmed), provider);
+			} catch (IllegalArgumentException e) {
+				return trimmed;
+			}
+		}
+		return sanitizeEventText(value, provider);
+	}
+
+	private static String sanitizeEventText(String text, DebugTagProvider provider) {
+		if (text == null || text.isEmpty()) {
+			return "";
+		}
+		return humanizeEventTokens(maskUuids(text, provider));
+	}
+
+	private static String humanizeEventTokens(String text) {
+		String result = text;
+		for (TokenPattern token : EVENT_TOKEN_PATTERNS) {
+			result = token.pattern().matcher(result)
+					.replaceAll(Matcher.quoteReplacement(token.replacement()));
+		}
+		return result;
+	}
+
+	private static List<TokenPattern> buildEventTokenPatterns() {
+		Map<String, String> labels = new LinkedHashMap<>();
+		for (ChangeCause cause : ChangeCause.values()) {
+			labels.putIfAbsent(cause.name(), ExplanationText.label(cause));
+		}
+		for (ChangeDomain domain : ChangeDomain.values()) {
+			labels.putIfAbsent(domain.name(), ExplanationText.label(domain));
+		}
+		for (TriggerSource source : TriggerSource.values()) {
+			labels.putIfAbsent(source.name(), ExplanationText.label(source));
+		}
+		for (TargetSource source : TargetSource.values()) {
+			labels.putIfAbsent(source.name(), ExplanationText.label(source));
+		}
+		for (DecisionMethod method : DecisionMethod.values()) {
+			labels.putIfAbsent(method.name(), ExplanationText.label(method));
+		}
+		for (IntentKind kind : IntentKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (Urgency urgency : Urgency.values()) {
+			labels.putIfAbsent(urgency.name(), ExplanationText.label(urgency));
+		}
+		for (DestinationKind kind : DestinationKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (EntityKind kind : EntityKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (DirectiveKind kind : DirectiveKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (DirectiveRationale rationale : DirectiveRationale.values()) {
+			labels.putIfAbsent(rationale.name(), ExplanationText.label(rationale));
+		}
+		for (DirectiveChangeKind kind : DirectiveChangeKind.values()) {
+			labels.putIfAbsent(kind.name(), ExplanationText.label(kind));
+		}
+		for (LeaderAssignmentReason reason : LeaderAssignmentReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (FlankReason reason : FlankReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackAlphaReason reason : PackAlphaReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackStatusReason reason : PackStatusReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		for (PackTargetReason reason : PackTargetReason.values()) {
+			labels.putIfAbsent(reason.name(), ExplanationText.label(reason));
+		}
+		List<Map.Entry<String, String>> entries = new ArrayList<>(labels.entrySet());
+		entries.sort((a, b) -> Integer.compare(b.getKey().length(), a.getKey().length()));
+		List<TokenPattern> patterns = new ArrayList<>();
+		for (Map.Entry<String, String> entry : entries) {
+			String key = entry.getKey();
+			String regex = key.indexOf('_') >= 0
+					? "(?i)\\b" + Pattern.quote(key) + "\\b"
+					: "\\b" + Pattern.quote(key) + "\\b";
+			patterns.add(new TokenPattern(Pattern.compile(regex), entry.getValue()));
+		}
+		return List.copyOf(patterns);
 	}
 
 	/** Clear message shown when an entity has no runtime inspection data. */
@@ -163,7 +284,7 @@ public final class DebugFormat {
 			out.append("\nIntent: none");
 		} else {
 			out.append("\nIntent: ").append(intent.kind().name())
-					.append(" [").append(intent.urgency().name()).append(']')
+					.append(" [").append(ExplanationText.label(intent.urgency())).append(']')
 					.append(" score=").append(formatDecimal(inspection.intentScore()))
 					.append(" reason=").append(intent.reason());
 			if (intent.target() != null) {

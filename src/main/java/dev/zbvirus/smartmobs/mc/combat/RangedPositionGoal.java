@@ -3,6 +3,7 @@ package dev.zbvirus.smartmobs.mc.combat;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.Intent;
@@ -59,6 +60,9 @@ public final class RangedPositionGoal extends Goal {
 	private long lastEvaluationTick = RangedStandoffPolicy.NO_TICK;
 	private UUID lastEvaluationTargetId;
 	private RangedStandoffPolicy.Evaluation lastEvaluation;
+	private final RangedStandoffPolicy.EvaluationCache idleEvaluationCache =
+			new RangedStandoffPolicy.EvaluationCache();
+	private long lastNullDestinationFailureTick = RangedStandoffPolicy.NO_TICK;
 
 	public RangedPositionGoal(Mob mob) {
 		this.mob = mob;
@@ -144,7 +148,13 @@ public final class RangedPositionGoal extends Goal {
 			}
 		}
 
-		RangedStandoffPolicy.Evaluation evaluation = evaluateNow(living, now);
+		if (!RangedStandoffPolicy.destinationRetryAllowed(lastNullDestinationFailureTick, now)) {
+			return false;
+		}
+		// Idle enter decision is throttled and target-keyed: the expensive LOS/ally evaluation
+		// runs at most once per evaluation interval, not every tick for every engaged mob.
+		RangedStandoffPolicy.Evaluation evaluation = idleEvaluationCache.get(living.getUUID(), now,
+				RangedStandoffPolicy.EVALUATION_INTERVAL_TICKS, () -> evaluateNow(living, now));
 		boolean needs = evaluation != null
 				&& (RangedStandoffPolicy.enterReposition(evaluation.horizontalDistance(),
 						evaluation.shotLineBlocked(), evaluation.allyBlocking(),
@@ -213,21 +223,18 @@ public final class RangedPositionGoal extends Goal {
 		lastTargetRefreshTick = RangedStandoffPolicy.NO_TICK;
 		nearDestinationStartTick = RangedStandoffPolicy.NO_TICK;
 		repositioning = true;
-		episodeActive = true;
+		episodeActive = false;
 		protectionCached = false;
 		protectedCached = false;
 		protectionCheckedTick = RangedStandoffPolicy.NO_TICK;
 		lastEvaluationTick = RangedStandoffPolicy.NO_TICK;
 		lastEvaluationTargetId = null;
 		lastEvaluation = null;
+		idleEvaluationCache.reset();
 		LevelRuntime lr = levelRuntime();
 		MobBrain brain = lr == null ? null : lr.brain(mob.getUUID());
 		if (brain != null) {
 			brain.clearRangedReleaseDwell();
-			if (lr != null) {
-				recordRangedChange(brain, lr.gameTime(), ChangeCause.RANGED_REPOSITION_STARTED,
-						"idle", "repositioning", "ranged standoff repositioning started");
-			}
 		}
 	}
 
@@ -264,6 +271,7 @@ public final class RangedPositionGoal extends Goal {
 		lastEvaluationTick = RangedStandoffPolicy.NO_TICK;
 		lastEvaluationTargetId = null;
 		lastEvaluation = null;
+		idleEvaluationCache.reset();
 	}
 
 	@Override
@@ -301,11 +309,12 @@ public final class RangedPositionGoal extends Goal {
 			lastDestinationTick = now;
 			Vec3 chosen = RangedPositionDriver.chooseStandoffDestination(mob, target, lr);
 			if (chosen == null) {
-				finishEpisode(lr, brain, now, true);
+				abortNullDestination(lr, brain, now);
 				abort = true;
 				return;
 			}
 			destination = chosen;
+			beginEpisodeIfNeeded(brain, now);
 		} else if (now < lastDestinationTick
 				|| now - lastDestinationTick >= RangedStandoffPolicy.DESTINATION_VALIDATION_INTERVAL_TICKS) {
 			lastDestinationTick = now;
@@ -314,7 +323,7 @@ public final class RangedPositionGoal extends Goal {
 				if (chosen != null) {
 					destination = chosen;
 				} else {
-					finishEpisode(lr, brain, now, true);
+					abortNullDestination(lr, brain, now);
 					abort = true;
 					return;
 				}
@@ -352,7 +361,7 @@ public final class RangedPositionGoal extends Goal {
 			lastDestinationTick = now;
 			Vec3 chosen = RangedPositionDriver.chooseStandoffDestination(mob, target, lr);
 			if (chosen == null) {
-				finishEpisode(lr, brain, now, true);
+				abortNullDestination(lr, brain, now);
 				abort = true;
 				return;
 			}
@@ -416,6 +425,18 @@ public final class RangedPositionGoal extends Goal {
 		recordEpisodeRelease(brain, now, "ranged repositioning episode ended");
 	}
 
+	private void abortNullDestination(LevelRuntime lr, MobBrain brain, long now) {
+		finishEpisode(lr, brain, now, true);
+		lastNullDestinationFailureTick = now;
+	}
+
+	private void beginEpisodeIfNeeded(MobBrain brain, long now) {
+		if (!episodeActive) {
+			episodeActive = recordRangedStartOnce(brain, now, episodeActive,
+					"ranged standoff repositioning started");
+		}
+	}
+
 	private void completeReleaseDwell(MobBrain brain, long now) {
 		if (brain != null) {
 			brain.clearRangedReleaseDwell();
@@ -436,6 +457,27 @@ public final class RangedPositionGoal extends Goal {
 
 	private void recordEpisodeRelease(MobBrain brain, long now, String detail) {
 		episodeActive = recordReleaseEndOnce(brain, now, episodeActive, detail);
+	}
+
+	/**
+	 * Pure once-guard helper: records the start transition only once a real destination has
+	 * been chosen, returning the resulting active flag.
+	 */
+	public static boolean recordRangedStartOnce(MobBrain brain, long now, boolean active, String detail) {
+		return recordRangedStartOnce(brain == null ? null : brain::recordChange, now, active, detail);
+	}
+
+	public static boolean recordRangedStartOnce(Consumer<ChangeExplanation> sink, long now,
+			boolean active, String detail) {
+		if (active) {
+			return true;
+		}
+		if (sink != null) {
+			sink.accept(new ChangeExplanation(Math.max(0L, now), ChangeDomain.RANGED,
+					ChangeCause.RANGED_REPOSITION_STARTED, TriggerSource.MECHANIC, "idle",
+					"repositioning", detail, Optional.empty()));
+		}
+		return true;
 	}
 
 	/**
@@ -466,12 +508,6 @@ public final class RangedPositionGoal extends Goal {
 				nav.stop();
 			}
 		}
-	}
-
-	private static void recordRangedChange(MobBrain brain, long now, ChangeCause cause,
-			String before, String after, String detail) {
-		brain.recordChange(new ChangeExplanation(Math.max(0L, now), ChangeDomain.RANGED, cause,
-				TriggerSource.MECHANIC, before, after, detail, Optional.empty()));
 	}
 
 	private boolean ensurePath(LevelRuntime lr, long now) {

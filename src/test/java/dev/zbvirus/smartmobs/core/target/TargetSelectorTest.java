@@ -387,6 +387,53 @@ class TargetSelectorTest {
 	}
 
 	@Test
+	void unloadedOwnerAndIneligibleIncumbentsAreNotHeldInGrace() {
+		TargetSelector selector = new TargetSelector();
+		UUID ownerId = UUID.nameUUIDFromBytes("unloaded-owner".getBytes());
+		EntityRef owner = new EntityRef(ownerId, EntityKind.PLAYER);
+		ResolvedProfile tamedWolf = ProtectionPolicy.tame(registry.resolve("minecraft:wolf"), ownerId);
+		TargetIncumbent ownerIncumbent = new TargetIncumbent(owner, 100, new Vec3(30, 64, 0), false,
+				TargetSource.BEHAVIOR_INTENT);
+		DecisionContext ownerCtx = new DecisionContext(selfRef(), tamedWolf, senses(200, null, List.of()),
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		assertTrue(selector.select(ownerCtx, ownerIncumbent, OVERWORLD).isEmpty());
+
+		EntityRef boss = new EntityRef(UUID.nameUUIDFromBytes("unloaded-boss".getBytes()), EntityKind.BOSS);
+		EntityRef other = playerRef("visible-other-boss");
+		TargetIncumbent bossIncumbent = new TargetIncumbent(boss, 100, new Vec3(30, 64, 0), false,
+				TargetSource.BEHAVIOR_INTENT);
+		TargetSelection switched = selector.select(selfRef(), zombie(),
+				senses(200, null, List.of(observation(other, new Vec3(2, 64, 0), player))),
+				new MemoryView(List.of(), List.of(), List.of(), 200), normal(), 200, boss, 100,
+				OVERWORLD).orElseThrow();
+		assertEquals(other, switched.target());
+		assertTrue(switched.switched());
+	}
+
+	@Test
+	void unloadedDeadObservedIncumbentIsNotHeldInGrace() {
+		TargetSelector selector = new TargetSelector();
+		EntityRef currentRef = playerRef("dead-unloaded");
+		ResolvedProfile deadPlayer = ProtectionPolicy.resolve(playerBase, false, null, false, false, false,
+				false, false);
+		TargetIncumbent incumbent = new TargetIncumbent(currentRef, 100, new Vec3(30, 64, 0), false,
+				TargetSource.BEHAVIOR_INTENT);
+		DecisionContext deadCtx = new DecisionContext(selfRef(), zombie(),
+				senses(200, null, List.of(observation(currentRef, new Vec3(30, 64, 0), deadPlayer))),
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		assertTrue(selector.select(deadCtx, incumbent, OVERWORLD).isEmpty());
+
+		EntityRef other = playerRef("visible-other-dead");
+		TargetSelection switched = selector.select(selfRef(), zombie(),
+				senses(200, null, List.of(observation(currentRef, new Vec3(30, 64, 0), deadPlayer),
+						observation(other, new Vec3(2, 64, 0), player))),
+				new MemoryView(List.of(), List.of(), List.of(), 200), normal(), 200, currentRef, 100,
+				OVERWORLD).orElseThrow();
+		assertEquals(other, switched.target());
+		assertTrue(switched.switched());
+	}
+
+	@Test
 	void contextOverloadsRejectNegativeSinceTickEvenWhenCurrentTargetIsNull() {
 		TargetSelector selector = new TargetSelector();
 		SenseSnapshot senses = senses(200, null, List.of());

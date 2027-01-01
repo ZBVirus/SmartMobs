@@ -112,6 +112,8 @@ public final class MobBrain {
 	long lastDecisionTick;
 	long nextDecisionTick;
 	boolean intentMarginEvaluated = true;
+	DecisionResult.HoldKind lastHoldKind;
+	boolean decisionHoldSuppressed;
 	final MobMemory memory = new MobMemory();
 	EntityRef targetRef;
 	long targetSinceTick;
@@ -693,6 +695,15 @@ public final class MobBrain {
 		if (result == null) {
 			return;
 		}
+		decisionHoldSuppressed = false;
+		if (result.holdOutcome().isPresent()) {
+			DecisionResult.HoldOutcome outcome = result.holdOutcome().get();
+			this.lastHoldKind = outcome.kind();
+			this.intentMarginEvaluated = outcome.marginEvaluated();
+			return;
+		}
+		// Legacy results without a hold outcome fall back to candidate-based inference; a
+		// transition (or initial choice) cleared any previous margin hold.
 		IntentKind chosenKind = result.chosen().intent().kind();
 		boolean rival = false;
 		for (ScoredIntent candidate : result.candidates()) {
@@ -701,9 +712,15 @@ public final class MobBrain {
 				break;
 			}
 		}
-		// A margin comparison is only meaningful for a hold decision that kept the current
-		// intent kind; a transition (or initial choice) cleared any previous margin hold.
+		this.lastHoldKind = null;
 		this.intentMarginEvaluated = rival && !result.transitioned() && result.change().isEmpty();
+	}
+
+	/** Clears stale hold context when an applied intent is overridden after the decision. */
+	public void clearDecisionHoldContext() {
+		this.lastHoldKind = null;
+		this.intentMarginEvaluated = false;
+		this.decisionHoldSuppressed = true;
 	}
 
 	public void clearTargetAuthority(long now) {
@@ -738,6 +755,9 @@ public final class MobBrain {
 		lastGroupSemantic = GroupSemanticKey.empty();
 		lastPackSemantic = PackSemanticKey.empty();
 		changeLog.clear();
+		lastHoldKind = null;
+		intentMarginEvaluated = true;
+		decisionHoldSuppressed = false;
 	}
 
 	/** Removes authority references to an evicted dead target without touching unrelated state. */
@@ -804,7 +824,16 @@ public final class MobBrain {
 			int absentDecisions = state.absentDecisions();
 			Optional<ScoreComparison> comparison = Optional.of(new ScoreComparison(currentIntentScore,
 					0.0, 0.0, DecisionMethod.THRESHOLD, 0));
-			if (DecisionEngine.HoldGates.cooldownHoldApplies(kind, urgency, absentDecisions)
+			boolean outcomeKnown = lastHoldKind != null;
+			boolean cooldownClaimed = !outcomeKnown
+					|| lastHoldKind == DecisionResult.HoldKind.COOLDOWN
+					|| lastHoldKind == DecisionResult.HoldKind.STALE_COOLDOWN;
+			boolean commitmentClaimed = !outcomeKnown
+					|| lastHoldKind == DecisionResult.HoldKind.COMMITMENT;
+			boolean marginClaimed = !outcomeKnown
+					|| lastHoldKind == DecisionResult.HoldKind.BELOW_MARGIN;
+			if (!decisionHoldSuppressed && cooldownClaimed
+					&& DecisionEngine.HoldGates.cooldownHoldApplies(kind, urgency, absentDecisions)
 					&& elapsed < DecisionPolicy.TRANSITION_COOLDOWN_TICKS) {
 				holdings.add(new ChangeExplanation(safeTick, ChangeDomain.INTENT,
 						ChangeCause.COOLDOWN_HOLD, TriggerSource.DECISION_ENGINE, "",
@@ -813,7 +842,8 @@ public final class MobBrain {
 								+ DecisionPolicy.TRANSITION_COOLDOWN_TICKS + " ticks",
 						comparison));
 			}
-			if (DecisionEngine.HoldGates.commitmentHoldApplies(kind, urgency, absentDecisions)
+			if (!decisionHoldSuppressed && commitmentClaimed
+					&& DecisionEngine.HoldGates.commitmentHoldApplies(kind, urgency, absentDecisions)
 					&& elapsed < commitmentTicks) {
 				holdings.add(new ChangeExplanation(safeTick, ChangeDomain.INTENT,
 						ChangeCause.COMMITMENT_HOLD, TriggerSource.DECISION_ENGINE, "",
@@ -822,8 +852,9 @@ public final class MobBrain {
 						comparison));
 			}
 			long holdTicks = DecisionEngine.HoldGates.requiredHoldTicks(kind, urgency, interval);
-			if (DecisionEngine.HoldGates.marginHoldApplies(kind, urgency, state.absentDecisions(),
-					intentMarginEvaluated) && elapsed >= holdTicks) {
+			if (!decisionHoldSuppressed && marginClaimed
+					&& DecisionEngine.HoldGates.marginHoldApplies(kind, urgency, state.absentDecisions(),
+							intentMarginEvaluated) && elapsed >= holdTicks) {
 				holdings.add(new ChangeExplanation(safeTick, ChangeDomain.INTENT,
 						ChangeCause.BELOW_MARGIN, TriggerSource.DECISION_ENGINE, "",
 						kind.name(),

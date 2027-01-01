@@ -103,7 +103,7 @@ Supported keys and defaults:
   recent changes newest-first, and group/pack state when present (leader assignment, tier,
   roster and grace; directive kind, target, rationale, and remaining lease; flank slot;
   pack alpha, member count, status, alpha reason, shared target reason, and lease). A
-  crosshair note appears when a held target or margin was evaluated (required versus
+  comparison note appears when a held target or margin was evaluated (required versus
   rival score). Without a target it explains the nearest tracked mob within 8 blocks; the
   console must supply a target. An explicit target must be alive, tracked, in the same
   dimension, and within 8 blocks of the player. Player queries are throttled to one per

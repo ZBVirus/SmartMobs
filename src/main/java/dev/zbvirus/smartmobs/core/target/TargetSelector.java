@@ -308,7 +308,9 @@ public final class TargetSelector {
 		}
 
 		if (current == null && incumbent != null && !incumbent.loaded()
-				&& incumbent.lastKnownPosition() != null) {
+				&& incumbent.lastKnownPosition() != null
+				&& isEligibleRef(self, selfProfile, incumbent.target(), rules)
+				&& !deadTargets.contains(incumbent.target().id())) {
 			Candidate rival = valid.isEmpty() ? null : chooseBest(valid);
 			return Optional.of(new TargetSelection(requestedTarget, incumbent.lastKnownPosition(), 0.0, -1L,
 					false, false, false, "keeping current target while temporarily unloaded",

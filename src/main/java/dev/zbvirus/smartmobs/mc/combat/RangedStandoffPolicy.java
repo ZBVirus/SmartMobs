@@ -2,6 +2,8 @@ package dev.zbvirus.smartmobs.mc.combat;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 import dev.zbvirus.smartmobs.core.api.Vec3;
 
@@ -23,6 +25,7 @@ public final class RangedStandoffPolicy {
 	public static final double NEAR_DESTINATION_DISTANCE = 1.5;
 	public static final double FORCED_MOVE_RADIUS = 2.5;
 	public static final int NEAR_DESTINATION_ABORT_TICKS = 20;
+	public static final int NULL_DESTINATION_RETRY_COOLDOWN_TICKS = 40;
 	public static final long NO_TICK = Long.MIN_VALUE / 4;
 	private static final double ALLY_RADIUS = 16.0;
 	private static final double MAX_ALLY_IN_FRONT_CHECK = 14.0;
@@ -42,6 +45,67 @@ public final class RangedStandoffPolicy {
 		public boolean blocked() {
 			return shotLineBlocked || allyBlocking;
 		}
+	}
+
+	/** Whether the throttled evaluation interval has elapsed for the given tick. */
+	public static boolean evaluationIntervalElapsed(long lastEvaluationTick, long now, int intervalTicks) {
+		if (lastEvaluationTick == NO_TICK || now < lastEvaluationTick || intervalTicks <= 0) {
+			return true;
+		}
+		return now - lastEvaluationTick >= intervalTicks;
+	}
+
+	/**
+	 * Bounded target-keyed evaluation cache. The expensive LOS/ally evaluation runs at most
+	 * once per interval per target; a changed target or reset forces immediate reevaluation.
+	 */
+	public static final class EvaluationCache {
+		private UUID targetId;
+		private long tick = NO_TICK;
+		private Evaluation evaluation;
+
+		public boolean isDue(UUID currentTargetId, long now, int intervalTicks) {
+			if (evaluation == null || currentTargetId == null || targetId == null
+					|| !targetId.equals(currentTargetId)) {
+				return true;
+			}
+			return evaluationIntervalElapsed(tick, now, intervalTicks);
+		}
+
+		public Evaluation get(UUID currentTargetId, long now, int intervalTicks,
+				Supplier<Evaluation> evaluator) {
+			Objects.requireNonNull(evaluator, "evaluator");
+			if (!isDue(currentTargetId, now, intervalTicks)) {
+				return evaluation;
+			}
+			Evaluation fresh = evaluator.get();
+			if (fresh == null) {
+				reset();
+				return null;
+			}
+			targetId = currentTargetId;
+			tick = now;
+			evaluation = fresh;
+			return fresh;
+		}
+
+		public void reset() {
+			targetId = null;
+			tick = NO_TICK;
+			evaluation = null;
+		}
+	}
+
+	/** Whether re-entering repositioning is allowed after a null-destination abort. */
+	public static boolean destinationRetryAllowed(long lastFailureTick, long now, int cooldownTicks) {
+		if (lastFailureTick == NO_TICK || now < lastFailureTick || cooldownTicks <= 0) {
+			return true;
+		}
+		return now - lastFailureTick >= cooldownTicks;
+	}
+
+	public static boolean destinationRetryAllowed(long lastFailureTick, long now) {
+		return destinationRetryAllowed(lastFailureTick, now, NULL_DESTINATION_RETRY_COOLDOWN_TICKS);
 	}
 
 	/** Whether the shooter must enter/continue repositioning. */

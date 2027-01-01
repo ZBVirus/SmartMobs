@@ -793,6 +793,102 @@ class DecisionEngineTest {
 	}
 
 	@Test
+	void initialIdleStartsCooldownAtNowAndHoldsStrongChallengerUntilCooldownPermits() {
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		BehaviorCatalog catalog = () -> List.of(ctx -> ctx.gameTime() >= 105
+				? Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "strong"),
+						100.0))
+				: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionResult idle = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.IDLE, idle.chosen().intent().kind());
+		assertEquals(100, idle.nextState().lastTransitionTick());
+
+		DecisionResult cooling = engine.decide(context(zombie, normal(), 105), idle.nextState());
+		assertEquals(IntentKind.IDLE, cooling.chosen().intent().kind());
+		assertFalse(cooling.transitioned());
+		assertTrue(cooling.change().isEmpty());
+		assertEquals(100, cooling.nextState().lastTransitionTick());
+		assertEquals(DecisionResult.HoldKind.COOLDOWN, cooling.holdKind().orElseThrow());
+		assertFalse(cooling.marginEvaluated());
+
+		DecisionResult left = engine.decide(context(zombie, normal(), 110), cooling.nextState());
+		assertEquals(IntentKind.ENGAGE, left.chosen().intent().kind());
+		assertTrue(left.transitioned());
+		assertTrue(left.holdOutcome().isEmpty());
+	}
+
+	@Test
+	void holdOutcomesDistinguishDwellCommitmentMarginAndAbsentGrace() {
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() >= 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"),
+								20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 120
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "b"),
+								23.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionResult initial = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, initial.chosen().intent().kind());
+
+		DecisionResult cooldown = engine.decide(context(zombie, normal(), 105), initial.nextState());
+		assertEquals(IntentKind.ENGAGE, cooldown.chosen().intent().kind());
+		assertEquals(DecisionResult.HoldKind.COOLDOWN, cooldown.holdKind().orElseThrow());
+		assertFalse(cooldown.marginEvaluated());
+
+		DecisionResult commitment = engine.decide(context(zombie, normal(), 115), initial.nextState());
+		assertEquals(IntentKind.ENGAGE, commitment.chosen().intent().kind());
+		assertEquals(DecisionResult.HoldKind.COMMITMENT, commitment.holdKind().orElseThrow());
+		assertFalse(commitment.marginEvaluated());
+
+		DecisionResult belowMargin = engine.decide(context(zombie, normal(), 120), initial.nextState());
+		assertEquals(IntentKind.ENGAGE, belowMargin.chosen().intent().kind());
+		assertEquals(DecisionResult.HoldKind.BELOW_MARGIN, belowMargin.holdKind().orElseThrow());
+		assertTrue(belowMargin.marginEvaluated());
+
+		BehaviorCatalog absentCatalog = () -> List.of(ctx -> ctx.gameTime() == 100
+				? Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"), 20.0))
+				: ctx.gameTime() == 105
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "b"),
+								80.0))
+						: Optional.empty());
+		DecisionEngine absentEngine = new DecisionEngine(absentCatalog, new Random(1L));
+		DecisionResult first = absentEngine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		DecisionResult absent = absentEngine.decide(context(zombie, normal(), 105), first.nextState());
+		assertEquals(IntentKind.ENGAGE, absent.chosen().intent().kind());
+		assertEquals(DecisionResult.HoldKind.ABSENT_GRACE, absent.holdKind().orElseThrow());
+		assertFalse(absent.marginEvaluated());
+	}
+
+	@Test
+	void idleHoldReportsBelowMarginOnlyWhenRivalEvaluated() {
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		BehaviorCatalog catalog = () -> List.of(ctx -> {
+			long t = ctx.gameTime();
+			if (t == 100) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.IDLE, Urgency.IDLE, null, null, null, 0.0, "idle"), 10.0));
+			}
+			return Optional.of(new ScoredIntent(
+					new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), 11.0));
+		});
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionResult idle = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		DecisionResult below = engine.decide(context(zombie, normal(), 110), idle.nextState());
+		assertEquals(IntentKind.IDLE, below.chosen().intent().kind());
+		assertEquals(DecisionResult.HoldKind.BELOW_MARGIN, below.holdKind().orElseThrow());
+		assertTrue(below.marginEvaluated());
+	}
+
+	@Test
 	void weightedInitialChoiceUsesWeightedComparisonWording() {
 		BehaviorCatalog catalog = () -> List.of(
 				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 10.0),

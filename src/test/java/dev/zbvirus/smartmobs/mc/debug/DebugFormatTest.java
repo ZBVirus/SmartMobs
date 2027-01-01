@@ -88,7 +88,7 @@ class DebugFormatTest {
 	void eventFormatIncludesShortEntityIdCategoryAndMessage() {
 		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
 		DebugEvent withEntity = new DebugEvent(10L, "intent", ref, "minecraft:zombie -> ENGAGE", Map.of());
-		assertEquals("[SmartMobs] #a1b2c3d4 intent: minecraft:zombie -> ENGAGE",
+		assertEquals("[SmartMobs] #a1b2c3d4 intent: minecraft:zombie -> engaging",
 				DebugFormat.event(withEntity));
 
 		DebugEvent withoutEntity = new DebugEvent(10L, "tick", null, "hello", Map.of());
@@ -110,7 +110,7 @@ class DebugFormatTest {
 		String formatted = DebugFormat.inspection("Zombie", inspection, 1045L);
 		assertTrue(formatted.contains("SmartMobs inspect: Zombie (#a1b2c3d4)"));
 		assertTrue(formatted.contains("Profile: minecraft:zombie"));
-		assertTrue(formatted.contains("Intent: ENGAGE [TACTICAL] score=12.3 reason=close target"));
+		assertTrue(formatted.contains("Intent: ENGAGE [tactical] score=12.3 reason=close target"));
 		assertTrue(formatted.contains("Target: #deadbeef (PLAYER)"));
 		assertTrue(formatted.contains("Destination: (1.3, 64.0, -3.5)"));
 		assertTrue(formatted.contains("Leader: #00112233 (HOSTILE_MOB), organization tier 2"));
@@ -182,9 +182,9 @@ class DebugFormatTest {
 		DebugTagProvider names = namesProvider();
 		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
 		DebugEvent event = new DebugEvent(10L, "intent", ref, "minecraft:zombie -> ENGAGE", Map.of());
-		assertEquals("[SmartMobs] Mira Hollow intent: minecraft:zombie -> ENGAGE",
+		assertEquals("[SmartMobs] Mira Hollow intent: minecraft:zombie -> engaging",
 				DebugFormat.event(event, names));
-		assertEquals("[SmartMobs] #a1b2c3d4 intent: minecraft:zombie -> ENGAGE",
+		assertEquals("[SmartMobs] #a1b2c3d4 intent: minecraft:zombie -> engaging",
 				DebugFormat.event(event, DebugTagProvider.uuid()));
 
 		MobProfile base = new MobProfile("minecraft:zombie", MobCategory.MONSTER, Set.of(), 0.25, 20.0);
@@ -227,8 +227,42 @@ class DebugFormatTest {
 		data.put("chosen", "25.00");
 		DebugEvent event = new DebugEvent(10L, "change", ref, "target switched", data);
 		assertEquals("[SmartMobs] #a1b2c3d4 change: target switched "
-				+ "[cause=TARGET_SWITCHED, chosen=25.00, domain=TARGET, required=24.00]",
+				+ "[cause=switched target, chosen=25.00, domain=target, required=24.00]",
 				DebugFormat.event(event));
+	}
+
+	@Test
+	void eventFormatSanitizesMessageAndDataUuidsEnumsAndTagFields() {
+		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
+		Map<String, String> data = new java.util.LinkedHashMap<>();
+		data.put("target", TARGET_ID.toString());
+		data.put("rivalTarget", LEADER_ID.toString());
+		data.put("detail", "locked onto " + LEADER_ID);
+		data.put("cause", "TARGET_SWITCHED");
+		data.put("intent", "ENGAGE");
+		DebugEvent event = new DebugEvent(10L, "target", ref,
+				"minecraft:zombie -> ENGAGE targeting " + TARGET_ID, data);
+
+		String uuidOutput = DebugFormat.event(event);
+		assertFalse(uuidOutput.contains(TARGET_ID.toString()));
+		assertFalse(uuidOutput.contains(LEADER_ID.toString()));
+		assertFalse(uuidOutput.contains(MOB_ID.toString()));
+		assertTrue(uuidOutput.contains("target=#deadbeef"));
+		assertTrue(uuidOutput.contains("rivalTarget=#00112233"));
+		assertTrue(uuidOutput.contains("#00112233"));
+		assertTrue(uuidOutput.contains("-> engaging"));
+		assertTrue(uuidOutput.contains("cause=switched target"));
+		assertTrue(uuidOutput.contains("intent=engaging"));
+		assertFalse(uuidOutput.contains("TARGET_SWITCHED"));
+		assertFalse(uuidOutput.contains("ENGAGE"));
+
+		String namedOutput = DebugFormat.event(event, namesProvider());
+		assertFalse(namedOutput.contains(TARGET_ID.toString()));
+		assertFalse(namedOutput.contains(LEADER_ID.toString()));
+		assertTrue(namedOutput.contains("target=Rowan Ashford"));
+		assertTrue(namedOutput.contains("rivalTarget=Silas Thorne"));
+		assertTrue(namedOutput.contains("targeting Rowan Ashford"));
+		assertTrue(namedOutput.contains("locked onto Silas Thorne"));
 	}
 
 	@Test

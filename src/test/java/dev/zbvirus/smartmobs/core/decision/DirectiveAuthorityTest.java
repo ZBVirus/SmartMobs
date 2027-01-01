@@ -355,6 +355,27 @@ class DirectiveAuthorityTest {
 	}
 
 	@Test
+	void directiveHeldTacticalEngageWithRivalReportsDirectiveNonNullMarginHold() {
+		DirectiveAuthority focus = authority(DirectiveKind.FOCUS_TARGET, TARGET, null,
+				Urgency.TACTICAL, true, 500);
+		BehaviorCatalog catalog = () -> List.of(
+				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, TARGET, null, 50.0, "ordered focus"),
+				proposal(IntentKind.INVESTIGATE, Urgency.TACTICAL, 200.0));
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionState incumbent = new DecisionState(new ScoredIntent(
+				new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, TARGET, null, null, 1.0, "current"),
+				50.0), 90, 0);
+		DecisionResult result = engine.decide(context(normal(), 100, focus), incumbent);
+		assertEquals(IntentKind.ENGAGE, result.chosen().intent().kind());
+		assertFalse(result.transitioned());
+		assertTrue(result.change().isEmpty());
+		assertTrue(result.candidates().stream()
+				.anyMatch(candidate -> candidate.intent().kind() == IntentKind.INVESTIGATE));
+		assertEquals(DecisionResult.HoldKind.DIRECTIVE, result.holdKind().orElseThrow());
+		assertFalse(result.marginEvaluated());
+	}
+
+	@Test
 	void weightedChoiceWithoutAuthorityStillUsesWeightedWordingNotBest() {
 		BehaviorCatalog catalog = () -> List.of(
 				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 10.0),

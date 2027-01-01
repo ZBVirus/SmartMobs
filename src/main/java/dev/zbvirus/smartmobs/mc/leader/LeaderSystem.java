@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -99,8 +101,15 @@ public final class LeaderSystem {
 	private static final int MAX_CLUSTER_CACHE_ENTRIES = 256;
 	private static final double CLUSTER_POSITION_TOLERANCE_SQ = 4.0;
 	private static final int MAX_DEAD_ENTRIES = 1024;
+	private static final int MAX_MEMBER_STATE_ENTRIES = 1024;
+	private static final int MAX_LEADER_STATE_ENTRIES = 1024;
+	/** Bounded retention for unloaded member/leader group state after lazy grace. */
+	private static final int UNLOAD_STATE_TTL_TICKS = Math.max(
+			LeaderAssignmentPolicy.LEADER_LOSS_GRACE_TICKS, RosterPolicy.ROSTER_LEAVE_GRACE_TICKS);
 	private static final int MAX_QUERY_CANDIDATES = 48;
 	private static final int MAX_PACK_CANDIDATES = 32;
+	private static final int MAX_PENDING_PACK_PROPOSALS =
+			PackTargetIncumbentPolicy.MAX_PACK_TARGET_PROPOSALS * 2;
 
 	/** Cleanup reason distinguishing lazy unload grace from hard clears. */
 	public enum CleanupReason {
@@ -183,6 +192,9 @@ public final class LeaderSystem {
 	private record FlankStatus(int slot, int maxSlots, FlankReason reason, long sinceTick) {
 	}
 
+	private record PackProposalKey(UUID observer, UUID target) {
+	}
+
 	/** Per-plan termination metadata retained after a directive plan ends. */
 	public record DirectiveEnd(
 			DirectiveChangeKind kind,
@@ -209,6 +221,7 @@ public final class LeaderSystem {
 		private EntityRef leader;
 		private int tier = 1;
 		private long createdTick;
+		private long lastTouchedTick;
 		private boolean rosterInitialized;
 		private long rosterRefreshedTick = -1L;
 		private long rosterStructuralVersion = -1L;
@@ -225,6 +238,7 @@ public final class LeaderSystem {
 			this.leader = leader;
 			this.tier = tier < 1 ? 1 : tier;
 			this.createdTick = Math.max(0L, now);
+			this.lastTouchedTick = this.createdTick;
 		}
 	}
 
@@ -246,6 +260,10 @@ public final class LeaderSystem {
 	private final Map<UUID, Long> deadAt = new HashMap<>();
 	private final Map<UUID, Long> hardClearedAt = new HashMap<>();
 	private final Map<UUID, DirectiveEnd> directiveEnds = new HashMap<>();
+	private final Map<UUID, Long> memberUnloadedAt = new HashMap<>();
+	private final Map<UUID, Long> leaderUnloadedAt = new HashMap<>();
+	private final Map<Long, LinkedHashMap<PackProposalKey, Boolean>> pendingPackProposals = new LinkedHashMap<>();
+	private long lastStatePruneTick = -1L;
 	private long lastPackPruneTick = -1L;
 
 	public LeaderSystem(ServerLevel level, Function<UUID, Entity> resolver, SmartMobsConfig config) {
@@ -312,7 +330,10 @@ public final class LeaderSystem {
 
 	public void onEntityLoad(Entity entity, EntityRef ref, ResolvedProfile profile, long now) {
 		knownRefs.put(ref.id(), ref);
+		memberUnloadedAt.remove(ref.id());
+		leaderUnloadedAt.remove(ref.id());
 		if (isStructuralLeader(entity, profile)) {
+			confirmStructuralLeader(ref);
 			boolean added = putLeader(ref, EntityAdapter.toVec3(entity), now);
 			if (added) {
 				spawnNeedCache.invalidateAll();
@@ -325,6 +346,8 @@ public final class LeaderSystem {
 		knownRefs.put(ref.id(), ref);
 		spawnNeedCache.invalidateAll();
 		if (isStructuralLeader(entity, profile)) {
+			confirmStructuralLeader(ref);
+			leaderUnloadedAt.remove(ref.id());
 			putLeader(ref, EntityAdapter.toVec3(entity), now);
 			ServerDebugManager.get().reportLeader(entity);
 		}
@@ -339,7 +362,10 @@ public final class LeaderSystem {
 
 	public void refreshLeader(Mob mob, EntityRef ref, ResolvedProfile profile, long now) {
 		knownRefs.put(ref.id(), ref);
+		memberUnloadedAt.remove(ref.id());
 		if (isStructuralLeader(mob, profile)) {
+			confirmStructuralLeader(ref);
+			leaderUnloadedAt.remove(ref.id());
 			boolean added = putLeader(ref, EntityAdapter.toVec3(mob), now);
 			if (added) {
 				spawnNeedCache.invalidateAll();
@@ -352,6 +378,7 @@ public final class LeaderSystem {
 			}
 			LeaderGroupState removedState = leaderStates.remove(ref.id());
 			boolean hadState = removedState != null;
+			leaderUnloadedAt.remove(ref.id());
 			if (removedState != null && removedState.plan != null) {
 				clearDirectiveTargetReference(removedState, now, DirectiveChangeKind.CLEARED,
 						DirectiveRationale.LEADER_INELIGIBLE);
@@ -359,7 +386,9 @@ public final class LeaderSystem {
 			if (wasLeader || hadState) {
 				clusterCache.remove(ref.id());
 				hardClearedAt.put(ref.id(), Math.max(0L, now));
+				pruneHardCleared();
 				memberStates.remove(ref.id());
+				memberUnloadedAt.remove(ref.id());
 				hardClearMembersAssignedTo(ref.id());
 				removeMemberFromRosters(ref, now);
 			}
@@ -408,12 +437,18 @@ public final class LeaderSystem {
 	 * directive state.
 	 */
 	public void cleanup(UUID id, CleanupReason reason, boolean invalidateBoardTarget) {
+		cleanup(id, reason, invalidateBoardTarget, level != null ? level.getGameTime() : 0L);
+	}
+
+	/** Explicit-tick cleanup overload for lifecycle events and headless state tests. */
+	void cleanup(UUID id, CleanupReason reason, boolean invalidateBoardTarget, long now) {
 		if (id == null) {
 			return;
 		}
 		CleanupReason effective = reason == null ? CleanupReason.DEAD : reason;
 		EntityRef ref = resolveKnownRef(id);
-		long now = level != null ? level.getGameTime() : 0L;
+		long safeNow = Math.max(0L, now);
+		now = safeNow;
 		if (effective == CleanupReason.UNLOAD) {
 			knownRefs.remove(id);
 			boolean removedLeader = index.remove(id);
@@ -421,6 +456,12 @@ public final class LeaderSystem {
 				spawnNeedCache.invalidateAll();
 			}
 			clusterCache.remove(id);
+			if (memberStates.containsKey(id)) {
+				memberUnloadedAt.put(id, Math.max(0L, now));
+			}
+			if (leaderStates.containsKey(id)) {
+				leaderUnloadedAt.put(id, Math.max(0L, now));
+			}
 			if (ref != null) {
 				packStateStore.recordUnload(ref, now);
 			}
@@ -435,6 +476,8 @@ public final class LeaderSystem {
 		hardClearedAt.put(id, now);
 		pruneHardCleared();
 		knownRefs.remove(id);
+		memberUnloadedAt.remove(id);
+		leaderUnloadedAt.remove(id);
 		boolean removedLeader = index.remove(id);
 		if (removedLeader) {
 			spawnNeedCache.invalidateAll();
@@ -497,20 +540,150 @@ public final class LeaderSystem {
 	}
 
 	private void pruneHardCleared() {
-		if (hardClearedAt.size() < MAX_DEAD_ENTRIES) {
-			return;
+		while (hardClearedAt.size() > MAX_DEAD_ENTRIES) {
+			UUID oldest = null;
+			long oldestTick = Long.MAX_VALUE;
+			for (Map.Entry<UUID, Long> entry : hardClearedAt.entrySet()) {
+				long tick = entry.getValue();
+				if (tick < oldestTick || (tick == oldestTick
+						&& (oldest == null || entry.getKey().compareTo(oldest) < 0))) {
+					oldestTick = tick;
+					oldest = entry.getKey();
+				}
+			}
+			if (oldest == null) {
+				break;
+			}
+			hardClearedAt.remove(oldest);
 		}
+	}
+
+	/** Clears a hard-clear marker once a leader is re-confirmed as a valid structural leader. */
+	void confirmStructuralLeader(EntityRef ref) {
+		if (ref != null) {
+			hardClearedAt.remove(ref.id());
+		}
+	}
+
+	private void putMemberState(MemberState state) {
+		UUID id = state.self().id();
+		if (!memberStates.containsKey(id) && memberStates.size() >= MAX_MEMBER_STATE_ENTRIES) {
+			evictOldestMemberState();
+		}
+		memberStates.put(id, state);
+	}
+
+	private void evictOldestMemberState() {
 		UUID oldest = null;
 		long oldestTick = Long.MAX_VALUE;
-		for (Map.Entry<UUID, Long> entry : hardClearedAt.entrySet()) {
-			if (entry.getValue() < oldestTick) {
-				oldestTick = entry.getValue();
+		for (Map.Entry<UUID, MemberState> entry : memberStates.entrySet()) {
+			long tick = entry.getValue().updatedTick();
+			if (tick < oldestTick || (tick == oldestTick
+					&& (oldest == null || entry.getKey().compareTo(oldest) < 0))) {
+				oldestTick = tick;
 				oldest = entry.getKey();
 			}
 		}
 		if (oldest != null) {
-			hardClearedAt.remove(oldest);
+			memberStates.remove(oldest);
+			memberUnloadedAt.remove(oldest);
 		}
+	}
+
+	private void evictOldestLeaderState() {
+		UUID oldest = null;
+		long oldestTick = Long.MAX_VALUE;
+		for (Map.Entry<UUID, LeaderGroupState> entry : leaderStates.entrySet()) {
+			long tick = entry.getValue().lastTouchedTick;
+			if (tick < oldestTick || (tick == oldestTick
+					&& (oldest == null || entry.getKey().compareTo(oldest) < 0))) {
+				oldestTick = tick;
+				oldest = entry.getKey();
+			}
+		}
+		if (oldest != null) {
+			LeaderGroupState removed = leaderStates.remove(oldest);
+			leaderUnloadedAt.remove(oldest);
+			clusterCache.remove(oldest);
+			if (removed != null && removed.plan != null) {
+				clearDirectiveTargetReference(removed, 0L, DirectiveChangeKind.CLEARED,
+						DirectiveRationale.LEADER_INELIGIBLE);
+			}
+		}
+	}
+
+	private void maybePruneTransientStates(long now) {
+		if (now < 0) {
+			return;
+		}
+		if (lastStatePruneTick >= 0 && now >= lastStatePruneTick
+				&& now - lastStatePruneTick < RosterPolicy.ROSTER_REFRESH_TICKS) {
+			return;
+		}
+		pruneTransientStates(now);
+		lastStatePruneTick = now;
+	}
+
+	/**
+	 * Expires unloaded member/leader group state after the bounded assignment/roster grace
+	 * and enforces deterministic oldest-eviction caps. Exposed for headless state tests.
+	 */
+	void pruneTransientStates(long now) {
+		if (now < 0) {
+			return;
+		}
+		List<UUID> expiredMembers = new ArrayList<>();
+		for (Map.Entry<UUID, Long> entry : memberUnloadedAt.entrySet()) {
+			Long since = entry.getValue();
+			if (since == null || (now >= since && now - since >= UNLOAD_STATE_TTL_TICKS)) {
+				expiredMembers.add(entry.getKey());
+			}
+		}
+		for (UUID id : expiredMembers) {
+			MemberState removed = memberStates.remove(id);
+			memberUnloadedAt.remove(id);
+			EntityRef ref = removed == null ? null : removed.self();
+			if (ref == null) {
+				ref = resolveKnownRef(id);
+			}
+			if (ref != null) {
+				removeMemberFromRosters(ref, now);
+			}
+		}
+		List<UUID> expiredLeaders = new ArrayList<>();
+		for (Map.Entry<UUID, Long> entry : leaderUnloadedAt.entrySet()) {
+			Long since = entry.getValue();
+			if (since == null || (now >= since && now - since >= UNLOAD_STATE_TTL_TICKS)) {
+				expiredLeaders.add(entry.getKey());
+			}
+		}
+		for (UUID id : expiredLeaders) {
+			LeaderGroupState removed = leaderStates.remove(id);
+			leaderUnloadedAt.remove(id);
+			clusterCache.remove(id);
+			if (removed != null && removed.plan != null) {
+				clearDirectiveTargetReference(removed, now, DirectiveChangeKind.CLEARED,
+						DirectiveRationale.LEADER_INELIGIBLE);
+			}
+		}
+		while (memberStates.size() > MAX_MEMBER_STATE_ENTRIES) {
+			evictOldestMemberState();
+		}
+		while (leaderStates.size() > MAX_LEADER_STATE_ENTRIES) {
+			evictOldestLeaderState();
+		}
+	}
+
+	int memberStateCount() {
+		return memberStates.size();
+	}
+
+	int leaderStateCount() {
+		return leaderStates.size();
+	}
+
+	int hardClearedCount() {
+		return hardClearedAt.size();
 	}
 
 	/** Removes a member from every leader roster and releases any flank slot it held. */
@@ -767,6 +940,9 @@ public final class LeaderSystem {
 		Objects.requireNonNull(rules, "rules");
 		Objects.requireNonNull(config, "config");
 
+		memberUnloadedAt.remove(selfRef.id());
+		leaderUnloadedAt.remove(selfRef.id());
+		maybePruneTransientStates(now);
 		CoordinationResult packResult = resolvePackGroup(self, selfRef, selfProfile, selfPos, nearby, memory,
 				config, now);
 		if (packResult != null) {
@@ -891,8 +1067,10 @@ public final class LeaderSystem {
 			return;
 		}
 		memberStates.remove(selfRef.id());
+		memberUnloadedAt.remove(selfRef.id());
 		LeaderGroupState removedState = leaderStates.remove(selfRef.id());
 		if (removedState != null) {
+			leaderUnloadedAt.remove(selfRef.id());
 			if (removedState.plan != null) {
 				clearDirectiveTargetReference(removedState, now, DirectiveChangeKind.CLEARED,
 						DirectiveRationale.LEADER_INELIGIBLE);
@@ -928,7 +1106,8 @@ public final class LeaderSystem {
 				: Optional.of(previous.incumbent().leader());
 		if (decision.incumbent().isPresent()) {
 			LeaderAssignmentPolicy.Incumbent next = decision.incumbent().get();
-			memberStates.put(self.id(), new MemberState(self, next, decision.reason(), now));
+			putMemberState(new MemberState(self, next, decision.reason(), now));
+			memberUnloadedAt.remove(self.id());
 			LeaderGroupState state = ensureLeaderState(next.leader(), next.tier(), now);
 			setLeaderTier(state, next.tier(), now);
 			boolean leaderChanged = previousLeader.isEmpty()
@@ -946,6 +1125,7 @@ public final class LeaderSystem {
 			}
 		} else {
 			memberStates.remove(self.id());
+			memberUnloadedAt.remove(self.id());
 			if (previousLeader.isPresent()) {
 				EntityRef oldLeader = previousLeader.get();
 				removeMemberFromLeaderRoster(oldLeader, self, now);
@@ -961,11 +1141,17 @@ public final class LeaderSystem {
 	private LeaderGroupState ensureLeaderState(EntityRef leader, int tier, long now) {
 		LeaderGroupState state = leaderStates.get(leader.id());
 		if (state == null) {
+			if (leaderStates.size() >= MAX_LEADER_STATE_ENTRIES) {
+				evictOldestLeaderState();
+			}
 			state = new LeaderGroupState(leader, tier, now);
 			leaderStates.put(leader.id(), state);
 		} else {
 			state.leader = leader;
 		}
+		state.lastTouchedTick = Math.max(state.lastTouchedTick, Math.max(0L, now));
+		leaderUnloadedAt.remove(leader.id());
+		confirmStructuralLeader(leader);
 		return state;
 	}
 
@@ -979,16 +1165,16 @@ public final class LeaderSystem {
 		}
 	}
 
-	private boolean isIncumbentHardInvalid(EntityRef leader, long now) {
+	boolean isIncumbentHardInvalid(EntityRef leader, long now) {
 		if (leader == null) {
 			return false;
 		}
-		if (isRecentlyDead(leader.id(), now) || hardClearedAt.containsKey(leader.id())) {
+		if (isRecentlyDead(leader.id(), now)) {
 			return true;
 		}
 		Entity entity = resolver.apply(leader.id());
 		if (entity == null) {
-			return false;
+			return hardClearedAt.containsKey(leader.id());
 		}
 		if (!(entity instanceof LivingEntity living)) {
 			return true;
@@ -998,7 +1184,13 @@ public final class LeaderSystem {
 			return true;
 		}
 		ResolvedProfile profile = EntityAdapter.profileOf(living);
-		return !isStructuralLeader(living, profile);
+		if (!isStructuralLeader(living, profile)) {
+			return true;
+		}
+		// The leader is re-confirmed as a valid loaded structural leader: clear any stale
+		// hard-clear brand so followers keep their assignment instead of flip-flopping.
+		confirmStructuralLeader(leader);
+		return false;
 	}
 
 	private Vec3 resolveLeaderPosition(EntityRef leader, long now) {
@@ -1035,6 +1227,7 @@ public final class LeaderSystem {
 		}
 		LeaderGroupState state = ensureLeaderState(leader, tier, now);
 		state.tier = tier;
+		state.lastTouchedTick = Math.max(state.lastTouchedTick, Math.max(0L, now));
 		OrganizationProfile organization = OrganizationProfile.forTier(tier);
 		List<RosterPolicy.MemberInput> filteredObserved = new ArrayList<>(observed.size());
 		for (RosterPolicy.MemberInput input : observed) {
@@ -1564,6 +1757,25 @@ public final class LeaderSystem {
 	CoordinationResult resolvePackDecision(EntityRef selfRef, ResolvedProfile selfProfile, Vec3 selfPos,
 			double selfHealthFraction, List<PackStabilityPolicy.MemberObservation> observations,
 			List<EntityObservation> nearby, MemoryView memory, long now, SmartMobsConfig config) {
+		return resolvePackDecision(selfRef, selfProfile, selfPos, selfHealthFraction, observations, nearby,
+				memory, now, config, this::observeLoadedAttacker);
+	}
+
+	/** Overload with an injectable loaded-attacker observer used by headless regression tests. */
+	CoordinationResult resolvePackDecision(EntityRef selfRef, ResolvedProfile selfProfile, Vec3 selfPos,
+			double selfHealthFraction, List<PackStabilityPolicy.MemberObservation> observations,
+			List<EntityObservation> nearby, MemoryView memory, long now, SmartMobsConfig config,
+			Function<EntityRef, Optional<EntityObservation>> attackerObserver) {
+		return resolvePackDecision(selfRef, selfProfile, selfPos, selfHealthFraction, observations, nearby,
+				memory, now, config, attackerObserver, null);
+	}
+
+	/** Overload with an injectable loaded-target observer used by headless regression tests. */
+	CoordinationResult resolvePackDecision(EntityRef selfRef, ResolvedProfile selfProfile, Vec3 selfPos,
+			double selfHealthFraction, List<PackStabilityPolicy.MemberObservation> observations,
+			List<EntityObservation> nearby, MemoryView memory, long now, SmartMobsConfig config,
+			Function<EntityRef, Optional<EntityObservation>> attackerObserver,
+			Function<EntityRef, Optional<EntityObservation>> targetObserver) {
 		if (selfRef == null || selfProfile == null || selfPos == null || observations == null
 				|| !isEligiblePackSelf(selfProfile)) {
 			return null;
@@ -1660,12 +1872,17 @@ public final class LeaderSystem {
 		if (!isInPack(selfRef, packId)) {
 			return null;
 		}
-		submitPackThreatProposals(selfRef, selfPos, memory, nearby, now, effectiveConfig);
+		submitPackThreatProposals(selfRef, selfPos, memory, nearby, now, effectiveConfig,
+				attackerObserver);
 		Optional<PackTargetAuthority> incumbent = packStateStore.why(selfRef)
 				.flatMap(PackWhy::target);
 		Optional<PackTargetIncumbentPolicy.TargetObservation> targetObservation = incumbent
-				.map(authority -> observePackTarget(authority.target(), authority.lastKnownPosition()));
+				.map(authority -> observePackTarget(authority.target(), authority.lastKnownPosition(),
+						now, targetObserver));
 		packStateStore.resolveTarget(now, packId, alphaRefresh, targetObservation);
+		if (alphaRefresh) {
+			pendingPackProposals.remove(packId);
+		}
 		return packCoordination(selfRef, now).orElse(null);
 	}
 
@@ -1680,6 +1897,13 @@ public final class LeaderSystem {
 			return;
 		}
 		packStateStore.pruneDissolves(now);
+		if (!pendingPackProposals.isEmpty()) {
+			Set<Long> activePackIds = new HashSet<>();
+			for (PackStabilityPolicy.PackIncumbent incumbent : packStateStore.snapshots()) {
+				activePackIds.add(incumbent.packId());
+			}
+			pendingPackProposals.keySet().removeIf(id -> !activePackIds.contains(id));
+		}
 		lastPackPruneTick = now;
 	}
 
@@ -1690,11 +1914,12 @@ public final class LeaderSystem {
 			return;
 		}
 		submitPackThreatProposals(member, memberPosition, memory, nearby, now,
-				config == null ? this.config : config);
+				config == null ? this.config : config, this::observeLoadedAttacker);
 	}
 
 	private void submitPackThreatProposals(EntityRef member, Vec3 memberPosition, MemoryView memory,
-			List<EntityObservation> nearby, long now, SmartMobsConfig config) {
+			List<EntityObservation> nearby, long now, SmartMobsConfig config,
+			Function<EntityRef, Optional<EntityObservation>> attackerObserver) {
 		if (member == null || memberPosition == null) {
 			return;
 		}
@@ -1707,15 +1932,47 @@ public final class LeaderSystem {
 				.flatMap(PackWhy::target)
 				.map(PackTargetAuthority::target);
 		Optional<PackTargetIncumbentPolicy.PackTargetProposal> attacker = freshestLoadedLegalAttacker(
-				member, memory, now, config);
-		if (attacker.isPresent() && !isSamePackTarget(incumbentTarget, attacker.get().target())) {
-			packStateStore.addTargetProposal(packId, attacker.get());
+				member, memory, now, config, attackerObserver);
+		// Direct-attacker proposals always take precedence, including an attacker that is
+		// already the incumbent, so an alpha refresh cannot replace it with closer prey.
+		if (attacker.isPresent()) {
+			submitPendingProposal(packId, attacker.get());
 		}
 		Optional<PackTargetIncumbentPolicy.PackTargetProposal> prey = nearestLegalPreyProposal(member,
 				memberPosition, nearby, now);
 		if (prey.isPresent() && !isSamePackTarget(incumbentTarget, prey.get().target())) {
-			packStateStore.addTargetProposal(packId, prey.get());
+			submitPendingProposal(packId, prey.get());
 		}
+	}
+
+	/** Deduplicates pending proposals by observer+target until the next alpha refresh. */
+	private void submitPendingProposal(long packId, PackTargetIncumbentPolicy.PackTargetProposal proposal) {
+		LinkedHashMap<PackProposalKey, Boolean> pending = pendingPackProposals.get(packId);
+		if (pending == null) {
+			if (pendingPackProposals.size() >= PackStateStore.MAX_PACKS) {
+				Iterator<Long> packIterator = pendingPackProposals.keySet().iterator();
+				if (packIterator.hasNext()) {
+					packIterator.next();
+					packIterator.remove();
+				}
+			}
+			pending = new LinkedHashMap<>();
+			pendingPackProposals.put(packId, pending);
+		}
+		PackProposalKey key = new PackProposalKey(proposal.observer().id(), proposal.target().id());
+		Boolean priorDirect = pending.get(key);
+		if (priorDirect != null && (priorDirect || !proposal.directAttacker())) {
+			return;
+		}
+		if (priorDirect == null && pending.size() >= MAX_PENDING_PACK_PROPOSALS) {
+			Iterator<Map.Entry<PackProposalKey, Boolean>> iterator = pending.entrySet().iterator();
+			if (iterator.hasNext()) {
+				iterator.next();
+				iterator.remove();
+			}
+		}
+		pending.put(key, proposal.directAttacker());
+		packStateStore.addTargetProposal(packId, proposal);
 	}
 
 	private static boolean isSamePackTarget(Optional<EntityRef> incumbent, EntityRef candidate) {
@@ -1724,8 +1981,9 @@ public final class LeaderSystem {
 	}
 
 	private Optional<PackTargetIncumbentPolicy.PackTargetProposal> freshestLoadedLegalAttacker(
-			EntityRef member, MemoryView memory, long now, SmartMobsConfig config) {
-		if (memory == null) {
+			EntityRef member, MemoryView memory, long now, SmartMobsConfig config,
+			Function<EntityRef, Optional<EntityObservation>> attackerObserver) {
+		if (memory == null || attackerObserver == null) {
 			return Optional.empty();
 		}
 		int ttl = config.memoryAttackerGrudgeTicks();
@@ -1749,24 +2007,41 @@ public final class LeaderSystem {
 			if (target.id().equals(member.id()) || isRecentlyDead(target.id(), now)) {
 				continue;
 			}
-			Entity live = resolver.apply(target.id());
-			if (!(live instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()
-					|| (level != null && living.level() != level)
-					|| (living instanceof Player player && player.isSpectator())) {
+			Optional<EntityObservation> observation = attackerObserver.apply(target);
+			if (observation == null || observation.isEmpty()) {
 				continue;
 			}
-			ResolvedProfile profile = EntityAdapter.profileOf(living);
-			if (ProtectionPolicy.isUnknownFallback(profile)) {
+			EntityObservation obs = observation.get();
+			if (obs.entity() == null || ProtectionPolicy.isUnknownFallback(obs.profile())
+					|| !PackTargetPolicy.canTarget(obs.entity(), obs.profile(), true)) {
 				continue;
 			}
-			EntityRef targetRef = EntityAdapter.refOf(living);
-			if (!PackTargetPolicy.canTarget(targetRef, profile, true)) {
-				continue;
-			}
-			return Optional.of(new PackTargetIncumbentPolicy.PackTargetProposal(targetRef,
-					EntityAdapter.toVec3(living), member, fact.observedAtTick(), true, true, true));
+			return Optional.of(new PackTargetIncumbentPolicy.PackTargetProposal(obs.entity(),
+					obs.position(), member, fact.observedAtTick(), true, true, true));
 		}
 		return Optional.empty();
+	}
+
+	private Optional<EntityObservation> observeLoadedAttacker(EntityRef target) {
+		if (target == null) {
+			return Optional.empty();
+		}
+		Entity live = resolver.apply(target.id());
+		if (!(live instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()
+				|| (level != null && living.level() != level)
+				|| (living instanceof Player player && player.isSpectator())) {
+			return Optional.empty();
+		}
+		ResolvedProfile profile = EntityAdapter.profileOf(living);
+		if (ProtectionPolicy.isUnknownFallback(profile)) {
+			return Optional.empty();
+		}
+		EntityRef targetRef = EntityAdapter.refOf(living);
+		if (!PackTargetPolicy.canTarget(targetRef, profile, true)) {
+			return Optional.empty();
+		}
+		return Optional.of(new EntityObservation(targetRef, EntityAdapter.toVec3(living), profile,
+				EntityAdapter.healthFraction(living)));
 	}
 
 	private Optional<PackTargetIncumbentPolicy.PackTargetProposal> nearestLegalPreyProposal(
@@ -1864,13 +2139,27 @@ public final class LeaderSystem {
 	}
 
 	private PackTargetIncumbentPolicy.TargetObservation observePackTarget(EntityRef target,
-			Vec3 lastKnownPosition) {
+			Vec3 lastKnownPosition, long now,
+			Function<EntityRef, Optional<EntityObservation>> targetObserver) {
 		if (target == null) {
 			return new PackTargetIncumbentPolicy.TargetObservation(
 					new EntityRef(new UUID(0L, 0L), EntityKind.OTHER),
 					lastKnownPosition == null ? new Vec3(0, 0, 0) : lastKnownPosition, false, true);
 		}
 		Vec3 fallback = lastKnownPosition == null ? new Vec3(0, 0, 0) : lastKnownPosition;
+		if (isRecentlyDead(target.id(), now)) {
+			return new PackTargetIncumbentPolicy.TargetObservation(target, fallback, true, true);
+		}
+		if (targetObserver != null) {
+			Optional<EntityObservation> observed = targetObserver.apply(target);
+			if (observed == null || observed.isEmpty() || observed.get().entity() == null) {
+				return new PackTargetIncumbentPolicy.TargetObservation(target, fallback, false, false);
+			}
+			EntityObservation obs = observed.get();
+			boolean invalid = ProtectionPolicy.isUnknownFallback(obs.profile())
+					|| !PackTargetPolicy.canTarget(obs.entity(), obs.profile(), true);
+			return new PackTargetIncumbentPolicy.TargetObservation(target, obs.position(), true, invalid);
+		}
 		Entity live = resolver.apply(target.id());
 		if (live == null) {
 			return new PackTargetIncumbentPolicy.TargetObservation(target, fallback, false, false);
@@ -1899,6 +2188,13 @@ public final class LeaderSystem {
 			return;
 		}
 		packStateStore.invalidateTarget(member, target, now);
+		Optional<Long> packId = packStateStore.packIdOf(member);
+		if (packId.isPresent()) {
+			LinkedHashMap<PackProposalKey, Boolean> pending = pendingPackProposals.get(packId.get());
+			if (pending != null) {
+				pending.keySet().removeIf(key -> key.target().equals(target.id()));
+			}
+		}
 	}
 
 	/** Builds the immutable pack group snapshot for a pack member. */
@@ -1981,6 +2277,7 @@ public final class LeaderSystem {
 		Objects.requireNonNull(request, "request");
 		int tier = request.organization().tier();
 		LeaderGroupState state = ensureLeaderState(leaderRef, tier, request.now());
+		state.lastTouchedTick = Math.max(state.lastTouchedTick, Math.max(0L, request.now()));
 		setLeaderTier(state, tier, request.now());
 		DirectivePlan previousPlan = state.plan;
 		DirectivePlanPolicy.Update update = DirectivePlanPolicy.resolve(
@@ -2157,6 +2454,10 @@ public final class LeaderSystem {
 		deadAt.clear();
 		hardClearedAt.clear();
 		directiveEnds.clear();
+		memberUnloadedAt.clear();
+		leaderUnloadedAt.clear();
+		pendingPackProposals.clear();
+		lastStatePruneTick = -1L;
 	}
 
 	/** Package-visible cluster cache record validating structural, position, and TTL state. */
