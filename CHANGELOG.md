@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0 - 2027-01-01
+
+- Decisive decisions: hysteresis, transition cooldown, tactical commitment, absence grace,
+  live-incumbent scoring, immediate hard-emergency lane, sustained survival lane with dwell
+  and switch margin, and bounded stale/idle release.
+- Target and destination authority: incumbent retention with switch grace/margin, direct
+  attacker precedence, unloaded-target grace, committed destinations (including
+  target-relative anchors) with bounded revalidation, plus ranged standoff hysteresis,
+  deterministic projectile dodge sides/grace, and creeper demolition dwell/verify stability.
+- Player and operator explainability: bounded per-mob change log with human-readable
+  causes and scores across intent, target, destination, ranged, creeper, dodge, group,
+  directive, and pack changes; new `/smartmobs why [target]` command and explanation details
+  in debug inspect and debug events.
+- Group stability: leader-assignment tenure/margin/grace, command roster hysteresis and cap,
+  flank-slot retention/cap rules, and directive plans with leases, renewal, dwell,
+  health/cover hysteresis, destination margin, and loaded-target grace; directive authority
+  now leads follower decisions and suppresses conflicting individual proposals.
+- Pack stability and runtime wiring: stable pack identities, alpha tenure/health margin and
+  grace, join/retain hysteresis, bounded membership, pending dissolve, shared pack target
+  proposals with attacker overrides and lease/grace, plus correct follower directive reasons.
+- Group/pack explanation state in `why` and `inspect` (leader, roster/grace, directive,
+  flank, pack alpha/status/shared target), and semantic group/pack change events.
+- Unit, GameTest, and runtime regression suites expanded for group, pack, explanation,
+  targeting, destination, ranged, dodge, and creeper stability; version bumped to 0.2.0.
+
 ## 0.1.0 - 2026-12-23
 
 Initial release for Minecraft 26.3 (Fabric Loader 0.20.1, Java 25, Fabric API 0.169.0+26.3).

@@ -5,8 +5,10 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import dev.zbvirus.smartmobs.core.api.MobCapability;
+import dev.zbvirus.smartmobs.core.api.MobCategory;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
 import dev.zbvirus.smartmobs.core.api.RuleSnapshot;
+import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 
 /**
@@ -18,6 +20,11 @@ public final class CreeperDemolitionPolicy {
 	public static final int DEFAULT_MAX_SAMPLES = 24;
 	public static final double DEFAULT_MAX_SEARCH_DISTANCE = 12.0;
 	public static final double PRIME_RANGE = 2.6;
+	public static final double PRIME_HOLD_RANGE = 3.0;
+	public static final int CREEPER_VERIFY_INTERVAL_TICKS = 10;
+	public static final int CREEPER_PRIME_DWELL_TICKS = 10;
+	public static final int CREEPER_RELEASE_DWELL_TICKS = 10;
+	private static final double APPROACH_ANCHOR_DISTANCE = 4.0;
 
 	private CreeperDemolitionPolicy() {
 	}
@@ -37,6 +44,9 @@ public final class CreeperDemolitionPolicy {
 		if (!rules.mobGriefing()) {
 			return false;
 		}
+		if (rules.peaceful() && profile.base().category() == MobCategory.MONSTER) {
+			return false;
+		}
 		if (!leaderGroup || selfIsLeader) {
 			return false;
 		}
@@ -44,6 +54,33 @@ public final class CreeperDemolitionPolicy {
 			return false;
 		}
 		return true;
+	}
+
+	/** Live runtime/config/peaceful gate matching the scheduled runtime pause predicate. */
+	public static boolean runtimeAllowsDemolition(SmartMobsConfig config, ResolvedProfile profile,
+			RuleSnapshot rules) {
+		if (config == null || profile == null || rules == null) {
+			return false;
+		}
+		if (!config.masterEnabled()) {
+			return false;
+		}
+		boolean categoryEnabled = profile.base().category() == MobCategory.ANIMAL
+				? config.animalsEnabled() : config.monstersEnabled();
+		if (!categoryEnabled) {
+			return false;
+		}
+		return !(rules.peaceful() && profile.base().category() == MobCategory.MONSTER);
+	}
+
+	/** Full live execution gate including runtime config master/category and peaceful state. */
+	public static boolean canExecute(ResolvedProfile profile, RuleSnapshot rules, SmartMobsConfig config,
+			boolean leaderGroup, boolean selfIsLeader, boolean hasTarget, boolean protectedState,
+			boolean obstacleFound) {
+		if (!runtimeAllowsDemolition(config, profile, rules)) {
+			return false;
+		}
+		return canExecute(profile, rules, leaderGroup, selfIsLeader, hasTarget, protectedState, obstacleFound);
 	}
 
 	/**
@@ -87,5 +124,80 @@ public final class CreeperDemolitionPolicy {
 			return false;
 		}
 		return creeperPos.distanceSquared(obstacle) <= range * range;
+	}
+
+	/** Hold band after priming starts, allowing slight drift without immediate defuse. */
+	public static boolean withinHoldRange(Vec3 creeperPos, Vec3 obstacle) {
+		return withinPrimeRange(creeperPos, obstacle, PRIME_HOLD_RANGE);
+	}
+
+	/** Whether a locked approach point is anchored near its locked obstacle block. */
+	public static boolean isApproachAnchored(Vec3 approach, Vec3 obstacle) {
+		if (approach == null || obstacle == null) {
+			return false;
+		}
+		return approach.distanceSquared(obstacle) <= APPROACH_ANCHOR_DISTANCE * APPROACH_ANCHOR_DISTANCE;
+	}
+
+	/** Whether a safe standable candidate is usable as an approach; never the solid obstacle center. */
+	public static boolean isUsableApproachCandidate(Vec3 safeCandidate, Vec3 obstacle) {
+		return safeCandidate != null && isApproachAnchored(safeCandidate, obstacle);
+	}
+
+	/** Whether two points refer to the same obstacle block (adjacent/diagonal blocks differ). */
+	public static boolean sameObstacleBlock(Vec3 a, Vec3 b) {
+		if (a == null || b == null) {
+			return false;
+		}
+		return (int) Math.floor(a.x()) == (int) Math.floor(b.x())
+				&& (int) Math.floor(a.y()) == (int) Math.floor(b.y())
+				&& (int) Math.floor(a.z()) == (int) Math.floor(b.z());
+	}
+
+	/**
+	 * Extracts a real group directive destination, ignoring the target-position-filled
+	 * destination produced by {@code CreeperDemolishBehavior} when no directive exists.
+	 */
+	public static Vec3 directiveDestination(Vec3 intentDestination, Vec3 decisionTimeTargetPos,
+			Vec3 liveTargetPos) {
+		if (intentDestination == null) {
+			return null;
+		}
+		Vec3 snapshot = decisionTimeTargetPos != null ? decisionTimeTargetPos : liveTargetPos;
+		if (snapshot != null && intentDestination.distanceSquared(snapshot) <= 1.0e-4) {
+			return null;
+		}
+		return intentDestination;
+	}
+
+	/** Whether a non-ignited, non-removed smart-owned swell must be cancelled on a reset. */
+	public static boolean shouldDefuseOwnedSwell(boolean ignited, boolean removed, boolean priming,
+			boolean markerOwned) {
+		return !ignited && !removed && (priming || markerOwned);
+	}
+
+	/**
+	 * Whether a defuse/abort transition must record CREEPER_DEFUSED. With a live creeper the
+	 * swell cancellation is the transition; headless state-only clears log priming endings.
+	 */
+	public static boolean shouldRecordDefused(boolean creeperPresent, boolean wasPriming,
+			boolean cancelledSwell) {
+		return creeperPresent ? cancelledSwell : wasPriming;
+	}
+
+	/**
+	 * Safety gate for release dwell while primed: outside the hold band a swell may only
+	 * continue when its remaining fuse is known to outlast the dwell. Unknown fuse (-1)
+	 * always forces immediate defuse.
+	 */
+	public static boolean canContinueSwellDuringReleaseDwell(boolean withinHold, int fuseTicksRemaining,
+			int releaseDwellTicks) {
+		if (withinHold) {
+			return true;
+		}
+		if (fuseTicksRemaining < 0 || releaseDwellTicks < 0) {
+			return false;
+		}
+		return fuseTicksRemaining > releaseDwellTicks;
 	}
 }

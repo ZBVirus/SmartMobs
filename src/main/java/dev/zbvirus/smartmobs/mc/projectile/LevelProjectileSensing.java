@@ -170,6 +170,9 @@ public final class LevelProjectileSensing {
 				double radius = targetRadius(mob);
 				if (ProjectileThreatGeometry.intersectsWithin(position, velocity, center, radius,
 						ProjectileThreatGeometry.DEFAULT_MAX_TICKS)) {
+					if (brain != null) {
+						brain.recordDodgeThreat(ownerRef, position, velocity, gameTime);
+					}
 					urgentSink.accept(mob);
 				}
 			}
@@ -226,8 +229,14 @@ public final class LevelProjectileSensing {
 		if (candidates.isEmpty()) {
 			return List.of();
 		}
-		return ProjectileThreatGeometry.selectThreats(candidates, self.id(), allowedOwners, targetCenter(mob),
-				targetRadius(mob), ProjectileThreatGeometry.DEFAULT_MAX_TICKS, MAX_THREATS);
+		List<ProjectileThreat> selected = ProjectileThreatGeometry.selectThreats(candidates, self.id(),
+				allowedOwners, targetCenter(mob), targetRadius(mob),
+				ProjectileThreatGeometry.DEFAULT_MAX_TICKS, MAX_THREATS);
+		if (brain != null && !selected.isEmpty()) {
+			ProjectileThreat soonest = selected.get(0);
+			brain.recordDodgeThreat(soonest.owner(), soonest.position(), soonest.velocity(), gameTime);
+		}
+		return selected;
 	}
 
 	private Set<UUID> allowedOwners(Mob mob, MobBrain brain, long gameTime) {

@@ -219,7 +219,13 @@ class DecisionEngineTest {
 			DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
 			DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
 			assertEquals(kind, r1.chosen().intent().kind());
-			DecisionResult r2 = engine.decide(context(zombie, normal(), 110), r1.nextState());
+			// First absence is absorbed by the one-decision grace.
+			DecisionResult grace = engine.decide(context(zombie, normal(), 110), r1.nextState());
+			assertEquals(kind, grace.chosen().intent().kind());
+			assertFalse(grace.transitioned());
+			assertEquals(1, grace.nextState().absentDecisions());
+			// Second consecutive absence is stale; best normal (IDLE here) is chosen.
+			DecisionResult r2 = engine.decide(context(zombie, normal(), 120), grace.nextState());
 			assertEquals(IntentKind.IDLE, r2.chosen().intent().kind());
 			assertTrue(r2.transitioned());
 		}
@@ -322,5 +328,493 @@ class DecisionEngineTest {
 		assertEquals(IntentKind.ENGAGE,
 				swapped.decide(context(wild("minecraft:zombie"), normal(), 100), DecisionState.initial())
 						.chosen().intent().kind());
+	}
+
+	@Test
+	void duplicateKindProposalsAggregateToRepresentativeScoreNotSum() {
+		BehaviorCatalog catalog = () -> List.of(
+				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 10.0),
+				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 30.0));
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionResult result = engine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, result.chosen().intent().kind());
+		assertEquals(30.0, result.chosen().score(), 1e-9);
+
+		// Highest urgency wins the representative slot even when its score is lower.
+		BehaviorCatalog mixedUrgency = () -> List.of(
+				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 50.0),
+				proposal(IntentKind.ENGAGE, Urgency.SURVIVAL, 5.0));
+		DecisionEngine urgentEngine = new DecisionEngine(mixedUrgency, new Random(1L));
+		DecisionResult urgent = urgentEngine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, urgent.chosen().intent().kind());
+		assertEquals(Urgency.SURVIVAL, urgent.chosen().intent().urgency());
+		assertEquals(5.0, urgent.chosen().score(), 1e-9);
+	}
+
+	@Test
+	void sameKindHoldAdoptsLiveIncumbentScoreAndUrgencyEscalationKeepsTransitionTick() {
+		BehaviorCatalog catalog = () -> List.of(ctx -> {
+			long t = ctx.gameTime();
+			if (t == 100) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), 100.0));
+			}
+			if (t == 120) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), 10.0));
+			}
+			return Optional.of(new ScoredIntent(
+					new Intent(IntentKind.ENGAGE, Urgency.SURVIVAL, null, null, null, 1.0, "engage survival"),
+					12.0));
+		}, ctx -> ctx.gameTime() == 120
+				? Optional.of(new ScoredIntent(
+						new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "low"), 11.0))
+				: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(100, r1.nextState().lastTransitionTick());
+		DecisionResult r2 = engine.decide(context(zombie, normal(), 120), r1.nextState());
+		assertEquals(IntentKind.ENGAGE, r2.chosen().intent().kind());
+		// Live incumbent score is 10, so 11 does not clear 1.20 * 10 = 12.
+		assertEquals(10.0, r2.chosen().score(), 1e-9);
+		assertEquals(100, r2.nextState().lastTransitionTick());
+		DecisionResult r3 = engine.decide(context(zombie, normal(), 140), r2.nextState());
+		assertEquals(IntentKind.ENGAGE, r3.chosen().intent().kind());
+		assertEquals(Urgency.SURVIVAL, r3.chosen().intent().urgency());
+		assertEquals(100, r3.nextState().lastTransitionTick());
+		assertFalse(r3.transitioned());
+	}
+
+	@Test
+	void normalGateUsesCommitmentThenChoosesHighestEligibleDeterministically() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"), 10.0))
+						: Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"), 10.0)),
+				ctx -> ctx.gameTime() > 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "b"), 20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() > 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.SEEK_COVER, Urgency.TACTICAL, null, null, null, 1.0, "c"), 30.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial(), false, 20);
+		assertEquals(IntentKind.ENGAGE, r1.chosen().intent().kind());
+		// commitmentTicks(20) = clamp(40, 20, 40) = 40; 30 ticks is still inside commitment.
+		DecisionResult gated = engine.decide(context(zombie, normal(), 130), r1.nextState(), false, 20);
+		assertEquals(IntentKind.ENGAGE, gated.chosen().intent().kind());
+		// At 40 ticks both challengers are eligible; strongest (30) wins deterministically.
+		DecisionResult switched = engine.decide(context(zombie, normal(), 140), gated.nextState(), false, 20);
+		assertEquals(IntentKind.SEEK_COVER, switched.chosen().intent().kind());
+		assertTrue(switched.transitioned());
+
+		// default interval gives commitmentTicks(10) = 20
+		assertEquals(20, dev.zbvirus.smartmobs.core.api.DecisionPolicy.commitmentTicks(10));
+		assertEquals(40, dev.zbvirus.smartmobs.core.api.DecisionPolicy.commitmentTicks(100));
+	}
+
+	@Test
+	void normalAbsenceGraceHoldsThenStaleSwitchesAfterCooldown() {
+		BehaviorCatalog catalog = () -> List.of(ctx -> {
+			if (ctx.gameTime() == 100) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"), 80.0));
+			}
+			return Optional.of(new ScoredIntent(
+					new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "b"), 5.0));
+		});
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, r1.chosen().intent().kind());
+		// First absence: grace holds incumbent.
+		DecisionResult grace = engine.decide(context(zombie, normal(), 105), r1.nextState());
+		assertEquals(IntentKind.ENGAGE, grace.chosen().intent().kind());
+		assertEquals(1, grace.nextState().absentDecisions());
+		// Second absence: stale ignores commitment/hysteresis, keeps 10-tick cooldown.
+		DecisionResult stale = engine.decide(context(zombie, normal(), 110), grace.nextState());
+		assertEquals(IntentKind.INVESTIGATE, stale.chosen().intent().kind());
+		assertTrue(stale.transitioned());
+		assertEquals(0, stale.nextState().absentDecisions());
+	}
+
+	@Test
+	void immediateIncumbentIsReleasedWithoutGrace() {
+		BehaviorCatalog catalog = () -> List.of(ctx -> ctx.gameTime() == 100
+				? Optional.of(new ScoredIntent(
+						new Intent(IntentKind.FLEE, Urgency.EMERGENCY, null, null, null, 1.2, "flee"), 10.0))
+				: Optional.of(new ScoredIntent(
+						new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "inv"), 5.0)));
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.FLEE, r1.chosen().intent().kind());
+		DecisionResult r2 = engine.decide(context(zombie, normal(), 101), r1.nextState());
+		assertEquals(IntentKind.INVESTIGATE, r2.chosen().intent().kind());
+		assertTrue(r2.transitioned());
+		assertEquals(0, r2.nextState().absentDecisions());
+	}
+
+	@Test
+	void immediateIncumbentSwitchesOnlyWhenChallengerClearsUrgentMargin() {
+		BehaviorCatalog catalog = () -> List.of(ctx -> {
+			long t = ctx.gameTime();
+			if (t == 101) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.HIDE, Urgency.EMERGENCY, null, null, null, 1.0, "hide"), 11.0));
+			}
+			if (t == 102) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.HIDE, Urgency.EMERGENCY, null, null, null, 1.0, "hide"), 12.0));
+			}
+			return Optional.empty();
+		}, ctx -> Optional.of(new ScoredIntent(
+				new Intent(IntentKind.FLEE, Urgency.EMERGENCY, null, null, null, 1.2, "flee"), 10.0)));
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.FLEE, r1.chosen().intent().kind());
+		DecisionResult held = engine.decide(context(zombie, normal(), 101), r1.nextState());
+		assertEquals(IntentKind.FLEE, held.chosen().intent().kind());
+		DecisionResult switched = engine.decide(context(zombie, normal(), 102), held.nextState());
+		assertEquals(IntentKind.HIDE, switched.chosen().intent().kind());
+		assertTrue(switched.transitioned());
+	}
+
+	@Test
+	void sustainedLaneEntersImmediatelyAndRespectsDwellAndUrgentMargin() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "a"), 20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 105
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.FLEE, Urgency.SURVIVAL, null, null, null, 1.2, "flee"), 10.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 110
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.HIDE, Urgency.SURVIVAL, null, null, null, 1.0, "hide"), 20.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.ENGAGE, r1.chosen().intent().kind());
+		DecisionResult sustained = engine.decide(context(zombie, normal(), 105), r1.nextState());
+		assertEquals(IntentKind.FLEE, sustained.chosen().intent().kind());
+		assertTrue(sustained.transitioned());
+		assertEquals(105, sustained.nextState().lastTransitionTick());
+		// Only 5 ticks of dwell elapsed: even a large challenger waits.
+		DecisionResult dwellBlocked = engine.decide(context(zombie, normal(), 110), sustained.nextState());
+		assertEquals(IntentKind.FLEE, dwellBlocked.chosen().intent().kind());
+		// At 10 ticks dwell elapsed and 20 >= 1.15 * 10, deterministic switch.
+		DecisionResult switched = engine.decide(context(zombie, normal(), 115), dwellBlocked.nextState());
+		assertEquals(IntentKind.HIDE, switched.chosen().intent().kind());
+		assertTrue(switched.transitioned());
+	}
+
+	@Test
+	void immediateLaneTakesPriorityOverSustainedAndNormal() {
+		BehaviorCatalog catalog = () -> List.of(
+				proposal(IntentKind.FLEE, Urgency.SURVIVAL, 100.0),
+				proposal(IntentKind.HIDE, Urgency.EMERGENCY, 1.0),
+				proposal(IntentKind.INVESTIGATE, Urgency.TACTICAL, 200.0));
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		DecisionResult result = engine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		assertEquals(IntentKind.HIDE, result.chosen().intent().kind());
+	}
+
+	@Test
+	void staleSustainedWithoutReplacementReleasesDeterministicallyAfterCooldown() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), 20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() == 105
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.FLEE, Urgency.SURVIVAL, null, null, null, 1.2, "flee"), 10.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 110
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "weak"), 5.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 110
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.SEEK_COVER, Urgency.TACTICAL, null, null, null, 1.0, "strong"), 30.0))
+						: Optional.empty());
+		// Fixed draw 0.0 would pick the first normal option (INVESTIGATE) if weighted selection ran.
+		DecisionEngine engine = new DecisionEngine(catalog, new java.util.Random() {
+			@Override
+			public double nextDouble() {
+				return 0.0;
+			}
+		});
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		DecisionResult sustained = engine.decide(context(zombie, normal(), 105), r1.nextState());
+		assertEquals(IntentKind.FLEE, sustained.chosen().intent().kind());
+		assertEquals(105, sustained.nextState().lastTransitionTick());
+		// First absence: grace hold.
+		DecisionResult grace = engine.decide(context(zombie, normal(), 110), sustained.nextState());
+		assertEquals(IntentKind.FLEE, grace.chosen().intent().kind());
+		assertEquals(1, grace.nextState().absentDecisions());
+		// Second absence is stale, but 7 ticks < 10-tick stale cooldown still holds.
+		DecisionResult cooling = engine.decide(context(zombie, normal(), 112), grace.nextState());
+		assertEquals(IntentKind.FLEE, cooling.chosen().intent().kind());
+		assertEquals(2, cooling.nextState().absentDecisions());
+		// Cooldown elapsed: deterministic best normal (SEEK_COVER), never weighted INVESTIGATE.
+		DecisionResult released = engine.decide(context(zombie, normal(), 115), cooling.nextState());
+		assertEquals(IntentKind.SEEK_COVER, released.chosen().intent().kind());
+		assertTrue(released.transitioned());
+		assertEquals(115, released.nextState().lastTransitionTick());
+	}
+
+	@Test
+	void synthesizedIdleLeavingRequiresCooldownAndHysteresisWithoutGraceDelay() {
+		BehaviorCatalog catalog = () -> List.of(ctx -> {
+			long t = ctx.gameTime();
+			if (t == 100) {
+				return Optional.of(new ScoredIntent(
+						new Intent(IntentKind.IDLE, Urgency.IDLE, null, null, null, 0.0, "idle"), 10.0));
+			}
+			double score = t >= 115 ? 15.0 : 11.0;
+			return Optional.of(new ScoredIntent(
+					new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), score));
+		});
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult idle = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.IDLE, idle.chosen().intent().kind());
+		// IDLE is no longer proposed; 11 does not clear 1.20 * 10 and must not bypass via stale rules.
+		DecisionResult belowMargin = engine.decide(context(zombie, normal(), 105), idle.nextState());
+		assertEquals(IntentKind.IDLE, belowMargin.chosen().intent().kind());
+		DecisionResult stillBelow = engine.decide(context(zombie, normal(), 110), belowMargin.nextState());
+		assertEquals(IntentKind.IDLE, stillBelow.chosen().intent().kind());
+		assertEquals(0, stillBelow.nextState().absentDecisions());
+		// 15 >= 12 clears hysteresis; no absence grace delays leaving IDLE.
+		DecisionResult left = engine.decide(context(zombie, normal(), 115), stillBelow.nextState());
+		assertEquals(IntentKind.ENGAGE, left.chosen().intent().kind());
+		assertTrue(left.transitioned());
+		assertEquals(115, left.nextState().lastTransitionTick());
+	}
+
+	@Test
+	void enteringIdleFromNonIdleUpdatesTransitionTick() {
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		// Weighted current-null path after immediate release chooses IDLE.
+		BehaviorCatalog weightedIdle = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.FLEE, Urgency.EMERGENCY, null, null, null, 1.2, "flee"), 10.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() == 101
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.IDLE, Urgency.IDLE, null, null, null, 0.0, "idle"), 5.0))
+						: Optional.empty());
+		DecisionEngine weightedEngine = new DecisionEngine(weightedIdle, new Random(1L));
+		DecisionResult r1 = weightedEngine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		DecisionResult toIdle = weightedEngine.decide(context(zombie, normal(), 101), r1.nextState());
+		assertEquals(IntentKind.IDLE, toIdle.chosen().intent().kind());
+		assertTrue(toIdle.transitioned());
+		assertEquals(101, toIdle.nextState().lastTransitionTick());
+
+		// Emergency-stale path with no normal proposals transitions to IDLE at now.
+		BehaviorCatalog emergencyIdle = () -> List.of(ctx -> ctx.gameTime() == 100
+				? Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"), 10.0))
+				: Optional.empty());
+		DecisionEngine emergencyEngine = new DecisionEngine(emergencyIdle, new Random(1L));
+		DecisionResult e1 = emergencyEngine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		DecisionResult emergencyToIdle = emergencyEngine.decide(context(zombie, normal(), 101), e1.nextState(),
+				true);
+		assertEquals(IntentKind.IDLE, emergencyToIdle.chosen().intent().kind());
+		assertTrue(emergencyToIdle.transitioned());
+		assertEquals(101, emergencyToIdle.nextState().lastTransitionTick());
+	}
+
+	@Test
+	void emergencyOverloadBypassesAbsentSustainedGraceDeterministically() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.FLEE, Urgency.SURVIVAL, null, null, null, 1.2, "flee"), 10.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 101
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "weak"), 5.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 101
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.SEEK_COVER, Urgency.TACTICAL, null, null, null, 1.0, "strong"), 9.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.FLEE, r1.chosen().intent().kind());
+		DecisionResult grace = engine.decide(context(zombie, normal(), 101), r1.nextState(), false);
+		assertEquals(IntentKind.FLEE, grace.chosen().intent().kind());
+		DecisionResult emergency = engine.decide(context(zombie, normal(), 101), r1.nextState(), true);
+		assertEquals(IntentKind.SEEK_COVER, emergency.chosen().intent().kind());
+		assertTrue(emergency.transitioned());
+	}
+
+	@Test
+	void emergencyOverloadUsesDeterministicNormalAfterAbsentImmediateIncumbent() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.FLEE, Urgency.EMERGENCY, null, null, null, 1.2, "flee"), 10.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 101
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "weak"), 5.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() >= 101
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.SEEK_COVER, Urgency.TACTICAL, null, null, null, 1.0, "strong"), 9.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new java.util.Random() {
+			@Override
+			public double nextDouble() {
+				return 0.0;
+			}
+		});
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult r1 = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertEquals(IntentKind.FLEE, r1.chosen().intent().kind());
+		// Non-emergency release falls to weighted normal (fixed draw 0.0 -> INVESTIGATE).
+		DecisionResult released = engine.decide(context(zombie, normal(), 101), r1.nextState(), false);
+		assertEquals(IntentKind.INVESTIGATE, released.chosen().intent().kind());
+		// Emergency bypasses the weighted path and takes the deterministic best normal.
+		DecisionResult emergency = engine.decide(context(zombie, normal(), 101), r1.nextState(), true);
+		assertEquals(IntentKind.SEEK_COVER, emergency.chosen().intent().kind());
+	}
+
+	@Test
+	void representativeTieOrderUsesCatalogBeforeProtecteeAndMatchesSpeedPayload() {
+		EntityRef protecteeHigh = new EntityRef(
+				UUID.fromString("00000000-0000-0000-0000-000000000002"), EntityKind.PLAYER);
+		EntityRef protecteeLow = new EntityRef(
+				UUID.fromString("00000000-0000-0000-0000-000000000001"), EntityKind.PLAYER);
+		BehaviorCatalog tieCatalog = () -> List.of(
+				ctx -> Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, protecteeHigh, 1.0, "first"),
+						10.0)),
+				ctx -> Optional.of(new ScoredIntent(
+						new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, protecteeLow, 1.0, "second"),
+						10.0)));
+		DecisionEngine tieEngine = new DecisionEngine(tieCatalog, new Random(1L));
+		DecisionResult tie = tieEngine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		assertEquals(protecteeHigh, tie.chosen().intent().protectee());
+
+		BehaviorCatalog payloadCatalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 2.0, "incumbent"),
+								20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() == 110
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "other"), 20.0))
+						: Optional.empty(),
+				ctx -> ctx.gameTime() == 110
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 2.0, "matching"),
+								20.0))
+						: Optional.empty());
+		DecisionEngine payloadEngine = new DecisionEngine(payloadCatalog, new Random(1L));
+		DecisionResult p1 = payloadEngine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		DecisionResult p2 = payloadEngine.decide(context(wild("minecraft:zombie"), normal(), 110),
+				p1.nextState());
+		assertEquals(IntentKind.ENGAGE, p2.chosen().intent().kind());
+		assertEquals(2.0, p2.chosen().intent().speed(), 1e-9);
+	}
+
+	@Test
+	void emitsChangeExplanationOnlyForInitialChoiceAndActualKindTransitions() {
+		BehaviorCatalog catalog = () -> List.of(
+				ctx -> ctx.gameTime() == 100
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"),
+								20.0))
+						: Optional.of(new ScoredIntent(
+								new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, null, null, null, 1.0, "engage"),
+								20.0)),
+				ctx -> ctx.gameTime() >= 120
+						? Optional.of(new ScoredIntent(
+								new Intent(IntentKind.INVESTIGATE, Urgency.TACTICAL, null, null, null, 1.0, "inv"),
+								30.0))
+						: Optional.empty());
+		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
+		ResolvedProfile zombie = wild("minecraft:zombie");
+		DecisionResult initial = engine.decide(context(zombie, normal(), 100), DecisionState.initial());
+		assertTrue(initial.change().isPresent());
+		var initialChange = initial.change().get();
+		assertEquals(100, initialChange.tick());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.ChangeDomain.INTENT, initialChange.domain());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.ChangeCause.INITIAL_CHOICE, initialChange.cause());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.TriggerSource.DECISION_ENGINE, initialChange.source());
+		assertEquals("", initialChange.before());
+		assertEquals("ENGAGE", initialChange.after());
+		assertTrue(initialChange.comparison().isPresent());
+		String initialText = dev.zbvirus.smartmobs.core.explain.ExplanationText.describe(initialChange);
+		assertFalse(initialText.toLowerCase().contains("best"));
+		assertFalse(initialText.toLowerCase().contains("strongest"));
+
+		// Ordinary hold emits no change explanation.
+		DecisionResult hold = engine.decide(context(zombie, normal(), 105), initial.nextState());
+		assertEquals(IntentKind.ENGAGE, hold.chosen().intent().kind());
+		assertTrue(hold.change().isEmpty());
+
+		// Actual kind transition emits an explanation with before/after and deterministic evidence.
+		DecisionResult transition = engine.decide(context(zombie, normal(), 130), hold.nextState());
+		assertEquals(IntentKind.INVESTIGATE, transition.chosen().intent().kind());
+		assertTrue(transition.change().isPresent());
+		var change = transition.change().get();
+		assertEquals(130, change.tick());
+		assertEquals("ENGAGE", change.before());
+		assertEquals("INVESTIGATE", change.after());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.ChangeDomain.INTENT, change.domain());
+		assertTrue(change.comparison().isPresent());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.DecisionMethod.DETERMINISTIC,
+				change.comparison().get().method());
+	}
+
+	@Test
+	void weightedInitialChoiceUsesWeightedComparisonWording() {
+		BehaviorCatalog catalog = () -> List.of(
+				proposal(IntentKind.ENGAGE, Urgency.TACTICAL, 10.0),
+				proposal(IntentKind.INVESTIGATE, Urgency.TACTICAL, 20.0));
+		DecisionEngine engine = new DecisionEngine(catalog, new java.util.Random() {
+			@Override
+			public double nextDouble() {
+				return 0.0;
+			}
+		});
+		DecisionResult result = engine.decide(context(wild("minecraft:zombie"), normal(), 100),
+				DecisionState.initial());
+		assertTrue(result.change().isPresent());
+		var change = result.change().get();
+		assertEquals(dev.zbvirus.smartmobs.core.explain.ChangeCause.INITIAL_CHOICE, change.cause());
+		assertTrue(change.comparison().isPresent());
+		assertEquals(dev.zbvirus.smartmobs.core.explain.DecisionMethod.WEIGHTED,
+				change.comparison().get().method());
+		assertEquals(2, change.comparison().get().optionCount());
+		String text = dev.zbvirus.smartmobs.core.explain.ExplanationText.describe(change);
+		assertTrue(text.contains("picked by weighted choice"));
+		assertFalse(text.toLowerCase().contains("best"));
+		assertFalse(text.toLowerCase().contains("strongest"));
 	}
 }

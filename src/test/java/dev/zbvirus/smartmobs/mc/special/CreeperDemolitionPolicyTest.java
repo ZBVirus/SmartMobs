@@ -61,4 +61,26 @@ class CreeperDemolitionPolicyTest {
 		assertTrue(CreeperDemolitionPolicy.withinPrimeRange(new Vec3(0, 0, 0), new Vec3(2, 0, 0), 2.6));
 		assertFalse(CreeperDemolitionPolicy.withinPrimeRange(new Vec3(0, 0, 0), new Vec3(3, 0, 0), 2.6));
 	}
+
+	@Test
+	void dwellHoldAndVerifyConstantsMatchSettledValues() {
+		assertEquals(2.6, CreeperDemolitionPolicy.PRIME_RANGE, 1.0e-9);
+		assertEquals(3.0, CreeperDemolitionPolicy.PRIME_HOLD_RANGE, 1.0e-9);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_VERIFY_INTERVAL_TICKS);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_PRIME_DWELL_TICKS);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_RELEASE_DWELL_TICKS);
+		assertTrue(CreeperDemolitionPolicy.withinHoldRange(new Vec3(2.9, 0, 0), new Vec3(0, 0, 0)));
+		assertFalse(CreeperDemolitionPolicy.withinHoldRange(new Vec3(3.1, 0, 0), new Vec3(0, 0, 0)));
+	}
+
+	@Test
+	void additiveHoldRangeAndDwellConstantsPreservePrimeRange() {
+		assertEquals(2.6, CreeperDemolitionPolicy.PRIME_RANGE, 1e-9);
+		assertEquals(3.0, CreeperDemolitionPolicy.PRIME_HOLD_RANGE, 1e-9);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_VERIFY_INTERVAL_TICKS);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_PRIME_DWELL_TICKS);
+		assertEquals(10, CreeperDemolitionPolicy.CREEPER_RELEASE_DWELL_TICKS);
+		assertTrue(CreeperDemolitionPolicy.withinHoldRange(new Vec3(0, 0, 0), new Vec3(3.0, 0, 0)));
+		assertFalse(CreeperDemolitionPolicy.withinHoldRange(new Vec3(0, 0, 0), new Vec3(3.01, 0, 0)));
+	}
 }

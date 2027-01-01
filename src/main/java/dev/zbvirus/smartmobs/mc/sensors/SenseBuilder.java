@@ -62,7 +62,31 @@ public final class SenseBuilder {
 		this.projectileProvider = Objects.requireNonNull(projectileProvider, "projectileProvider");
 	}
 
-	public SenseBundle build(Mob mob, ServerLevel level, EntityRef selfRef, ResolvedProfile profile,
+	/** Two-stage sensing input captured before target reconciliation runs. */
+	public record BaseSenses(
+			Vec3 selfPos,
+			double healthFraction,
+			EntityObservation rawCurrentTarget,
+			List<EntityObservation> finalNearby,
+			GroupView group,
+			MemoryView memoryView,
+			List<ThreatFact> threats,
+			List<EntityRef> visible,
+			List<ProjectileThreat> projectiles,
+			boolean exposedToSunBurn,
+			Vec3 leaderPos,
+			boolean selfIsLeader,
+			boolean hasFlankSlot,
+			long now,
+			LeaderSystem.CoordinationResult coordination) {
+		public BaseSenses {
+			if (coordination == null) {
+				coordination = LeaderSystem.CoordinationResult.fromLegacyGroup(group, null);
+			}
+		}
+	}
+
+	public BaseSenses buildBase(Mob mob, ServerLevel level, EntityRef selfRef, ResolvedProfile profile,
 			MobBrain brain, long now, RuleSnapshot rules, SmartMobsConfig config, LeaderSystem leaderSystem) {
 		Vec3 selfPos = EntityAdapter.toVec3(mob);
 		double healthFraction = EntityAdapter.healthFraction(mob);
@@ -72,8 +96,10 @@ public final class SenseBuilder {
 		EntityObservation currentTarget = buildCurrentTarget(mob, level, selfRef, profile);
 		List<EntityObservation> nearby = collectNearby(mob, level, selfPos, config);
 
-		// Resolve group/pack from nearby and leader index.
-		GroupView group = leaderSystem.resolveGroup(mob, selfRef, profile, selfPos, nearby, rules, now, config);
+		// Resolve group/pack, authority, flank state, and explanation from leader system.
+		LeaderSystem.CoordinationResult coordination = leaderSystem.coordinate(mob, selfRef, profile,
+				selfPos, nearby, rules, now, config);
+		GroupView group = coordination.group();
 
 		// Board shared knowledge within the organization's shared radius.
 		String selfLevelKey = levelKey;
@@ -195,16 +221,6 @@ public final class SenseBuilder {
 
 		List<ProjectileThreat> projectiles = collectProjectiles(mob, level, selfRef, selfPos, now);
 
-		// Pressure-context positions for destination generation.
-		Vec3 combatTargetPos = null;
-		if (currentTarget != null) {
-			combatTargetPos = currentTarget.position();
-		} else if (!threats.isEmpty()) {
-			combatTargetPos = threats.get(0).lastKnownPosition();
-		}
-		Vec3 threatPos = findThreatPosition(selfRef, profile, selfPos, currentTarget, threats, finalNearby,
-				memoryView);
-		boolean villagerThreatened = isVillagerThreatened(mob, profile, now, currentTarget, threats, finalNearby);
 		Vec3 leaderPos = null;
 		if (group.leader().isPresent()) {
 			Entity leaderEntity = entityResolver.apply(group.leader().get().id());
@@ -213,21 +229,7 @@ public final class SenseBuilder {
 			}
 		}
 		boolean selfIsLeader = group.leader().map(leader -> leader.equals(selfRef)).orElse(false);
-		boolean hasFlankSlot = false;
-		if (!selfIsLeader && group.leader().isPresent() && group.organizationTier() >= 1) {
-			List<EntityRef> candidates = new ArrayList<>(group.members());
-			if (!candidates.contains(selfRef)) {
-				candidates.add(selfRef);
-			}
-			int maxFlankers = OrganizationProfile.forTier(group.organizationTier()).maxFlankers();
-			List<EntityRef> slots = dev.zbvirus.smartmobs.core.group.DirectiveResolver.allocateSlots(
-					candidates, group.leader().get(), maxFlankers);
-			hasFlankSlot = slots.contains(selfRef);
-		}
-
-		List<DestinationCandidate> destinations = destinationSensor.generate(mob, level, profile, selfPos,
-				healthFraction, currentTarget, threatPos, combatTargetPos, leaderPos, selfIsLeader,
-				hasFlankSlot, finalNearby, group, villagerThreatened, config, now);
+		boolean hasFlankSlot = coordination.flankAssigned();
 
 		boolean exposedToSunBurn = false;
 		if (profile.has(MobCapability.SHADE_SEEKER)) {
@@ -238,9 +240,125 @@ public final class SenseBuilder {
 			}
 		}
 
+		return new BaseSenses(selfPos, healthFraction, currentTarget, finalNearby, group, memoryView, threats,
+				visible, projectiles, exposedToSunBurn, leaderPos, selfIsLeader, hasFlankSlot, now,
+				coordination);
+	}
+
+	/** Raw snapshot before target reconciliation; no destinations generated yet. */
+	public SenseSnapshot toRawSenseSnapshot(BaseSenses base) {
+		return new SenseSnapshot(base.selfPos(), base.now(), base.threats(), base.visible(),
+				base.healthFraction(), base.exposedToSunBurn(), base.rawCurrentTarget(), base.finalNearby(),
+				List.of(), base.projectiles());
+	}
+
+	/**
+	 * Builds the authoritative observation for a reconciled target when it is loaded, alive,
+	 * and visible with line of sight. Returns null when the target is unloaded or not visible.
+	 */
+	public EntityObservation authoritativeObservation(Mob mob, ServerLevel level, EntityRef selfRef,
+			ResolvedProfile selfProfile, EntityRef targetRef, BaseSenses base) {
+		if (targetRef == null) {
+			return null;
+		}
+		if (base.rawCurrentTarget() != null
+				&& base.rawCurrentTarget().entity().id().equals(targetRef.id())) {
+			return base.rawCurrentTarget();
+		}
+		Entity entity = entityResolver.apply(targetRef.id());
+		if (!(entity instanceof LivingEntity living) || living == mob || !living.isAlive()
+				|| living.isRemoved() || living.level() != level) {
+			return null;
+		}
+		if (living instanceof Player player && player.isSpectator()) {
+			return null;
+		}
+		if (living.getUUID().equals(selfRef.id())) {
+			return null;
+		}
+		ResolvedProfile targetProfile = EntityAdapter.profileOf(living);
+		if (ProtectionPolicy.isUnknownFallback(targetProfile) || targetProfile.tamed()
+				|| targetProfile.has(MobCapability.BOSS)) {
+			return null;
+		}
+		if (ProtectionPolicy.isOwner(selfProfile, new EntityRef(living.getUUID(), EntityAdapter.kindOf(living)))) {
+			return null;
+		}
+		double dx = living.getX() - mob.getX();
+		double dy = living.getY() - mob.getY();
+		double dz = living.getZ() - mob.getZ();
+		if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0) {
+			return null;
+		}
+		if (!mob.hasLineOfSight(living)) {
+			return null;
+		}
+		Vec3 pos = EntityAdapter.toVec3(living);
+		return new EntityObservation(EntityAdapter.refOf(living), pos, targetProfile,
+				EntityAdapter.healthFraction(living));
+	}
+
+	/** Completes final senses and destinations from the reconciled target position. */
+	public SenseBundle finish(Mob mob, ServerLevel level, EntityRef selfRef, ResolvedProfile profile,
+			BaseSenses base, EntityObservation authoritativeTarget, Vec3 reconciledTargetPos, MobBrain brain,
+			long now, SmartMobsConfig config) {
+		Vec3 selfPos = base.selfPos();
+		double healthFraction = base.healthFraction();
+		List<ThreatFact> threats = base.threats();
+		List<EntityObservation> finalNearby = base.finalNearby();
+		GroupView group = base.group();
+		MemoryView memoryView = base.memoryView();
+
+		Vec3 combatTargetPos = null;
+		Vec3 threatsTopPos = threats.isEmpty() ? null : threats.get(0).lastKnownPosition();
+		if (authoritativeTarget != null) {
+			combatTargetPos = authoritativeTarget.position();
+		} else if (reconciledTargetPos != null) {
+			combatTargetPos = reconciledTargetPos;
+		} else if (threatsTopPos != null) {
+			combatTargetPos = threatsTopPos;
+		}
+		Vec3 threatPos = findThreatPosition(selfRef, profile, selfPos, authoritativeTarget, threats,
+				finalNearby, memoryView);
+		if (reconciledTargetPos != null && authoritativeTarget != null) {
+			threatPos = reconciledTargetPos;
+		}
+		boolean villagerThreatened = isVillagerThreatened(mob, profile, now, authoritativeTarget, threats,
+				finalNearby);
+
+		List<DestinationCandidate> destinations = destinationSensor.generate(mob, level, profile, selfPos,
+				healthFraction, authoritativeTarget, threatPos, combatTargetPos, base.leaderPos(),
+				base.selfIsLeader(), base.hasFlankSlot(), finalNearby, group, villagerThreatened, config, now);
+
+		List<EntityRef> visible = base.visible();
+		if (authoritativeTarget != null) {
+			boolean present = false;
+			for (EntityRef ref : visible) {
+				if (ref.id().equals(authoritativeTarget.entity().id())) {
+					present = true;
+					break;
+				}
+			}
+			if (!present && visible.size() < MAX_VISIBLE) {
+				List<EntityRef> extended = new ArrayList<>(visible.size() + 1);
+				extended.addAll(visible);
+				extended.add(authoritativeTarget.entity());
+				visible = extended;
+			}
+		}
+
 		SenseSnapshot senses = new SenseSnapshot(selfPos, now, threats, visible, healthFraction,
-				exposedToSunBurn, currentTarget, finalNearby, destinations, projectiles);
-		return new SenseBundle(senses, memoryView, group);
+				base.exposedToSunBurn(), authoritativeTarget, finalNearby, destinations, base.projectiles());
+		return new SenseBundle(senses, memoryView, group, base.coordination());
+	}
+
+	/** Backwards-compatible single-stage build using the raw visible target. */
+	public SenseBundle build(Mob mob, ServerLevel level, EntityRef selfRef, ResolvedProfile profile,
+			MobBrain brain, long now, RuleSnapshot rules, SmartMobsConfig config, LeaderSystem leaderSystem) {
+		BaseSenses base = buildBase(mob, level, selfRef, profile, brain, now, rules, config, leaderSystem);
+		EntityObservation authoritative = base.rawCurrentTarget();
+		Vec3 pos = authoritative == null ? null : authoritative.position();
+		return finish(mob, level, selfRef, profile, base, authoritative, pos, brain, now, config);
 	}
 
 	private MemoryView filterDeadMemory(MemoryView raw, EntityRef selfRef, ServerLevel level, String levelKey,

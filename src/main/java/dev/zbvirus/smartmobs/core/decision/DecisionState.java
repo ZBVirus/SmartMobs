@@ -10,16 +10,25 @@ import dev.zbvirus.smartmobs.core.api.ScoredIntent;
  *
  * @param currentIntent current scored intent, nullable when no intent has been chosen
  * @param lastTransitionTick game time of the last intent-kind transition
+ * @param absentDecisions number of consecutive decisions the current kind was not proposed
  */
-public record DecisionState(ScoredIntent currentIntent, long lastTransitionTick) {
+public record DecisionState(ScoredIntent currentIntent, long lastTransitionTick, int absentDecisions) {
 	public DecisionState {
 		if (lastTransitionTick < 0) {
 			throw new IllegalArgumentException("lastTransitionTick must be non-negative");
 		}
+		if (absentDecisions < 0) {
+			throw new IllegalArgumentException("absentDecisions must be non-negative");
+		}
+	}
+
+	/** Preserves the original two-argument constructor with no recorded absences. */
+	public DecisionState(ScoredIntent currentIntent, long lastTransitionTick) {
+		this(currentIntent, lastTransitionTick, 0);
 	}
 
 	public static DecisionState initial() {
-		return new DecisionState(null, 0);
+		return new DecisionState(null, 0, 0);
 	}
 
 	public boolean hasIntent() {
@@ -36,6 +45,11 @@ public record DecisionState(ScoredIntent currentIntent, long lastTransitionTick)
 
 	public DecisionState with(ScoredIntent nextIntent, long transitionTick) {
 		Objects.requireNonNull(nextIntent, "nextIntent");
-		return new DecisionState(nextIntent, transitionTick);
+		return new DecisionState(nextIntent, transitionTick, 0);
+	}
+
+	public DecisionState with(ScoredIntent nextIntent, long transitionTick, int nextAbsentDecisions) {
+		Objects.requireNonNull(nextIntent, "nextIntent");
+		return new DecisionState(nextIntent, transitionTick, nextAbsentDecisions);
 	}
 }

@@ -2,6 +2,8 @@ package dev.zbvirus.smartmobs.core.behavior.individual;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -527,7 +529,7 @@ class IndividualBehaviorsTest {
 				context(wild("minecraft:zombie"),
 						senses(100, new Vec3(0, 64, 0), 0.3, true, null, List.of(), shadeDests, List.of(),
 								List.of()), emptyMemory, normal(), 100));
-		assertEquals(Urgency.EMERGENCY, shadeLow.intent().urgency());
+		assertEquals(Urgency.SURVIVAL, shadeLow.intent().urgency());
 
 		EntityRef attacker = ref("attacker", EntityKind.PLAYER);
 		MemoryView grudge = memory(100, List.of(threatFact(attacker, new Vec3(4, 64, 0), 100)),
@@ -547,6 +549,28 @@ class IndividualBehaviorsTest {
 						senses(100, new Vec3(0, 64, 0), 0.45, false, null, List.of(), escapes, List.of(),
 								List.of()), grudge, normal(), 100));
 		assertEquals(Urgency.SURVIVAL, retreat.intent().urgency());
+
+		// Low health alone is SURVIVAL for flee/seek-golem; immediate proximity is EMERGENCY.
+		List<DestinationCandidate> golems = List.of(
+				new DestinationCandidate(new Vec3(10, 64, 0), DestinationKind.GOLEM, 0.9));
+		ScoredIntent golemLow = propose(new SeekGolemBehavior(),
+				context(wild("minecraft:villager"),
+						senses(100, new Vec3(0, 64, 0), 0.2, false, null, List.of(), golems, List.of(),
+								List.of()), grudge, normal(), 100));
+		assertEquals(Urgency.SURVIVAL, golemLow.intent().urgency());
+
+		ScoredIntent fleeLow = propose(new FleeBehavior(),
+				context(wild("minecraft:cow"),
+						senses(100, new Vec3(0, 64, 0), 0.2, false, null, List.of(), escapes, List.of(),
+								List.of()), grudge, normal(), 100));
+		assertEquals(Urgency.SURVIVAL, fleeLow.intent().urgency());
+		MemoryView adjacent = memory(100, List.of(threatFact(attacker, new Vec3(1, 64, 0), 100)),
+				List.of(), List.of());
+		ScoredIntent fleeImmediate = propose(new FleeBehavior(),
+				context(wild("minecraft:cow"),
+						senses(100, new Vec3(0, 64, 0), 0.9, false, null, List.of(), escapes, List.of(),
+								List.of()), adjacent, normal(), 100));
+		assertEquals(Urgency.EMERGENCY, fleeImmediate.intent().urgency());
 	}
 
 	@Test
@@ -635,7 +659,16 @@ class IndividualBehaviorsTest {
 				List.of(), List.of());
 		ScoredIntent criticalIntent = propose(hide, context(wild("minecraft:skeleton"), critical,
 				grudgeAndLastKnown, normal(), 100));
-		assertEquals(Urgency.EMERGENCY, criticalIntent.intent().urgency());
+		assertEquals(Urgency.SURVIVAL, criticalIntent.intent().urgency());
+
+		// Immediate proximity remains an EMERGENCY even without critical health.
+		SenseSnapshot immediate = senses(100, new Vec3(0, 64, 0), 0.4, false, current, List.of(), hideDests,
+				List.of(), List.of());
+		MemoryView adjacentThreat = memory(100,
+				List.of(threatFact(player, new Vec3(1, 64, 0), 100)), List.of(), List.of());
+		ScoredIntent immediateIntent = propose(hide, context(wild("minecraft:zombie"), immediate,
+				adjacentThreat, normal(), 100));
+		assertEquals(Urgency.EMERGENCY, immediateIntent.intent().urgency());
 
 		// Animals still hide from a real attacker at high health.
 		SenseSnapshot animal = senses(100, new Vec3(0, 64, 0), 0.9, false, null, List.of(), hideDests,
@@ -708,5 +741,23 @@ class IndividualBehaviorsTest {
 		assertTrue(result.candidates().stream().noneMatch(c -> c.intent().kind() == IntentKind.HIDE
 				|| c.intent().kind() == IntentKind.INVESTIGATE));
 	}
-}
 
+	@Test
+	void seekGolemLowHealthWithoutThreatIsSurvivalAndScoreUnchanged() {
+		SeekGolemBehavior seekGolem = new SeekGolemBehavior();
+		EntityRef golemRef = ref("golem-low", EntityKind.GOLEM);
+		List<DestinationCandidate> golems = List.of(
+				new DestinationCandidate(new Vec3(10, 64, 0), DestinationKind.GOLEM, 0.9));
+		SenseSnapshot low = senses(100, new Vec3(0, 64, 0), 0.2, false, null, List.of(), golems,
+				List.of(), List.of());
+		MemoryView emptyMemory = memory(100, List.of(), List.of(), List.of());
+		ScoredIntent intent = propose(seekGolem,
+				context(wild("minecraft:villager"), low, emptyMemory, normal(), 100));
+		assertEquals(IntentKind.SEEK_GOLEM, intent.intent().kind());
+		assertEquals(Urgency.SURVIVAL, intent.intent().urgency());
+		assertEquals(20.0 + 15.0 * 0.9, intent.score(), 1e-9);
+		assertNull(intent.intent().target());
+		assertNotNull(golemRef);
+		assertEquals(new Vec3(10, 64, 0), intent.intent().destination());
+	}
+}

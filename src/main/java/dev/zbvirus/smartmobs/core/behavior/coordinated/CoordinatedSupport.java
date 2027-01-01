@@ -38,6 +38,18 @@ final class CoordinatedSupport {
 				&& group.organizationTier() <= OrganizationProfile.MAX_TIER;
 	}
 
+	/**
+	 * Whether an active directive authority lane applies to this decision. Active means the
+	 * plan applies to self and its lease has not expired at the decision tick.
+	 */
+	static boolean hasActiveDirective(DecisionContext ctx) {
+		Objects.requireNonNull(ctx, "ctx");
+		return ctx.groupAuthority().directive()
+				.filter(authority -> authority.appliesToSelf()
+						&& ctx.gameTime() <= authority.leaseExpiresAtTick())
+				.isPresent();
+	}
+
 	static Optional<OrganizationProfile> organization(GroupView group) {
 		if (!isLeaderGroup(group)) {
 			return Optional.empty();

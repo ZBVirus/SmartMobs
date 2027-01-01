@@ -68,6 +68,13 @@ public final class DestinationSensor {
 			addEscape(out, level, selfPos, threatPos, limit, mobHeight, mobWidth);
 		}
 
+		// Flank positions beside/behind the target for allocated group flankers. Flank slots
+		// generate after kite/escape priority and before shade/cover/hide/rally/safe.
+		if (combatTargetPos != null && !selfIsLeader && hasFlankSlot && group.leader().isPresent()
+				&& group.organizationTier() >= 1 && out.size() < limit) {
+			addFlank(out, level, selfPos, combatTargetPos, limit, mobHeight, mobWidth);
+		}
+
 		// Villager golem refuge when threatened.
 		if (villagerThreatened && profile.has(MobCapability.VILLAGER) && out.size() < limit) {
 			addGolem(out, mob, level, selfPos, nearby, profile, limit);
@@ -88,12 +95,6 @@ public final class DestinationSensor {
 		if (profile.has(MobCapability.HIDE) && (threatPos != null || healthFraction <= 0.5)
 				&& out.size() < limit) {
 			addHide(out, level, selfPos, threatPos, threatEye, limit, mobHeight, mobWidth);
-		}
-
-		// Flank positions beside/behind the target for allocated group flankers.
-		if (combatTargetPos != null && !selfIsLeader && hasFlankSlot && group.leader().isPresent()
-				&& group.organizationTier() >= 1 && out.size() < limit) {
-			addFlank(out, level, selfPos, combatTargetPos, limit, mobHeight, mobWidth);
 		}
 
 		// Rally positions near leader or same-type allies.

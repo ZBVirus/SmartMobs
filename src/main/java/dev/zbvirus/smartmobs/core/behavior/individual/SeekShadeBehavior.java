@@ -31,9 +31,11 @@ public final class SeekShadeBehavior implements Behavior {
 		double low = IndividualSupport.lowHealthFactor(health);
 		double quality = IndividualSupport.effectiveQuality(ctx, destination);
 		double score = 25.0 + 25.0 * low + 10.0 * quality;
-		Urgency urgency = health <= 0.35 ? Urgency.EMERGENCY : Urgency.SURVIVAL;
+		Urgency urgency = Urgency.SURVIVAL;
+		String reason = health <= 0.35 ? "seeking shade while burning at low health"
+				: "seeking shade while burning";
 		Intent intent = new Intent(IntentKind.SEEK_SHADE, urgency, null, destination.position(), null,
-				1.1, "seeking shade while burning");
+				1.1, reason);
 		return Optional.of(new ScoredIntent(intent, score));
 	}
 }

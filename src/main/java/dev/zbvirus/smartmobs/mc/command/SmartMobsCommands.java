@@ -18,7 +18,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.zbvirus.smartmobs.config.ConfigKeys;
 import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.GroupWhy;
 import dev.zbvirus.smartmobs.core.api.MobInspection;
+import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
 import dev.zbvirus.smartmobs.mc.debug.DebugChannels;
 import dev.zbvirus.smartmobs.mc.debug.DebugFocusPolicy;
@@ -125,6 +127,12 @@ public final class SmartMobsCommands {
 				.then(Commands.literal("all")
 						.executes(SmartMobsCommands::debugTargetClear)));
 
+
+		root.then(Commands.literal("why")
+				.executes(context -> whyCommand(context, null))
+				.then(Commands.argument("target", EntityArgument.entity())
+						.executes(context -> whyCommand(context,
+								EntityArgument.getEntity(context, "target")))));
 
 		root.then(Commands.literal("config")
 				.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
@@ -382,10 +390,112 @@ public final class SmartMobsCommands {
 		DebugTagProvider provider = viewer == null
 				? null
 				: ServerDebugManager.get().tagProviderFor(viewer.getUUID());
-		String message = DebugFormat.inspection(mob.getName().getString(), inspection.get(),
-				currentTick, provider);
+		Optional<MobWhy> why = SmartMobsRuntime.get().explain(ref);
+		Optional<GroupWhy> groupWhy = SmartMobsRuntime.get().explainGroup(ref);
+		String message = (why.isPresent() || groupWhy.isPresent())
+				? DebugFormat.inspection(mob.getName().getString(), inspection.get(), currentTick,
+						provider, why.orElse(null), groupWhy.orElse(null))
+				: DebugFormat.inspection(mob.getName().getString(), inspection.get(),
+						currentTick, provider);
 		source.sendSuccess(() -> Component.literal(message), false);
 		return 1;
+	}
+
+	private static int whyCommand(CommandContext<CommandSourceStack> context, Entity target) {
+		CommandSourceStack source = context.getSource();
+		ServerLevel level = source.getLevel();
+		ServerPlayer player = source.getPlayer();
+		long now = level.getGameTime();
+		if (player != null && !ServerDebugManager.get().tryWhyQuery(player.getUUID(), now,
+				WhyPolicy.WHY_THROTTLE_TICKS)) {
+			source.sendSuccess(() -> Component.literal(WhyPolicy.THROTTLE_MESSAGE), false);
+			return 0;
+		}
+		LevelRuntime runtime = SmartMobsRuntime.get().levelRuntimeIfPresent(level);
+		Mob mob = resolveWhyTarget(source, target, player, level, runtime);
+		if (mob == null) {
+			return 0;
+		}
+		EntityRef ref = EntityAdapter.refOf(mob);
+		Optional<MobWhy> why = SmartMobsRuntime.get().explain(ref);
+		if (why.isEmpty()) {
+			source.sendFailure(Component.literal("No smart behavior data is available for "
+					+ mob.getName().getString() + "."));
+			return 0;
+		}
+		Optional<GroupWhy> groupWhy = SmartMobsRuntime.get().explainGroup(ref);
+		WhyPolicy.TargetNameResolver resolver = refTarget -> {
+			if (refTarget == null || runtime == null) {
+				return null;
+			}
+			Entity entity = runtime.findEntity(refTarget.id());
+			if (entity == null || entity.level() != level || entity.isRemoved()) {
+				return null;
+			}
+			return entity.getName().getString();
+		};
+		String message = WhyPolicy.formatWhy(mob.getName().getString(), why.get(),
+				groupWhy.orElse(null), resolver);
+		source.sendSuccess(() -> Component.literal(message), false);
+		return 1;
+	}
+
+	private static Mob resolveWhyTarget(CommandSourceStack source, Entity target, ServerPlayer player,
+			ServerLevel level, LevelRuntime runtime) {
+		if (runtime == null) {
+			source.sendFailure(Component.literal("No SmartMobs runtime is active in this dimension."));
+			return null;
+		}
+		if (target != null) {
+			if (!(target instanceof Mob mob)) {
+				source.sendFailure(Component.literal("/smartmobs why only supports mobs; "
+						+ target.getName().getString() + " is not a mob."));
+				return null;
+			}
+			if (target.level() != level || target.isRemoved() || !target.isAlive()) {
+				source.sendFailure(Component.literal("That mob is not alive in this dimension."));
+				return null;
+			}
+			if (runtime.brain(mob.getUUID()) == null) {
+				source.sendFailure(Component.literal("That mob is not tracked by SmartMobs."));
+				return null;
+			}
+			if (player != null && !WhyPolicy.withinRange(player.distanceToSqr(target))) {
+				source.sendFailure(Component.literal("That mob is more than "
+						+ (int) WhyPolicy.WHY_RANGE_BLOCKS + " blocks away."));
+				return null;
+			}
+			return mob;
+		}
+		if (player == null) {
+			source.sendFailure(Component.literal(
+					"Specify a target from the console: /smartmobs why <target>"));
+			return null;
+		}
+		Mob nearest = nearestTrackedMob(player, level, runtime, WhyPolicy.WHY_RANGE_BLOCKS);
+		if (nearest == null) {
+			source.sendFailure(Component.literal("No tracked smart mobs within "
+					+ (int) WhyPolicy.WHY_RANGE_BLOCKS + " blocks."));
+			return null;
+		}
+		return nearest;
+	}
+
+	private static Mob nearestTrackedMob(ServerPlayer player, ServerLevel level, LevelRuntime runtime,
+			double radius) {
+		double maxSq = radius * radius;
+		Mob nearest = null;
+		double best = Double.MAX_VALUE;
+		for (Mob mob : level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(radius),
+				candidate -> candidate.isAlive() && !candidate.isRemoved()
+						&& candidate.level() == level && runtime.brain(candidate.getUUID()) != null)) {
+			double distance = player.distanceToSqr(mob);
+			if (distance <= maxSq && distance < best) {
+				best = distance;
+				nearest = mob;
+			}
+		}
+		return nearest;
 	}
 
 	private static int debugTargetUsage(CommandContext<CommandSourceStack> context) {

@@ -182,9 +182,12 @@ class PackPoliciesTest {
 		assertFalse(PackCoordinator.allowsDemolition(formed.get()));
 
 		GroupView view = PackCoordinator.toGroupView(formed.get());
-		assertEquals(Optional.of(wolfRef(U2)), view.leader());
-		assertEquals(List.of(wolfRef(U1), wolfRef(U3)), view.members());
+		assertTrue(view.leader().isEmpty());
+		assertEquals(formed.get().allMembers(), view.members());
+		assertEquals(formed.get().allMembers(), view.sameTypeAllies());
 		assertEquals(1, view.organizationTier());
+		assertTrue(view.directive().isEmpty());
+		assertEquals(0, view.lastDirectiveTick());
 
 		PackCoordinator coordinator = new PackCoordinator();
 		assertTrue(coordinator.refresh(anchor, initial, PackAlphaPolicy.PACK_RADIUS).isPresent());

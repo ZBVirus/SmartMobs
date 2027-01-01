@@ -12,16 +12,39 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import dev.zbvirus.smartmobs.core.api.DebugEvent;
+import dev.zbvirus.smartmobs.core.api.DestinationKind;
+import dev.zbvirus.smartmobs.core.api.DirectiveAuthority;
+import dev.zbvirus.smartmobs.core.api.DirectiveKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.FlankWhy;
+import dev.zbvirus.smartmobs.core.api.GroupDirective;
+import dev.zbvirus.smartmobs.core.api.GroupWhy;
 import dev.zbvirus.smartmobs.core.api.Intent;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
+import dev.zbvirus.smartmobs.core.api.LeaderWhy;
 import dev.zbvirus.smartmobs.core.api.MobCategory;
 import dev.zbvirus.smartmobs.core.api.MobInspection;
 import dev.zbvirus.smartmobs.core.api.MobProfile;
+import dev.zbvirus.smartmobs.core.api.MobWhy;
+import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
+import dev.zbvirus.smartmobs.core.api.PackWhy;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
 import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
+import dev.zbvirus.smartmobs.core.decision.DestinationCommitment;
+import dev.zbvirus.smartmobs.core.explain.ChangeCause;
+import dev.zbvirus.smartmobs.core.explain.ChangeDomain;
+import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
+import dev.zbvirus.smartmobs.core.explain.DirectiveRationale;
+import dev.zbvirus.smartmobs.core.explain.FlankReason;
+import dev.zbvirus.smartmobs.core.explain.LeaderAssignmentReason;
+import dev.zbvirus.smartmobs.core.explain.PackAlphaReason;
+import dev.zbvirus.smartmobs.core.explain.PackStatusReason;
+import dev.zbvirus.smartmobs.core.explain.PackTargetReason;
+import dev.zbvirus.smartmobs.core.explain.TriggerSource;
+import dev.zbvirus.smartmobs.core.target.TargetSelection;
+import dev.zbvirus.smartmobs.core.target.TargetSource;
 
 class DebugFormatTest {
 	private static final UUID MOB_ID = UUID.fromString("a1b2c3d4-0000-0000-0000-000000000001");
@@ -192,5 +215,127 @@ class DebugFormatTest {
 		assertEquals("#a1b2c3d4", DebugFormat.tag(MOB_ID, null));
 		assertEquals("#a1b2c3d4", DebugFormat.tag(MOB_ID, blank));
 		assertEquals("#a1b2c3d4 Zombie", DebugFormat.labelText(MOB_ID, "Zombie", null));
+	}
+
+	@Test
+	void eventFormatRendersDataAsSortedCompactPairs() {
+		EntityRef ref = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
+		Map<String, String> data = new java.util.LinkedHashMap<>();
+		data.put("required", "24.00");
+		data.put("cause", "TARGET_SWITCHED");
+		data.put("domain", "TARGET");
+		data.put("chosen", "25.00");
+		DebugEvent event = new DebugEvent(10L, "change", ref, "target switched", data);
+		assertEquals("[SmartMobs] #a1b2c3d4 change: target switched "
+				+ "[cause=TARGET_SWITCHED, chosen=25.00, domain=TARGET, required=24.00]",
+				DebugFormat.event(event));
+	}
+
+	@Test
+	void inspectionWithWhyShowsTargetEvidenceHistoryHoldingAndDestinationAnchor() {
+		MobProfile base = new MobProfile("minecraft:zombie", MobCategory.MONSTER, Set.of(), 0.25, 20.0);
+		ResolvedProfile profile = new ResolvedProfile(base, false, null, false, false, false, false, true);
+		EntityRef self = new EntityRef(MOB_ID, EntityKind.HOSTILE_MOB);
+		EntityRef target = new EntityRef(TARGET_ID, EntityKind.PLAYER);
+		Intent intent = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, target, null, null, 0.25,
+				"close target");
+		MobInspection inspection = new MobInspection(self, profile, intent, 12.34, 1000L,
+				Optional.empty(), 0, "summary");
+		TargetSelection selection = new TargetSelection(target, new Vec3(3, 64, 0), 20.0, -1L,
+				false, false, false, "score margin not cleared", Optional.of(target), 23.0, 24.0,
+				TargetSource.TARGET_SELECTOR);
+		DestinationCommitment destination = new DestinationCommitment(new Vec3(8, 64, 2),
+				IntentKind.FLEE, target, DestinationKind.ESCAPE, true, new Vec3(4, 0, 0), 990L, 3);
+		ChangeExplanation last = new ChangeExplanation(995L, ChangeDomain.TARGET,
+				ChangeCause.TARGET_SWITCHED, TriggerSource.TARGET_SELECTOR, "", "",
+				"switched to higher-scoring target after grace source=TARGET_SELECTOR", Optional.empty());
+		ChangeExplanation holding = new ChangeExplanation(1000L, ChangeDomain.INTENT,
+				ChangeCause.COMMITMENT_HOLD, TriggerSource.DECISION_ENGINE, "", "ENGAGE",
+				"commitment window active: 2/10 ticks", Optional.empty());
+		MobWhy why = new MobWhy(self, 1000L, intent, 12.34, 1000L, Optional.of(selection),
+				Optional.of(destination), Optional.of(last), java.util.List.of(last),
+				java.util.List.of(holding));
+
+		String formatted = DebugFormat.inspection("Zombie", inspection, 1000L, null, why);
+		assertTrue(formatted.contains("Current target: #deadbeef (PLAYER) reason=score margin not cleared"));
+		assertTrue(formatted.contains("rivalScore=23.00"));
+		assertTrue(formatted.contains("required=24.00"));
+		assertTrue(formatted.contains("Last change: 5t:"));
+		assertTrue(formatted.contains("switched target"));
+		assertTrue(formatted.contains("Holding reasons:"));
+		assertTrue(formatted.contains("commitment window active"));
+		assertTrue(formatted.contains("Recent history:"));
+		assertTrue(formatted.contains("Destination: (8.0, 64.0, 2.0) kind=FLEE rev=3"));
+		assertTrue(formatted.contains("anchor=#deadbeef (PLAYER)"));
+		assertTrue(formatted.contains("offset=(4.0, 0.0, 0.0)"));
+
+		String debugWhy = DebugFormat.why("Zombie", why, namesProvider());
+		assertTrue(debugWhy.contains("SmartMobs debug why: Zombie (Mira Hollow)"));
+		assertTrue(debugWhy.contains("Current target: Rowan Ashford (PLAYER)"));
+		assertTrue(debugWhy.contains("anchor=Rowan Ashford (PLAYER)"));
+	}
+
+	@Test
+	void inspectionWithGroupWhyAddsTaggedLeaderDirectiveFlankAndPackEvidence() {
+		MobProfile base = new MobProfile("minecraft:wolf", MobCategory.ANIMAL, Set.of(), 0.3, 8.0);
+		ResolvedProfile profile = new ResolvedProfile(base, false, null, false, false, false, false, true);
+		EntityRef self = new EntityRef(MOB_ID, EntityKind.PASSIVE_MOB);
+		MobInspection inspection = new MobInspection(self, profile, null, 0.0, 1000L,
+				Optional.empty(), 2, "minecraft:wolf: no intent");
+		EntityRef leader = new EntityRef(LEADER_ID, EntityKind.HOSTILE_MOB);
+		EntityRef target = new EntityRef(TARGET_ID, EntityKind.PLAYER);
+		GroupDirective directive = new GroupDirective(DirectiveKind.FOCUS_TARGET, leader, target, null,
+				Urgency.TACTICAL, 990);
+		DirectiveAuthority authority = new DirectiveAuthority(directive, 3, 1200, 990, 1000,
+				DirectiveRationale.TARGET, true);
+		LeaderWhy leaderWhy = new LeaderWhy(leader, false, 2, true,
+				LeaderAssignmentReason.INITIAL, 950, 1010, 1005);
+		FlankWhy flankWhy = new FlankWhy(1, 2, FlankReason.ASSIGNED, 950, 1005);
+		PackTargetAuthority targetAuthority = new PackTargetAuthority(target, new Vec3(3, 64, 0),
+				PackTargetReason.PREY_NEAREST, 980, 1100);
+		PackWhy packWhy = new PackWhy(self, true, 2, 960, PackStatusReason.ACTIVE,
+				PackAlphaReason.RETAINED_TENURE, 970, Optional.of(targetAuthority));
+		GroupWhy groupWhy = new GroupWhy(self, 1000, Optional.of(leaderWhy),
+				Optional.of(authority), Optional.of(flankWhy), Optional.of(packWhy));
+
+		DebugTagProvider names = namesProvider();
+		String formatted = DebugFormat.inspection("Wolf", inspection, 1000L, names, null, groupWhy);
+		assertTrue(formatted.contains("Group details:"));
+		assertTrue(formatted.contains("Leader: Silas Thorne (hostile mob) self=false tier=2 roster=true"));
+		assertTrue(formatted.contains("reason=assigned to nearby leader"));
+		assertTrue(formatted.contains("assignmentGraceUntil=1010"));
+		assertTrue(formatted.contains("rosterGraceUntil=1005"));
+		assertTrue(formatted.contains("Directive: focus target epoch=3 adopted=990 renewed=1000 lease=1200"));
+		assertTrue(formatted.contains("rationale=focusing a target"));
+		assertTrue(formatted.contains("appliesToSelf=true"));
+		assertTrue(formatted.contains("target=Rowan Ashford (player)"));
+		assertTrue(formatted.contains("Flank: slot=1/2 since=950 graceUntil=1005"));
+		assertTrue(formatted.contains("reason=assigned flank slot"));
+		assertTrue(formatted.contains("Pack: alpha=Mira Hollow (passive mob) selfAlpha=true members=2 formed=960"));
+		assertTrue(formatted.contains("status=pack active"));
+		assertTrue(formatted.contains("alphaReason=keeping alpha during tenure"));
+		assertTrue(formatted.contains("target=Rowan Ashford (player)"));
+		assertTrue(formatted.contains("targetPosition=(3.0, 64.0, 0.0)"));
+		assertTrue(formatted.contains("targetReason=nearest prey chosen"));
+		assertTrue(formatted.contains("targetLease=1100"));
+
+		for (String raw : Set.of("RETAINED_TENURE", "PREY_NEAREST", "FOCUS_TARGET", "INITIAL",
+				"ASSIGNED", "TARGET", "PASSIVE_MOB", "ACTIVE")) {
+			assertFalse(formatted.contains(raw), raw);
+		}
+		assertFalse(formatted.contains(MOB_ID.toString()));
+		assertFalse(formatted.contains(TARGET_ID.toString()));
+		assertFalse(formatted.contains(LEADER_ID.toString()));
+
+		String uuidFormatted = DebugFormat.inspection("Wolf", inspection, 1000L,
+				DebugTagProvider.uuid(), null, groupWhy);
+		assertTrue(uuidFormatted.contains("Leader: #00112233 (hostile mob)"));
+		assertTrue(uuidFormatted.contains("Pack: alpha=#a1b2c3d4 (passive mob)"));
+		assertFalse(uuidFormatted.contains(MOB_ID.toString()));
+		assertFalse(uuidFormatted.contains(LEADER_ID.toString()));
+
+		// Old overload without group data remains unchanged.
+		String legacy = DebugFormat.inspection("Wolf", inspection, 1000L, names, null);
+		assertFalse(legacy.contains("Group details:"));
 	}
 }

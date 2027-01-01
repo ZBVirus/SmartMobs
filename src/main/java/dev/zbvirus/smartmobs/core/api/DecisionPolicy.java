@@ -19,6 +19,24 @@ public final class DecisionPolicy {
 	/** Balanced scheduler default: decisions are staggered every 10 ticks per entity. */
 	public static final int BALANCED_DECISION_INTERVAL_TICKS = 10;
 
+	/** Number of decisions an absent incumbent is held before it becomes stale. */
+	public static final int ABSENCE_GRACE_DECISIONS = 1;
+
+	/** Minimum tactical destination commitment in ticks. */
+	public static final int TACTICAL_COMMITMENT_MIN_TICKS = 20;
+
+	/** Maximum tactical destination commitment in ticks. */
+	public static final int TACTICAL_COMMITMENT_MAX_TICKS = 40;
+
+	/** Commitment interval multiplier applied to the effective decision interval. */
+	public static final int TACTICAL_COMMITMENT_INTERVALS = 2;
+
+	/** Fraction above the incumbent score an urgent challenger must clear. */
+	public static final double URGENT_SWITCH_MARGIN = 0.15;
+
+	/** Minimum ticks between sustained (SURVIVAL) challenger switches. */
+	public static final int SURVIVAL_SWITCH_DWELL_TICKS = 10;
+
 	private DecisionPolicy() {
 	}
 
@@ -26,6 +44,24 @@ public final class DecisionPolicy {
 	public static boolean urgentBypass(Urgency urgency) {
 		Objects.requireNonNull(urgency, "urgency");
 		return urgency == Urgency.EMERGENCY || urgency == Urgency.SURVIVAL;
+	}
+
+	/**
+	 * Computes tactical commitment ticks from the effective decision interval,
+	 * clamped to {@code [TACTICAL_COMMITMENT_MIN_TICKS, TACTICAL_COMMITMENT_MAX_TICKS]}.
+	 */
+	public static int commitmentTicks(int effectiveDecisionIntervalTicks) {
+		if (effectiveDecisionIntervalTicks < 1) {
+			throw new IllegalArgumentException("effectiveDecisionIntervalTicks must be positive");
+		}
+		long raw = (long) TACTICAL_COMMITMENT_INTERVALS * effectiveDecisionIntervalTicks;
+		if (raw < TACTICAL_COMMITMENT_MIN_TICKS) {
+			return TACTICAL_COMMITMENT_MIN_TICKS;
+		}
+		if (raw > TACTICAL_COMMITMENT_MAX_TICKS) {
+			return TACTICAL_COMMITMENT_MAX_TICKS;
+		}
+		return (int) raw;
 	}
 
 	/** Returns whether the candidate score clears the 20% hysteresis margin over the current score. */

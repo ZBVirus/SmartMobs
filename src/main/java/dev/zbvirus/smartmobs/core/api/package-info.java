@@ -5,9 +5,9 @@
  * Minecraft adapters implement the service interfaces and translate vanilla state into
  * these immutable snapshots.
  *
- * <p>Implementation names reserved for later slices (not present in S1):
- * {@code IndividualBehaviors}, {@code CoordinatedBehaviors},
- * {@code DefaultKnowledgeBoard}, {@code OrganizationScaling}, and
- * {@code PackAlphaPolicy}.
+ * <p>Pure implementation policies and runtime-free services live in sibling {@code core}
+ * packages (for example behaviors, decision, target, group, pack, memory, explain, and
+ * profile); this package holds only the immutable contracts and authority/explanation
+ * snapshots shared across those layers.
  */
 package dev.zbvirus.smartmobs.core.api;

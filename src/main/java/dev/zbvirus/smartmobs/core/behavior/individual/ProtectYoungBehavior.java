@@ -35,10 +35,12 @@ public final class ProtectYoungBehavior implements Behavior {
 		double babyVulnerability = 1.0 - young.healthFraction();
 		double proximity = IndividualSupport.proximity(ctx.senses().selfPosition(), threat.position());
 		double score = 15.0 + 10.0 * babyVulnerability + 15.0 + 10.0 * proximity;
-		Urgency urgency = (young.healthFraction() < 0.4 && proximity > 0.6)
+		Urgency urgency = (young.healthFraction() < 0.4 && proximity >= 0.8)
 				? Urgency.EMERGENCY : Urgency.SURVIVAL;
+		String reason = urgency == Urgency.EMERGENCY ? "protecting critically endangered nearby young"
+				: "protecting nearby young";
 		Intent intent = new Intent(IntentKind.PROTECT_YOUNG, urgency, threat.entity(), young.position(),
-				young.entity(), 1.2, "protecting nearby young");
+				young.entity(), 1.2, reason);
 		return Optional.of(new ScoredIntent(intent, score));
 	}
 }

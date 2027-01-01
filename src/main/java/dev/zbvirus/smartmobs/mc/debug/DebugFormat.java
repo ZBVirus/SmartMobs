@@ -1,19 +1,39 @@
 package dev.zbvirus.smartmobs.mc.debug;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import dev.zbvirus.smartmobs.core.api.DebugEvent;
+import dev.zbvirus.smartmobs.core.api.DirectiveAuthority;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.FlankWhy;
+import dev.zbvirus.smartmobs.core.api.GroupDirective;
+import dev.zbvirus.smartmobs.core.api.GroupWhy;
 import dev.zbvirus.smartmobs.core.api.Intent;
+import dev.zbvirus.smartmobs.core.api.LeaderWhy;
 import dev.zbvirus.smartmobs.core.api.MobInspection;
+import dev.zbvirus.smartmobs.core.api.MobWhy;
+import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
+import dev.zbvirus.smartmobs.core.api.PackWhy;
 import dev.zbvirus.smartmobs.core.api.Vec3;
+import dev.zbvirus.smartmobs.core.decision.DestinationCommitment;
+import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
+import dev.zbvirus.smartmobs.core.explain.ExplanationText;
+import dev.zbvirus.smartmobs.core.target.TargetSelection;
 
 /**
  * Pure debug message and inspection formatting helpers (no Minecraft classes).
  */
 public final class DebugFormat {
 	public static final int SHORT_ID_LENGTH = 8;
+	private static final Pattern UUID_PATTERN = Pattern.compile(
+			"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
 	private DebugFormat() {
 	}
@@ -95,13 +115,25 @@ public final class DebugFormat {
 		return event(event, null);
 	}
 
-	/** Tag-provider-aware debug event format. */
+	/** Tag-provider-aware debug event format with compact sorted event data. */
 	public static String event(DebugEvent event, DebugTagProvider provider) {
 		StringBuilder out = new StringBuilder("[SmartMobs] ");
 		if (event.entity() != null) {
 			out.append(tag(event.entity().id(), provider)).append(' ');
 		}
 		out.append(event.category()).append(": ").append(event.message());
+		if (!event.data().isEmpty()) {
+			out.append(" [");
+			boolean first = true;
+			for (Map.Entry<String, String> entry : new TreeMap<>(event.data()).entrySet()) {
+				if (!first) {
+					out.append(", ");
+				}
+				out.append(entry.getKey()).append('=').append(entry.getValue());
+				first = false;
+			}
+			out.append(']');
+		}
 		return out.toString();
 	}
 
@@ -161,6 +193,227 @@ public final class DebugFormat {
 		return out.toString();
 	}
 
+	/** Inspection report extended with explanation details from {@link MobWhy}. */
+	public static String inspection(String mobName, MobInspection inspection, long currentTick,
+			DebugTagProvider provider, MobWhy why) {
+		return inspection(mobName, inspection, currentTick, provider, why, null);
+	}
+
+	/** Inspection report extended with mob and group/pack explanation snapshots. */
+	public static String inspection(String mobName, MobInspection inspection, long currentTick,
+			DebugTagProvider provider, MobWhy why, GroupWhy groupWhy) {
+		String base = inspection(mobName, inspection, currentTick, provider);
+		if (why != null) {
+			base = base + whyDetails(why, provider);
+		}
+		if (groupWhy != null) {
+			base = base + groupDetails(groupWhy, provider);
+		}
+		return base;
+	}
+
+	/** Convenience overload placing the why snapshot before the tick. */
+	public static String inspection(String mobName, MobInspection inspection, MobWhy why, long currentTick) {
+		return inspection(mobName, inspection, currentTick, null, why);
+	}
+
+	/** Convenience overload including group/pack explanation before the tick. */
+	public static String inspection(String mobName, MobInspection inspection, MobWhy why, GroupWhy groupWhy,
+			long currentTick) {
+		return inspection(mobName, inspection, currentTick, null, why, groupWhy);
+	}
+
+	/** Tag-provider-aware debug why report. */
+	public static String why(String mobName, MobWhy why, DebugTagProvider provider) {
+		if (why == null) {
+			return "[SmartMobs] No why data available.";
+		}
+		String name = mobName == null || mobName.isBlank() ? "Mob" : mobName;
+		StringBuilder out = new StringBuilder();
+		out.append("SmartMobs debug why: ").append(name)
+				.append(" (").append(tag(why.entity().id(), provider)).append(')');
+		out.append(whyDetails(why, provider));
+		return out.toString();
+	}
+
+	public static String why(String mobName, MobWhy why) {
+		return why(mobName, why, null);
+	}
+
+	public static String whyDetail(String mobName, MobWhy why, DebugTagProvider provider) {
+		return why(mobName, why, provider);
+	}
+
+	private static String whyDetails(MobWhy why, DebugTagProvider provider) {
+		StringBuilder out = new StringBuilder();
+		out.append("\nWhy details:");
+		out.append("\nCurrent target: ").append(currentTargetDebug(why, provider));
+		out.append("\nLast change: ")
+				.append(why.lastChange().map(change -> debugChange(change, why.tick(), provider))
+						.orElse("none"));
+		out.append("\nHolding reasons:").append(debugChanges(why.holdingReasons(), why.tick(), provider));
+		out.append("\nRecent history:").append(debugChanges(why.recentChanges(), why.tick(), provider));
+		out.append("\nDestination: ").append(destinationDebug(why, provider));
+		return out.toString();
+	}
+
+	private static String groupDetails(GroupWhy groupWhy, DebugTagProvider provider) {
+		LeaderWhy leader = groupWhy.leader().orElse(null);
+		DirectiveAuthority directive = groupWhy.directive().orElse(null);
+		FlankWhy flank = groupWhy.flank().orElse(null);
+		PackWhy pack = groupWhy.pack().orElse(null);
+		if (leader == null && directive == null && flank == null && pack == null) {
+			return "";
+		}
+		StringBuilder out = new StringBuilder();
+		out.append("\nGroup details:");
+		if (leader != null) {
+			out.append("\nLeader: ").append(formatLabelRef(leader.leader(), provider))
+					.append(" self=").append(leader.selfLeader())
+					.append(" tier=").append(leader.tier())
+					.append(" roster=").append(leader.onCommandRoster())
+					.append(" reason=").append(ExplanationText.label(leader.reason()))
+					.append(" since=").append(leader.sinceTick())
+					.append(" assignmentGraceUntil=").append(leader.graceUntilTick())
+					.append(" rosterGraceUntil=").append(leader.rosterGraceUntilTick());
+		}
+		if (directive != null) {
+			GroupDirective order = directive.directive();
+			out.append("\nDirective: ").append(ExplanationText.label(order.kind()))
+					.append(" epoch=").append(directive.epoch())
+					.append(" adopted=").append(directive.adoptedAtTick())
+					.append(" renewed=").append(directive.lastRenewedAtTick())
+					.append(" lease=").append(directive.leaseExpiresAtTick())
+					.append(" rationale=").append(ExplanationText.label(directive.rationale()))
+					.append(" appliesToSelf=").append(directive.appliesToSelf())
+					.append(" target=").append(order.target() == null ? "none"
+							: formatLabelRef(order.target(), provider))
+					.append(" destination=").append(order.destination() == null ? "none"
+							: formatVec(order.destination()));
+		}
+		if (flank != null) {
+			out.append("\nFlank: slot=").append(flank.slot()).append('/').append(flank.maxSlots())
+					.append(" since=").append(flank.sinceTick())
+					.append(" graceUntil=").append(flank.graceUntilTick())
+					.append(" reason=").append(ExplanationText.label(flank.reason()));
+		}
+		if (pack != null) {
+			out.append("\nPack: alpha=").append(formatLabelRef(pack.alpha(), provider))
+					.append(" selfAlpha=").append(pack.selfAlpha())
+					.append(" members=").append(pack.memberCount())
+					.append(" formed=").append(pack.formedAtTick())
+					.append(" status=").append(ExplanationText.label(pack.status()))
+					.append(" alphaReason=").append(ExplanationText.label(pack.alphaReason()))
+					.append(" alphaSince=").append(pack.alphaSinceTick());
+			PackTargetAuthority target = pack.target().orElse(null);
+			if (target == null) {
+				out.append(" target=none");
+			} else {
+				out.append(" target=").append(formatLabelRef(target.target(), provider))
+						.append(" targetPosition=").append(formatVec(target.lastKnownPosition()))
+						.append(" targetReason=").append(ExplanationText.label(target.reason()))
+						.append(" targetSince=").append(target.sinceTick())
+						.append(" targetLease=").append(target.leaseExpiresAtTick());
+			}
+		}
+		return out.toString();
+	}
+
+	private static String formatLabelRef(EntityRef ref, DebugTagProvider provider) {
+		if (ref == null) {
+			return "unknown";
+		}
+		return tag(ref.id(), provider) + " (" + ExplanationText.label(ref.kind()) + ")";
+	}
+
+	private static String currentTargetDebug(MobWhy why, DebugTagProvider provider) {
+		Optional<TargetSelection> selection = why.target();
+		if (selection.isEmpty()) {
+			return "none";
+		}
+		TargetSelection target = selection.get();
+		StringBuilder out = new StringBuilder();
+		out.append(formatRef(target.target(), provider));
+		out.append(" reason=").append(target.reason());
+		out.append(" score=").append(formatScore(target.score()));
+		out.append(" source=").append(target.source().name());
+		if (target.rival().isPresent()) {
+			out.append(" rival=").append(formatRef(target.rival().get(), provider));
+		}
+		out.append(" rivalScore=").append(formatScore(target.rivalScore()));
+		out.append(" required=").append(formatScore(target.requiredScore()));
+		out.append(" switched=").append(target.switched());
+		return out.toString();
+	}
+
+	private static String destinationDebug(MobWhy why, DebugTagProvider provider) {
+		Optional<DestinationCommitment> optional = why.destination();
+		if (optional.isEmpty()) {
+			return "none";
+		}
+		DestinationCommitment destination = optional.get();
+		StringBuilder out = new StringBuilder();
+		out.append(formatVec(destination.point()));
+		out.append(" kind=").append(destination.kind().name());
+		out.append(" rev=").append(destination.revision());
+		out.append(" committedTick=").append(destination.committedTick());
+		out.append(" anchor=").append(destination.target() == null ? "none"
+				: formatRef(destination.target(), provider));
+		out.append(" targetRelative=").append(destination.targetRelative());
+		if (destination.targetRelative()) {
+			out.append(" offset=").append(formatVec(destination.targetOffset()));
+		}
+		if (destination.candidateKind() != null) {
+			out.append(" candidate=").append(destination.candidateKind().name());
+		}
+		return out.toString();
+	}
+
+	private static String debugChanges(List<ChangeExplanation> changes, long currentTick,
+			DebugTagProvider provider) {
+		if (changes.isEmpty()) {
+			return " none";
+		}
+		StringBuilder out = new StringBuilder();
+		for (ChangeExplanation change : changes) {
+			out.append("\n  - ").append(debugChange(change, currentTick, provider));
+		}
+		return out.toString();
+	}
+
+	private static String debugChange(ChangeExplanation change, long currentTick,
+			DebugTagProvider provider) {
+		long age = Math.max(0L, currentTick - change.tick());
+		StringBuilder out = new StringBuilder();
+		out.append(age).append("t: ");
+		out.append(maskUuids(ExplanationText.describe(change), provider));
+		if (!change.before().isEmpty() || !change.after().isEmpty()) {
+			out.append(" (").append(maskUuids(change.before(), provider)).append(" -> ")
+					.append(maskUuids(change.after(), provider)).append(')');
+		}
+		return out.toString();
+	}
+
+	private static String maskUuids(String text, DebugTagProvider provider) {
+		if (text == null || text.isEmpty()) {
+			return "";
+		}
+		Matcher matcher = UUID_PATTERN.matcher(text);
+		StringBuilder out = new StringBuilder();
+		int last = 0;
+		while (matcher.find()) {
+			out.append(text, last, matcher.start());
+			try {
+				out.append(tag(UUID.fromString(matcher.group()), provider));
+			} catch (IllegalArgumentException e) {
+				out.append(matcher.group());
+			}
+			last = matcher.end();
+		}
+		out.append(text, last, text.length());
+		return out.toString();
+	}
+
 	private static String formatRef(EntityRef ref, DebugTagProvider provider) {
 		return tag(ref.id(), provider) + " (" + ref.kind().name() + ")";
 	}
@@ -171,5 +424,9 @@ public final class DebugFormat {
 
 	private static String formatDecimal(double value) {
 		return String.format(Locale.ROOT, "%.1f", value);
+	}
+
+	private static String formatScore(double value) {
+		return String.format(Locale.ROOT, "%.2f", value);
 	}
 }

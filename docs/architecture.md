@@ -3,15 +3,22 @@
 ## Layers
 
 - **`dev.zbvirus.smartmobs.core`** - pure gameplay contracts and policies. No package in
-  `core` imports Minecraft or Fabric classes. Contains immutable contracts (`api`),
-  decision engine and hysteresis state (`decision`), individual and coordinated behavior
-  scoring, leader/pack/group coordination, memory (`DefaultKnowledgeBoard`, `MobMemory`),
-  profile registry and protection policy, target selection, and pure alert routing.
+  `core` imports Minecraft or Fabric classes. Contains immutable contracts (`api`, including
+  target/group/directive/pack authority and `MobWhy`/`GroupWhy`/`PackWhy` explanation
+  snapshots), human-readable explanation vocabulary and bounded `ChangeLog` (`explain`),
+  decision engine and hysteresis/absence-grace/commitment/destination state (`decision`),
+  individual and coordinated behavior scoring, group policies (`group`: leader assignment,
+  roster, flank slots, directive plans/diffs, clustering), pack selection/stability/target
+  policies and the bounded `PackStateStore` (`pack`), memory (`DefaultKnowledgeBoard`,
+  `MobMemory`), profile registry and protection policy, target selection/incumbents,
+  and pure alert routing.
 - **`dev.zbvirus.smartmobs.runtime`** - server lifecycle, per-level scheduling, budgets,
   path cache coordination, memory/leader state, and the `InspectionApi` implementation.
   `SmartMobsRuntime` holds per-level runtimes only while the server/level is live and
-  clears all state on unload and stop. `LevelRuntime` owns sensor passes, decisions,
-  paths, alerts, and per-mob `MobBrain` state.
+  clears all state on unload and stop. `LevelRuntime` owns sensor passes, target and
+  destination authority reconciliation, decisions, explanation recording, paths, alerts,
+  and per-mob `MobBrain` state; `MobBrain` carries the bounded change log, semantic
+  group/pack diff keys, committed destination, and mechanic episode state.
 - **`dev.zbvirus.smartmobs.mc`** - Minecraft and Fabric adapters. `EntityAdapter` translates
   live entities into immutable profiles/observations; `SenseBuilder` and `DestinationSensor`
   perform bounded sensing without pathfinding; `SmartMobGoal` executes non-IDLE intents
@@ -19,7 +26,9 @@
   narrow hooks (zombie leader roll adjustment, projectile tracking, ranged friendly-fire
   gating, creeper pre-explosion swell defuse, spawn-reason observation, Mob internals
   access); leader, command, debug, combat, projectile sensing, and special S6 driver/policy
-  adapters live here. `ServerDebugManager` applies live `debugDefault` config changes to
+  adapters live here. `/smartmobs why` delegates to the pure `WhyPolicy` (8-block range,
+  20-tick per-player throttle, 5 recent entries, human labels without raw UUIDs/enum names).
+  `ServerDebugManager` applies live `debugDefault` config changes to
   all online players on the server thread, clearing their debug throttle state and sending
   a chat confirmation only to players whose debug state changed. Per-player debug focus
   (`Map<UUID, Set<UUID>>`, bounded/immutable copies via pure `DebugFocusPolicy`) filters
@@ -62,7 +71,11 @@
   enabled state, focus (with focused tag/name/coordinates), channels, tag mode, cooldowns,
   and permission level; `/smartmobs debug inspect [target]` uses `InspectionApi` and
   formats concise multiline output via the pure `DebugFormat` helper with the invoking
-  player's tag provider.
+  player's tag provider, extended with why details and group/pack details when present.
+  `/smartmobs why [target]` delegates to the pure `WhyPolicy` (8-block range, 20-tick
+  per-player throttle, 5 recent entries, human labels without raw UUIDs or enum names).
+  Pure combat/special stability policies (`RangedStandoffPolicy`, `DodgePolicy`,
+  `CreeperDemolitionPolicy`/`CreeperDemolitionState`) live here as testable helpers.
 - **`dev.zbvirus.smartmobs.config`** - immutable config codec, strict/clamped key editing,
   and the atomic per-instance `config/smartmobs.json` manager.
 - **`dev.zbvirus.smartmobs.client`** - optional client entrypoint, keybind, config screen,
@@ -82,22 +95,30 @@
 3. Each due `MobBrain` first checks a cached cheap protected-state gate (spawner, raid,
    leashed, passenger, in-love, tamed, sleeping, trading, sitting, running protected goals)
    and skips decisions, targets, paths, alerts, directives, sightings, and board writes for
-   protected vanilla mobs. Otherwise it builds a bounded sensor snapshot and group view,
-   selects targets under protection/gamerule rules, runs the pure `DecisionEngine`, updates
-   the vanilla target only when allowed (tracking mod-owned targets for cleanup; leaders
-   never receive a vanilla target until final intent permits engagement), updates leader
-   directives, reports sightings/panic alerts, emits optional debug events, and schedules
-   its next staggered decision. Group command membership and pack candidates use bounded
-   same-level radius queries independent of the sensory nearby radius.
+   protected vanilla mobs. Otherwise it builds raw bounded senses and a group/pack
+   coordination view (pack proposals are submitted from the already-collected sensory
+   lists), reconciles target authority under protection/gamerule rules (directive target
+   first when accepted, else `TargetSelector` with the incumbent view; unloaded incumbents
+   use bounded grace), records target changes, completes senses/destinations from the
+   authoritative target position, and passes target/group/directive/pack authority snapshots
+   into the pure `DecisionEngine`. It then updates the vanilla target only when allowed
+   (tracking mod-owned targets for cleanup; leaders never receive a vanilla target until
+   final intent permits engagement), applies destination commitment, updates leader
+   directives, records engine/target/destination/group/directive/flank/pack explanations
+   into the bounded per-mob change log, reports sightings/panic alerts, emits optional debug
+   events, and schedules its next staggered decision. Group command membership and pack
+   candidates use bounded same-level radius queries independent of the sensory nearby radius.
 4. `SmartMobGoal` (priority 0) executes non-IDLE/non-ENGAGE intents with cached paths and
    cached destinations, and yields all flags for IDLE, ENGAGE, protected vanilla states
    (including active/running breed/tempt/follow/sit/trade/raid goals, raids, and spawner
    spawns), disabled categories, and disallowed gamerule conditions so vanilla goals and
    farms resume normally. PACK_HUNT records target/last-known/board facts and sets a vanilla
    target when eligible (clearing mod-owned targets when the intent no longer retains one,
-   or when the pack/config/protection state dissolves); creeper demolition revalidates live
-   rules, protection, leader/target, and stored obstacle/approach state mid-fuse and defuses
-   via swell direction rather than cancelling vanilla explosions.
+   or when the pack/config/protection state dissolves); ranged standoff, dodge, and creeper
+   demolition episodes keep their dwell/grace state in the brain and record mechanic changes;
+   creeper demolition revalidates live rules, protection, leader/target, and stored
+   obstacle/approach state mid-fuse and defuses via swell direction rather than cancelling
+   vanilla explosions.
 5. Alerts route from the source and apply only to eligible recipients: neutral recipients,
    recipients failing the cheap/runtime protected gate, and recipients whose category/rules
    are disabled are skipped before brain creation or any attacker grudge, last-known, board,
@@ -111,7 +132,12 @@
 ## Performance invariants
 
 - Tracked brains are capped per level (`MAX_TRACKED_BRAINS = 4096`); stale brains are
-  purged at the cap and removed on death/unload/removal.
+  purged at the cap and removed on death/unload/removal. Per-mob explanation history is a
+  bounded 8-entry ring (`ChangeLog`) and is never persisted.
+- Group/pack state is bounded: rosters cap at 12 members, the pack store at 256 packs and
+  32 members per pack with at most 8 target proposals per pack, and leader/roster/pack
+  refresh work is event-driven with short caches (cluster cache ~20 ticks, lazy pack
+  refresh 20 ticks) rather than per-tick scans.
 - Per-tick normal, emergency, and path budgets are hard-capped by performance profile
   (`balanced`: 64 decisions, 16 emergency, 8 paths; `low`/`high` scale down/up).
 - Decision staggering is deterministic per entity UUID; LOD scales intervals by distance
@@ -153,17 +179,26 @@
   runtimes and contribute behaviors/modifiers without changing the decision engine.
 - `MobProfileRegistry` resolves explicit vanilla profiles and returns a zero-capability
   fallback for unknown ids, so unlisted/custom mobs receive no smart behavior by default.
-- Pure policies (leader spawn need, leader posture, pack alpha/target, group directives,
-  protection, farm protection, destination scoring, ranged geometry, demolition, villager
-  golem refuge, dead-target TTL, target ownership, headroom sizing, gap-leap geometry) are
-  independent of Minecraft types and unit-testable.
-- `InspectionApi` exposes read-only `inspect` and `stats` views for commands/diagnostics.
+- Pure policies (leader spawn need, leader posture, leader assignment, roster, flank slots,
+  directive plans/diffs/resolution, pack alpha/selection/stability/target incumbents and
+  pack store, target selection/incumbents, destination commitment, ranged standoff/dodge
+  geometry, creeper demolition state, protection, farm protection, destination scoring,
+  villager golem refuge, dead-target TTL, target ownership, headroom sizing, gap-leap
+  geometry) are independent of Minecraft types and unit-testable.
+- Explanation/authority contracts (`TargetView`, `GroupAuthority`, `DirectiveAuthority`,
+  `PackAuthority`, `MobWhy`, `GroupWhy`, `PackWhy`, `ExplanationText` labels, `ChangeLog`) let
+  behaviors, runtime recording, and command/debug formatting share one human-wording layer.
+- `InspectionApi` exposes read-only `inspect` and `stats` views for commands/diagnostics;
+  `explain` and `explainGroup` expose per-mob and group/pack snapshots for `why`/`inspect`.
 
 ## Testing
 
 - JUnit 5 unit tests under `src/test/java` cover pure contracts and policies, config
-  codec/manager behavior, persistence and malformed-file recovery, combat geometry,
-  demolition/villager policies, budgets, scheduling, and path cache policy.
+  codec/manager behavior, persistence and malformed-file recovery, combat geometry and
+  ranged/dodge/creeper stability, decision hysteresis/commitment/absence grace and
+  directive authority, target/destination authority, leader/roster/flank/directive and
+  pack stability policies and store, explanation/why formatting, budgets, scheduling, and
+  path cache policy.
 - Fabric GameTests under `src/gametest/java` boot a headless server and verify runtime
   wiring deterministically: vanilla leader detection/attribute preservation, runtime
   tracking/budget bounds and kill/discard cleanup, tamed-pet profile/exclusion behavior,
@@ -178,6 +213,9 @@
 - Alert propagation relays at most the configured hop cap (default two hops) with time and
   cooldown caps; it is not unbounded gossip.
 - Wild pack rules exclude tamed pets, babies, bosses, and non-matching species.
+- `/smartmobs why` only covers live tracked mobs within 8 blocks, is throttled per player,
+  and shows a target's display name only while it is loaded (otherwise "remembered
+  target"); change history is in-memory and bounded, not persisted.
 - The config screen edits the local instance config in single-player and from the main
   menu before entering a world; remote multiplayer connections remain read-only and use
   server commands or the server config file.

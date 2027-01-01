@@ -92,4 +92,13 @@ class RangedCombatGeometryTest {
 		assertTrue(good > 0.0);
 		assertTrue(near > good);
 	}
+
+	@Test
+	void existingGeometryBandBoundariesRemainUnchanged() {
+		Vec3 target = new Vec3(0, 1, 0);
+		assertFalse(RangedCombatGeometry.needsReposition(new Vec3(5, 1, 0), target, List.of(), 5, 14, 28));
+		assertFalse(RangedCombatGeometry.needsReposition(new Vec3(14, 1, 0), target, List.of(), 5, 14, 28));
+		assertTrue(RangedCombatGeometry.needsReposition(new Vec3(4.9, 1, 0), target, List.of(), 5, 14, 28));
+		assertTrue(RangedCombatGeometry.needsReposition(new Vec3(14.1, 1, 0), target, List.of(), 5, 14, 28));
+	}
 }

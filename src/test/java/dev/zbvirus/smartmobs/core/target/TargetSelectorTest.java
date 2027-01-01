@@ -2,6 +2,7 @@ package dev.zbvirus.smartmobs.core.target;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -9,8 +10,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import dev.zbvirus.smartmobs.core.api.DecisionContext;
 import dev.zbvirus.smartmobs.core.api.Difficulty;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
+import dev.zbvirus.smartmobs.core.api.GroupView;
 import dev.zbvirus.smartmobs.core.api.EntityObservation;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.MemoryView;
@@ -309,6 +312,88 @@ class TargetSelectorTest {
 				currentRef, 120, OVERWORLD).orElseThrow();
 		assertEquals(currentRef, graceBlocked.target());
 		assertFalse(graceBlocked.switched());
+	}
+
+	@Test
+	void selectionCarriesRivalAndThresholdEvidence() {
+		TargetSelector selector = new TargetSelector();
+		EntityRef a = playerRef("current");
+		EntityRef b = playerRef("newer");
+		EntityObservation currentObs = observation(a, new Vec3(30, 64, 0), player);
+		MemoryView memory = new MemoryView(List.of(
+				fact(a, new Vec3(30, 64, 0), 0, OBS_LOW, 0.5, OVERWORLD),
+				fact(b, new Vec3(2, 64, 0), 120, OBS_LOW, 1.0, OVERWORLD)),
+				List.of(), List.of(), 130);
+		SenseSnapshot senses = senses(130, currentObs, List.of());
+
+		TargetSelection switched = selector.select(selfRef(), zombie(), senses, memory, normal(), 130, a, 100,
+				OVERWORLD).orElseThrow();
+		assertEquals(b, switched.target());
+		assertEquals(Optional.of(a), switched.rival());
+		assertTrue(switched.rivalScore() > 0.0);
+		assertEquals(switched.rivalScore() * (1.0 + selector.switchMargin()), switched.requiredScore(), 1e-9);
+		assertEquals(TargetSource.TARGET_SELECTOR, switched.source());
+
+		MemoryView weak = new MemoryView(List.of(
+				fact(a, new Vec3(30, 64, 0), 0, OBS_LOW, 0.5, OVERWORLD),
+				fact(b, new Vec3(20, 64, 0), 120, OBS_LOW, 0.5, OVERWORLD)),
+				List.of(), List.of(), 130);
+		TargetSelection marginBlocked = selector.select(selfRef(), zombie(), senses, weak, normal(), 130, a, 100,
+				OVERWORLD).orElseThrow();
+		assertEquals(a, marginBlocked.target());
+		assertTrue(marginBlocked.reason().contains("margin"));
+		assertEquals(Optional.of(b), marginBlocked.rival());
+		assertTrue(marginBlocked.rivalScore() > 0.0);
+		assertTrue(marginBlocked.requiredScore() >= marginBlocked.rivalScore());
+		assertEquals(TargetSource.TARGET_SELECTOR, marginBlocked.source());
+	}
+
+	@Test
+	void unloadedIncumbentIsHeldWithGraceReasonAndSource() {
+		TargetSelector selector = new TargetSelector();
+		EntityRef currentRef = playerRef("unloaded-current");
+		EntityRef otherRef = playerRef("visible-other");
+		SenseSnapshot senses = senses(200, null,
+				List.of(observation(otherRef, new Vec3(2, 64, 0), player)));
+		TargetIncumbent incumbent = new TargetIncumbent(currentRef, 100, new Vec3(30, 64, 0), false,
+				TargetSource.BEHAVIOR_INTENT);
+		DecisionContext ctx = new DecisionContext(selfRef(), zombie(), senses,
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		TargetSelection held = selector.select(ctx, incumbent, OVERWORLD).orElseThrow();
+		assertEquals(currentRef, held.target());
+		assertEquals(new Vec3(30, 64, 0), held.position());
+		assertFalse(held.switched());
+		assertEquals("keeping current target while temporarily unloaded", held.reason());
+		assertEquals(TargetSource.BEHAVIOR_INTENT, held.source());
+		assertEquals(Optional.of(otherRef), held.rival());
+		assertTrue(held.rivalScore() > 0.0);
+	}
+
+	@Test
+	void unloadedIncumbentWithoutKnownPositionFallsBackToInvalidSelection() {
+		TargetSelector selector = new TargetSelector();
+		EntityRef currentRef = playerRef("unloaded-unknown");
+		EntityRef otherRef = playerRef("visible-other");
+		SenseSnapshot senses = senses(200, null,
+				List.of(observation(otherRef, new Vec3(2, 64, 0), player)));
+		TargetIncumbent incumbent = new TargetIncumbent(currentRef, 100, null, false,
+				TargetSource.TARGET_SELECTOR);
+		TargetSelection selection = selector.select(selfRef(), zombie(), senses,
+				new MemoryView(List.of(), List.of(), List.of(), 200), normal(), 200, currentRef, 100,
+				OVERWORLD).orElseThrow();
+		assertEquals(otherRef, selection.target());
+		assertTrue(selection.switched());
+		assertTrue(selection.reason().contains("invalid"));
+	}
+
+	@Test
+	void contextOverloadsRejectNegativeSinceTickEvenWhenCurrentTargetIsNull() {
+		TargetSelector selector = new TargetSelector();
+		SenseSnapshot senses = senses(200, null, List.of());
+		DecisionContext ctx = new DecisionContext(selfRef(), zombie(), senses,
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		assertThrows(IllegalArgumentException.class, () -> selector.select(ctx, null, -1));
+		assertThrows(IllegalArgumentException.class, () -> selector.select(ctx, null, -1, OVERWORLD));
 	}
 }
 

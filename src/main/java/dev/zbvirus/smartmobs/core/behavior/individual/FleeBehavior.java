@@ -45,15 +45,17 @@ public final class FleeBehavior implements Behavior {
 		double quality = IndividualSupport.effectiveQuality(ctx, destination);
 		double score = 20.0 + 25.0 * low + 20.0 * proximity + 10.0 * quality;
 		Urgency urgency;
-		if (health <= 0.25 || proximity >= 0.8) {
+		if (proximity >= 0.8) {
 			urgency = Urgency.EMERGENCY;
 		} else if (health <= 0.5) {
 			urgency = Urgency.SURVIVAL;
 		} else {
 			urgency = Urgency.TACTICAL;
 		}
+		String reason = proximity >= 0.8 ? "fleeing immediate threat"
+				: (health <= 0.5 ? "fleeing threat at low health" : "fleeing threat");
 		Intent intent = new Intent(IntentKind.FLEE, urgency, threat.entity(), destination.position(), null,
-				1.3, "fleeing threat");
+				1.3, reason);
 		return Optional.of(new ScoredIntent(intent, score));
 	}
 }

@@ -3,6 +3,7 @@ package dev.zbvirus.smartmobs.mc.combat;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.MobCapability;
 import dev.zbvirus.smartmobs.core.api.MobCategory;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
@@ -131,18 +132,55 @@ public final class RangedCombatSafety {
 		return !profile.neutral();
 	}
 
-	/** Whether a living target is still a legal smart target for the shooter. */
-	public static boolean canTargetSmart(Mob shooter, LivingEntity target, ResolvedProfile shooterProfile,
-			RuleSnapshot rules) {
-		if (shooter == null || target == null || target == shooter || !target.isAlive() || target.isRemoved()) {
+	/** Pure live-target predicate shared by runtime and goal resolvers (rejects spectators). */
+	public static boolean isLiveTargetEntity(boolean alive, boolean removed, boolean spectator) {
+		return alive && !removed && !spectator;
+	}
+
+	/** Whether a living entity is alive, present, and not a spectator player. */
+	public static boolean isLiveTarget(LivingEntity living) {
+		if (living == null) {
 			return false;
 		}
-		if (!ProtectionPolicy.hostileBehaviorsAllowed(shooterProfile, rules)) {
+		boolean spectator = living instanceof net.minecraft.server.level.ServerPlayer player
+				&& player.isSpectator();
+		return isLiveTargetEntity(living.isAlive(), living.isRemoved(), spectator);
+	}
+
+	/**
+	 * Direct-attacker flag for ranged target validation: vanilla aggro target, recent
+	 * hurt-by attacker, or a live smart attacker grudge all permit retaliation.
+	 */
+	public static boolean isDirectAttacker(boolean matchesVanillaTarget, boolean matchesLastHurtBy,
+			boolean hasAttackerGrudge) {
+		return matchesVanillaTarget || matchesLastHurtBy || hasAttackerGrudge;
+	}
+
+	/** Whether a living target is still a legal smart target for the shooter. */
+	public static boolean canTargetSmart(Mob shooter, LivingEntity target, ResolvedProfile shooterProfile,
+			RuleSnapshot rules, boolean directAttacker) {
+		if (shooter == null || target == null || target == shooter || !isLiveTarget(target)) {
 			return false;
 		}
 		ResolvedProfile targetProfile = EntityAdapter.profileOf(target);
-		return ProtectionPolicy.canTarget(EntityAdapter.refOf(shooter), shooterProfile,
-				EntityAdapter.refOf(target), targetProfile, rules);
+		return canTargetSmart(EntityAdapter.refOf(shooter), shooterProfile, EntityAdapter.refOf(target),
+				targetProfile, rules, directAttacker);
+	}
+
+	/**
+	 * Pure smart-target legality gate shared by ranged goal enter and continue validation.
+	 * Direct attackers may be valid non-natural retaliation targets.
+	 */
+	public static boolean canTargetSmart(EntityRef self, ResolvedProfile selfProfile, EntityRef target,
+			ResolvedProfile targetProfile, RuleSnapshot rules, boolean directAttacker) {
+		if (self == null || selfProfile == null || target == null || targetProfile == null
+				|| rules == null || self.id().equals(target.id())) {
+			return false;
+		}
+		if (!ProtectionPolicy.hostileBehaviorsAllowed(selfProfile, rules)) {
+			return false;
+		}
+		return ProtectionPolicy.canTarget(self, selfProfile, target, targetProfile, rules, directAttacker);
 	}
 
 	private static RangedCombatGeometry.Blocker blockerOf(LivingEntity entity) {

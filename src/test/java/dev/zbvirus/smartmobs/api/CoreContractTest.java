@@ -17,7 +17,10 @@ import java.util.UUID;
 
 import dev.zbvirus.smartmobs.core.api.Behavior;
 import dev.zbvirus.smartmobs.core.api.DebugEvent;
+import dev.zbvirus.smartmobs.core.api.DecisionContext;
 import dev.zbvirus.smartmobs.core.api.DecisionPolicy;
+import dev.zbvirus.smartmobs.core.api.InspectionApi;
+import dev.zbvirus.smartmobs.core.api.MemoryView;
 import dev.zbvirus.smartmobs.core.api.DestinationCandidate;
 import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.EntityObservation;
@@ -32,17 +35,28 @@ import dev.zbvirus.smartmobs.core.api.LeaderSpawnContext;
 import dev.zbvirus.smartmobs.core.api.LeaderSpawnPolicy;
 import dev.zbvirus.smartmobs.core.api.MobCapability;
 import dev.zbvirus.smartmobs.core.api.MobCategory;
+import dev.zbvirus.smartmobs.core.api.MobInspection;
 import dev.zbvirus.smartmobs.core.api.MobProfile;
+import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.ProjectileThreat;
 import dev.zbvirus.smartmobs.core.api.OrganizationProfile;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
 import dev.zbvirus.smartmobs.core.api.RuleSnapshot;
+import dev.zbvirus.smartmobs.core.api.RuntimeStats;
 import dev.zbvirus.smartmobs.core.api.ScoredIntent;
 import dev.zbvirus.smartmobs.core.api.SenseSnapshot;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
+import dev.zbvirus.smartmobs.core.api.TargetView;
 import dev.zbvirus.smartmobs.core.api.ThreatFact;
 import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
+import dev.zbvirus.smartmobs.core.decision.DestinationCommitment;
+import dev.zbvirus.smartmobs.core.explain.ChangeCause;
+import dev.zbvirus.smartmobs.core.explain.ChangeDomain;
+import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
+import dev.zbvirus.smartmobs.core.explain.TriggerSource;
+import dev.zbvirus.smartmobs.core.target.TargetSelection;
+import dev.zbvirus.smartmobs.core.target.TargetSource;
 import org.junit.jupiter.api.Test;
 
 class CoreContractTest {
@@ -276,6 +290,88 @@ class CoreContractTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> new Intent(IntentKind.IDLE, Urgency.IDLE, null, null, null, -1.0, "bad"));
 		assertEquals(SmartMobsConfig.defaults(), SmartMobsConfig.defaults());
+	}
+
+	@Test
+	void decisionStabilityConstantsAndCommitmentClamp() {
+		assertEquals(0.20, DecisionPolicy.HYSTERESIS_FRACTION, 1e-9);
+		assertEquals(10, DecisionPolicy.TRANSITION_COOLDOWN_TICKS);
+		assertEquals(1, DecisionPolicy.ABSENCE_GRACE_DECISIONS);
+		assertEquals(20, DecisionPolicy.TACTICAL_COMMITMENT_MIN_TICKS);
+		assertEquals(40, DecisionPolicy.TACTICAL_COMMITMENT_MAX_TICKS);
+		assertEquals(2, DecisionPolicy.TACTICAL_COMMITMENT_INTERVALS);
+		assertEquals(0.15, DecisionPolicy.URGENT_SWITCH_MARGIN, 1e-9);
+		assertEquals(10, DecisionPolicy.SURVIVAL_SWITCH_DWELL_TICKS);
+		assertEquals(20, DecisionPolicy.commitmentTicks(1));
+		assertEquals(20, DecisionPolicy.commitmentTicks(10));
+		assertEquals(40, DecisionPolicy.commitmentTicks(20));
+		assertEquals(40, DecisionPolicy.commitmentTicks(100));
+		assertThrows(IllegalArgumentException.class, () -> DecisionPolicy.commitmentTicks(0));
+		assertTrue(DecisionPolicy.urgentBypass(Urgency.EMERGENCY));
+		assertTrue(DecisionPolicy.urgentBypass(Urgency.SURVIVAL));
+		assertFalse(DecisionPolicy.urgentBypass(Urgency.TACTICAL));
+	}
+
+	@Test
+	void targetViewAndMobWhyExposeAdditiveExplanationContracts() {
+		EntityRef entity = ref(EntityKind.HOSTILE_MOB, "why-target");
+		TargetSelection selection = new TargetSelection(entity, new Vec3(1, 64, 1), 12.0, -1L, false, false,
+				false, "initial target selection");
+		assertTrue(selection.rival().isEmpty());
+		assertEquals(0.0, selection.rivalScore(), 1e-9);
+		assertEquals(0.0, selection.requiredScore(), 1e-9);
+		assertEquals(TargetSource.TARGET_SELECTOR, selection.source());
+
+		TargetView view = TargetView.of(selection);
+		assertTrue(view.resolved());
+		assertEquals(selection, view.selection().orElseThrow());
+		assertTrue(TargetView.empty().selection().isEmpty());
+
+		MobProfile base = new MobProfile("minecraft:zombie", MobCategory.MONSTER,
+				Set.of(MobCapability.OVERWORLD_HOSTILE), 0.23, 20.0);
+		ResolvedProfile profile = new ResolvedProfile(base, false, null, false, false, false, false, true);
+		RuleSnapshot rules = new RuleSnapshot(true, true, Difficulty.NORMAL, 0);
+		DecisionContext legacy = new DecisionContext(entity, profile, SenseSnapshot.empty(new Vec3(0, 64, 0), 5),
+				new MemoryView(List.of(), List.of(), List.of(), 5), GroupView.ungrouped(), rules, 5);
+		assertTrue(legacy.targetView().selection().isEmpty());
+		DecisionContext resolved = new DecisionContext(entity, profile,
+				SenseSnapshot.empty(new Vec3(0, 64, 0), 5), new MemoryView(List.of(), List.of(), List.of(), 5),
+				GroupView.ungrouped(), rules, 5, view);
+		assertEquals(selection, resolved.targetView().selection().orElseThrow());
+
+		DestinationCommitment commitment = new DestinationCommitment(new Vec3(2, 64, 2), IntentKind.ENGAGE,
+				entity, DestinationKind.FLANK, true, new Vec3(1, 0, 1), 100, 2);
+		assertEquals(IntentKind.ENGAGE, commitment.kind());
+		assertEquals(2, commitment.revision());
+		assertThrows(IllegalArgumentException.class,
+				() -> new DestinationCommitment(new Vec3(0, 0, 0), IntentKind.ENGAGE, null, null, false,
+						new Vec3(0, 0, 0), -1, 0));
+
+		ChangeExplanation change = new ChangeExplanation(10, ChangeDomain.TARGET, ChangeCause.TARGET_ACQUIRED,
+				TriggerSource.TARGET_SELECTOR, "", "selector", "detail", Optional.empty());
+		List<ChangeExplanation> recent = new ArrayList<>(List.of(change));
+		List<ChangeExplanation> holding = new ArrayList<>(List.of(change));
+		MobWhy why = new MobWhy(entity, 10, null, 0.0, 10, Optional.of(selection), Optional.of(commitment),
+				Optional.of(change), recent, holding);
+		recent.clear();
+		holding.clear();
+		assertEquals(1, why.recentChanges().size());
+		assertEquals(1, why.holdingReasons().size());
+		assertThrows(UnsupportedOperationException.class,
+				() -> why.recentChanges().add(change));
+
+		InspectionApi api = new InspectionApi() {
+			@Override
+			public Optional<MobInspection> inspect(EntityRef ignored) {
+				return Optional.empty();
+			}
+
+			@Override
+			public RuntimeStats stats() {
+				return null;
+			}
+		};
+		assertTrue(api.explain(entity).isEmpty());
 	}
 
 	private static EntityRef ref(EntityKind kind, String seed) {

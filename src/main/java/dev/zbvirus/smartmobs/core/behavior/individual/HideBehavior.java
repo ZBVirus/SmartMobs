@@ -58,16 +58,23 @@ public final class HideBehavior implements Behavior {
 		double quality = IndividualSupport.effectiveQuality(ctx, destination);
 		double score = 18.0 + 28.0 * low + 18.0 * proximity + 10.0 * quality;
 		Urgency urgency;
-		if ((threat != null && (health <= 0.15 || proximity >= 0.8))
-				|| (monster && health <= 0.15)) {
+		if (threat != null && proximity >= 0.8) {
 			urgency = Urgency.EMERGENCY;
 		} else if (threat != null || health <= 0.5) {
 			urgency = Urgency.SURVIVAL;
 		} else {
 			urgency = Urgency.TACTICAL;
 		}
+		String reason;
+		if (threat == null) {
+			reason = "hiding due to low health";
+		} else if (proximity >= 0.8) {
+			reason = "hiding from immediate threat";
+		} else {
+			reason = health <= 0.5 ? "hiding from threat at low health" : "hiding from threat";
+		}
 		Intent intent = new Intent(IntentKind.HIDE, urgency, threat == null ? null : threat.entity(),
-				destination.position(), null, 1.1, "hiding from threat or low health");
+				destination.position(), null, 1.1, reason);
 		return Optional.of(new ScoredIntent(intent, score));
 	}
 }

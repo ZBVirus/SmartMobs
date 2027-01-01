@@ -9,8 +9,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import dev.zbvirus.smartmobs.config.SmartMobsConfigManager;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.GroupWhy;
 import dev.zbvirus.smartmobs.core.api.InspectionApi;
 import dev.zbvirus.smartmobs.core.api.MobInspection;
+import dev.zbvirus.smartmobs.core.api.MobWhy;
 import dev.zbvirus.smartmobs.core.api.RuntimeExtension;
 import dev.zbvirus.smartmobs.core.api.RuntimeStats;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
@@ -281,6 +283,34 @@ public final class SmartMobsRuntime implements InspectionApi {
 		}
 		for (LevelRuntime runtime : levelRuntimes.values()) {
 			Optional<MobInspection> result = runtime.inspect(entity);
+			if (result.isPresent()) {
+				return result;
+			}
+		}
+		return Optional.empty();
+	}
+
+	@Override
+	public Optional<MobWhy> explain(EntityRef entity) {
+		if (entity == null) {
+			return Optional.empty();
+		}
+		for (LevelRuntime runtime : levelRuntimes.values()) {
+			Optional<MobWhy> result = runtime.explain(entity);
+			if (result.isPresent()) {
+				return result;
+			}
+		}
+		return Optional.empty();
+	}
+
+	@Override
+	public Optional<GroupWhy> explainGroup(EntityRef entity) {
+		if (entity == null) {
+			return Optional.empty();
+		}
+		for (LevelRuntime runtime : levelRuntimes.values()) {
+			Optional<GroupWhy> result = runtime.explainGroup(entity);
 			if (result.isPresent()) {
 				return result;
 			}

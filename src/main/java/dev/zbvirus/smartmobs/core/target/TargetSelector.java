@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import dev.zbvirus.smartmobs.core.api.DecisionContext;
 import dev.zbvirus.smartmobs.core.api.EntityObservation;
@@ -61,20 +62,58 @@ public final class TargetSelector {
 
 	public Optional<TargetSelection> select(DecisionContext ctx, EntityRef currentTarget, long currentTargetSinceTick) {
 		Objects.requireNonNull(ctx, "ctx");
-		return select(ctx.self(), ctx.profile(), ctx.senses(), ctx.memory(), ctx.rules(), ctx.gameTime(),
-				currentTarget, currentTargetSinceTick, null);
+		return select(ctx, currentTarget, currentTargetSinceTick, null);
 	}
 
 	public Optional<TargetSelection> select(DecisionContext ctx, EntityRef currentTarget, long currentTargetSinceTick,
 			String levelKey) {
 		Objects.requireNonNull(ctx, "ctx");
-		return select(ctx.self(), ctx.profile(), ctx.senses(), ctx.memory(), ctx.rules(), ctx.gameTime(),
-				currentTarget, currentTargetSinceTick, levelKey);
+		if (currentTargetSinceTick < 0) {
+			throw new IllegalArgumentException("currentTargetSinceTick must be non-negative");
+		}
+		return selectInternal(ctx.self(), ctx.profile(), ctx.senses(), ctx.memory(), ctx.rules(), ctx.gameTime(),
+				legacyIncumbent(currentTarget, currentTargetSinceTick), levelKey, null);
+	}
+
+	public Optional<TargetSelection> select(DecisionContext ctx, TargetIncumbent incumbent, String levelKey) {
+		return select(ctx, incumbent, levelKey, null);
+	}
+
+	/**
+	 * Selects a target while skipping candidates the caller reports as not loaded in the
+	 * active level. The incumbent grace path is preserved for an unloaded incumbent.
+	 */
+	public Optional<TargetSelection> select(DecisionContext ctx, TargetIncumbent incumbent, String levelKey,
+			Predicate<UUID> candidateLoaded) {
+		Objects.requireNonNull(ctx, "ctx");
+		return selectInternal(ctx.self(), ctx.profile(), ctx.senses(), ctx.memory(), ctx.rules(), ctx.gameTime(),
+				incumbent, levelKey, candidateLoaded);
+	}
+
+	public Optional<TargetSelection> select(DecisionContext ctx, TargetIncumbent incumbent) {
+		return select(ctx, incumbent, null);
 	}
 
 	public Optional<TargetSelection> select(EntityRef self, ResolvedProfile selfProfile, SenseSnapshot senses,
 			MemoryView memory, RuleSnapshot rules, long now, EntityRef currentTarget, long currentTargetSinceTick,
 			String levelKey) {
+		if (currentTargetSinceTick < 0) {
+			throw new IllegalArgumentException("currentTargetSinceTick must be non-negative");
+		}
+		return selectInternal(self, selfProfile, senses, memory, rules, now,
+				legacyIncumbent(currentTarget, currentTargetSinceTick), levelKey, null);
+	}
+
+	private static TargetIncumbent legacyIncumbent(EntityRef currentTarget, long currentTargetSinceTick) {
+		if (currentTarget == null) {
+			return null;
+		}
+		return new TargetIncumbent(currentTarget, currentTargetSinceTick, null, true, TargetSource.TARGET_SELECTOR);
+	}
+
+	private Optional<TargetSelection> selectInternal(EntityRef self, ResolvedProfile selfProfile,
+			SenseSnapshot senses, MemoryView memory, RuleSnapshot rules, long now, TargetIncumbent incumbent,
+			String levelKey, Predicate<UUID> candidateLoaded) {
 		Objects.requireNonNull(self, "self");
 		Objects.requireNonNull(selfProfile, "selfProfile");
 		Objects.requireNonNull(senses, "senses");
@@ -83,8 +122,8 @@ public final class TargetSelector {
 		if (now < 0) {
 			throw new IllegalArgumentException("now must be non-negative");
 		}
-		if (currentTargetSinceTick < 0) {
-			throw new IllegalArgumentException("currentTargetSinceTick must be non-negative");
+		if (incumbent != null && incumbent.sinceTick() < 0) {
+			throw new IllegalArgumentException("sinceTick must be non-negative");
 		}
 		if (!selfProfile.alive() || selfProfile.has(MobCapability.BOSS)
 				|| ProtectionPolicy.isUnknownFallback(selfProfile)) {
@@ -94,7 +133,8 @@ public final class TargetSelector {
 			return Optional.empty();
 		}
 
-		EntityRef requestedTarget = currentTarget;
+		EntityRef requestedTarget = incumbent == null ? null : incumbent.target();
+		long currentTargetSinceTick = incumbent == null ? 0 : incumbent.sinceTick();
 		Map<UUID, Candidate> candidates = new HashMap<>();
 		java.util.Set<UUID> deadTargets = new java.util.HashSet<>();
 		java.util.Set<UUID> directTargets = new java.util.HashSet<>();
@@ -116,6 +156,9 @@ public final class TargetSelector {
 			if (levelKey != null && !levelKey.equals(fact.levelKey())) {
 				continue;
 			}
+			if (!isCandidateLoaded(candidateLoaded, fact.target())) {
+				continue;
+			}
 			if (isEligibleRef(self, selfProfile, fact.target(), rules)) {
 				directTargets.add(fact.target().id());
 			}
@@ -125,6 +168,9 @@ public final class TargetSelector {
 			if (levelKey != null && !levelKey.equals(fact.levelKey())) {
 				continue;
 			}
+			if (!isCandidateLoaded(candidateLoaded, fact.target())) {
+				continue;
+			}
 			if (isEligibleRef(self, selfProfile, fact.target(), rules)) {
 				directTargets.add(fact.target().id());
 			}
@@ -132,7 +178,8 @@ public final class TargetSelector {
 
 		// Current target observation.
 		if (currentObservation != null) {
-			if (currentObservation.profile().alive()
+			if (isCandidateLoaded(candidateLoaded, currentObservation.entity())
+					&& currentObservation.profile().alive()
 					&& isEligible(self, selfProfile, currentObservation, rules,
 							directTargets.contains(currentObservation.entity().id()))) {
 				Candidate candidate = candidate(candidates, currentObservation.entity());
@@ -146,6 +193,9 @@ public final class TargetSelector {
 		for (int i = 0; i < memory.attackerGrudges().size(); i++) {
 			ThreatFact fact = memory.attackerGrudges().get(i);
 			if (levelKey != null && !levelKey.equals(fact.levelKey())) {
+				continue;
+			}
+			if (!isCandidateLoaded(candidateLoaded, fact.target())) {
 				continue;
 			}
 			if (!isEligibleRef(self, selfProfile, fact.target(), rules)) {
@@ -162,6 +212,9 @@ public final class TargetSelector {
 			if (levelKey != null && !levelKey.equals(fact.levelKey())) {
 				continue;
 			}
+			if (!isCandidateLoaded(candidateLoaded, fact.target())) {
+				continue;
+			}
 			if (!isEligibleRef(self, selfProfile, fact.target(), rules)) {
 				continue;
 			}
@@ -176,6 +229,9 @@ public final class TargetSelector {
 			if (!isRememberedTargetValid(fact, levelKey, now, lastKnownTtlTicks)) {
 				continue;
 			}
+			if (!isCandidateLoaded(candidateLoaded, fact.target())) {
+				continue;
+			}
 			if (!isEligibleRef(self, selfProfile, fact.target(), rules)) {
 				continue;
 			}
@@ -186,6 +242,9 @@ public final class TargetSelector {
 		// Nearby target observations.
 		for (int i = 0; i < senses.nearbyEntities().size(); i++) {
 			EntityObservation obs = senses.nearbyEntities().get(i);
+			if (!isCandidateLoaded(candidateLoaded, obs.entity())) {
+				continue;
+			}
 			boolean direct = directTargets.contains(obs.entity().id());
 			if (!isEligible(self, selfProfile, obs, rules, direct)) {
 				continue;
@@ -203,6 +262,24 @@ public final class TargetSelector {
 			}
 		}
 
+		// Seed a loaded incumbent that is absent from current observation, nearby, threats,
+		// and remembered facts so switch grace and score margin still apply instead of
+		// treating it as invalid/lost.
+		if (incumbent != null && incumbent.loaded() && incumbent.lastKnownPosition() != null
+				&& isEligibleRef(self, selfProfile, incumbent.target(), rules)
+				&& !deadTargets.contains(incumbent.target().id())) {
+			Candidate currentCandidate = candidate(candidates, incumbent.target());
+			if (currentCandidate.position == null || currentCandidate.observation == null) {
+				currentCandidate.position = incumbent.lastKnownPosition();
+			}
+			if (currentCandidate.confidence < 0.5) {
+				currentCandidate.confidence = 0.5;
+			}
+			if (currentCandidate.levelKey == null) {
+				currentCandidate.levelKey = levelKey;
+			}
+		}
+
 		// Filter candidates with no position and score them.
 		List<Candidate> valid = new ArrayList<>(candidates.size());
 		for (Candidate candidate : candidates.values()) {
@@ -216,34 +293,60 @@ public final class TargetSelector {
 				continue;
 			}
 			candidate.score = score(candidate, senses.selfPosition(), now);
-			candidate.current = currentTarget != null && currentTarget.id().equals(candidate.target.id());
+			candidate.current = requestedTarget != null && requestedTarget.id().equals(candidate.target.id());
 			valid.add(candidate);
 		}
 
-		if (valid.isEmpty()) {
-			return Optional.empty();
-		}
-
 		Candidate current = null;
-		if (currentTarget != null) {
+		if (requestedTarget != null) {
 			for (int i = 0; i < valid.size(); i++) {
-				if (valid.get(i).target.id().equals(currentTarget.id())) {
+				if (valid.get(i).target.id().equals(requestedTarget.id())) {
 					current = valid.get(i);
 					break;
 				}
 			}
 		}
 
+		if (current == null && incumbent != null && !incumbent.loaded()
+				&& incumbent.lastKnownPosition() != null) {
+			Candidate rival = valid.isEmpty() ? null : chooseBest(valid);
+			return Optional.of(new TargetSelection(requestedTarget, incumbent.lastKnownPosition(), 0.0, -1L,
+					false, false, false, "keeping current target while temporarily unloaded",
+					rival == null ? Optional.empty() : Optional.of(rival.target),
+					rival == null ? 0.0 : rival.score, 0.0, incumbent.source()));
+		}
+
+		if (valid.isEmpty()) {
+			return Optional.empty();
+		}
+
+		TargetSource source = incumbent == null ? TargetSource.TARGET_SELECTOR : incumbent.source();
 		Candidate chosen;
 		String reason;
+		Optional<EntityRef> rival = Optional.empty();
+		double rivalScore = 0.0;
+		double requiredScore = 0.0;
 		if (current == null) {
 			chosen = chooseBest(valid);
-			reason = currentTarget == null ? "initial target selection" : "current target invalid";
+			reason = requestedTarget == null ? "initial target selection" : "current target invalid";
+			Candidate second = bestOther(valid, chosen);
+			if (second != null) {
+				rival = Optional.of(second.target);
+				rivalScore = second.score;
+			}
+			source = TargetSource.TARGET_SELECTOR;
 		} else {
 			Candidate best = chooseBest(valid);
+			double marginThreshold = current.score <= 0.0 ? 0.0 : current.score * (1.0 + switchMargin);
 			if (best == current || best.target.id().equals(current.target.id())) {
 				chosen = current;
 				reason = "keeping current target";
+				Candidate other = bestOther(valid, current);
+				if (other != null) {
+					rival = Optional.of(other.target);
+					rivalScore = other.score;
+				}
+				requiredScore = marginThreshold;
 			} else {
 				boolean currentRecent = current.directAttacker && current.hasAttackTick
 						&& now - current.lastAttackTick <= attackRecencyTicks;
@@ -262,8 +365,15 @@ public final class TargetSelector {
 					chosen = best;
 					reason = newerAttack ? "switched to more recent attacker after grace"
 							: "switched to higher-scoring target after grace";
+					rival = Optional.of(current.target);
+					rivalScore = current.score;
+					requiredScore = marginThreshold;
+					source = TargetSource.TARGET_SELECTOR;
 				} else {
 					chosen = current;
+					rival = Optional.of(best.target);
+					rivalScore = best.score;
+					requiredScore = marginThreshold;
 					if (currentRecent) {
 						reason = "current target attacked recently";
 					} else if (!graceElapsed) {
@@ -280,7 +390,25 @@ public final class TargetSelector {
 				&& now - chosen.lastAttackTick <= attackRecencyTicks;
 		long attackedTick = chosen.hasAttackTick ? chosen.lastAttackTick : -1L;
 		return Optional.of(new TargetSelection(chosen.target, chosen.position, chosen.score, attackedTick,
-				chosen.directAttacker, recent, switched, reason));
+				chosen.directAttacker, recent, switched, reason, rival, rivalScore, requiredScore, source));
+	}
+
+	private static boolean isCandidateLoaded(Predicate<UUID> candidateLoaded, EntityRef target) {
+		return candidateLoaded == null || target == null || candidateLoaded.test(target.id());
+	}
+
+	private Candidate bestOther(List<Candidate> valid, Candidate excluded) {
+		Candidate best = null;
+		for (int i = 0; i < valid.size(); i++) {
+			Candidate candidate = valid.get(i);
+			if (candidate == excluded || candidate.target.id().equals(excluded.target.id())) {
+				continue;
+			}
+			if (best == null || compareCandidates(candidate, best) < 0) {
+				best = candidate;
+			}
+		}
+		return best;
 	}
 
 	private Candidate chooseBest(List<Candidate> valid) {

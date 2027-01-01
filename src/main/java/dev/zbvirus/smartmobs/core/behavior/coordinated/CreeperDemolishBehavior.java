@@ -27,6 +27,9 @@ public final class CreeperDemolishBehavior implements Behavior {
 		if (ctx == null) {
 			return Optional.empty();
 		}
+		if (CoordinatedSupport.hasActiveDirective(ctx)) {
+			return Optional.empty();
+		}
 		if (!ctx.profile().alive() || ctx.profile().tamed() || ctx.profile().neutral()) {
 			return Optional.empty();
 		}

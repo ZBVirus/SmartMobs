@@ -17,6 +17,8 @@ import dev.zbvirus.smartmobs.core.api.Vec3;
  */
 public final class LeaderIndex {
 	public static final int CELL_SIZE = 32;
+	/** Bounded maximum number of indexed leaders per level. */
+	public static final int MAX_LEADERS = 256;
 
 	public record Entry(EntityRef leader, Vec3 position, long updatedTick) {
 	}
@@ -27,12 +29,16 @@ public final class LeaderIndex {
 	private final Map<UUID, Entry> leaders = new LinkedHashMap<>();
 	private final Map<Cell, Map<UUID, Entry>> cells = new HashMap<>();
 	private long structuralVersion;
+	private long positionVersion;
 
 	public boolean put(EntityRef leader, Vec3 position, long gameTime) {
 		if (leader == null || position == null) {
 			return false;
 		}
 		Entry previous = leaders.get(leader.id());
+		if (previous == null && leaders.size() >= MAX_LEADERS) {
+			return false;
+		}
 		Entry next = new Entry(leader, position, gameTime);
 		leaders.put(leader.id(), next);
 		if (previous != null) {
@@ -41,7 +47,11 @@ public final class LeaderIndex {
 		addToCell(next);
 		if (previous == null) {
 			structuralVersion++;
+			positionVersion++;
 			return true;
+		}
+		if (previous.position().distanceSquared(position) > 1.0e-18) {
+			positionVersion++;
 		}
 		return false;
 	}
@@ -61,6 +71,7 @@ public final class LeaderIndex {
 		if (removed != null) {
 			removeFromCell(removed);
 			structuralVersion++;
+			positionVersion++;
 			return true;
 		}
 		return false;
@@ -78,6 +89,9 @@ public final class LeaderIndex {
 		leaders.put(leader.id(), next);
 		removeFromCell(existing);
 		addToCell(next);
+		if (existing.position().distanceSquared(position) > 1.0e-18) {
+			positionVersion++;
+		}
 		return true;
 	}
 
@@ -132,10 +146,16 @@ public final class LeaderIndex {
 		return structuralVersion;
 	}
 
+	/** Monotonic version incremented on add, remove, clear, and actual position change. */
+	public long positionVersion() {
+		return positionVersion;
+	}
+
 	public void clear() {
 		leaders.clear();
 		cells.clear();
 		structuralVersion++;
+		positionVersion++;
 	}
 
 	private void addToCell(Entry entry) {

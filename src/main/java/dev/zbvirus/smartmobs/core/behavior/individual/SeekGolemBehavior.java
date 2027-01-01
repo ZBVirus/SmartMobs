@@ -33,15 +33,15 @@ public final class SeekGolemBehavior implements Behavior {
 		double score = 20.0 + 15.0 * quality + threatBonus;
 		double health = ctx.senses().healthFraction();
 		Urgency urgency;
-		if (threat == null) {
-			urgency = Urgency.TACTICAL;
-		} else if (health <= 0.25) {
-			urgency = Urgency.EMERGENCY;
-		} else {
+		if (threat != null || health <= 0.25) {
 			urgency = Urgency.SURVIVAL;
+		} else {
+			urgency = Urgency.TACTICAL;
 		}
+		String reason = health <= 0.25 ? "villager seeking iron golem at low health"
+				: "villager seeking iron golem";
 		Intent intent = new Intent(IntentKind.SEEK_GOLEM, urgency, threat == null ? null : threat.entity(),
-				golem.position(), null, 1.2, "villager seeking iron golem");
+				golem.position(), null, 1.2, reason);
 		return Optional.of(new ScoredIntent(intent, score));
 	}
 }

@@ -61,15 +61,21 @@ public record PackGroup(
 		return List.copyOf(all);
 	}
 
-	/** Converts the pack to a tier-1 group view for coordinated pack behaviors. */
+	/**
+	 * Converts the pack to a leaderless tier-1 group view. Pack membership is preserved in
+	 * members/same-type allies, but pack alpha is never exposed as a leader and no directive,
+	 * roster, or flank state is carried.
+	 */
 	public GroupView toGroupView() {
-		return new GroupView(Optional.of(alpha), followers, followers, 1, Optional.empty(), 0);
+		List<EntityRef> members = allMembers();
+		return new GroupView(Optional.empty(), members, members, 1, Optional.empty(), 0);
 	}
 
-	/** Converts the pack to a group view carrying a pack directive. */
+	/** Converts the pack to a leaderless group view carrying a pack directive. */
 	public GroupView toGroupView(GroupDirective directive, long lastDirectiveTick) {
 		Objects.requireNonNull(directive, "directive");
-		return new GroupView(Optional.of(alpha), followers, followers, 1, Optional.of(directive),
+		List<EntityRef> members = allMembers();
+		return new GroupView(Optional.empty(), members, members, 1, Optional.of(directive),
 				lastDirectiveTick);
 	}
 

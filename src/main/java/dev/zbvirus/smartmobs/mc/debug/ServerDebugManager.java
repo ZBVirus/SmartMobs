@@ -48,6 +48,7 @@ public final class ServerDebugManager implements DebugSink {
 	private final Map<UUID, DebugChannels> debugChannels = new ConcurrentHashMap<>();
 	private final Map<UUID, DebugTagMode> debugTagModes = new ConcurrentHashMap<>();
 	private final Map<UUID, Long> lastFocusMarkerTick = new ConcurrentHashMap<>();
+	private final Map<UUID, Long> whyLastQueryTick = new ConcurrentHashMap<>();
 	private final DebugThrottle throttle = new DebugThrottle();
 	private final Map<UUID, LeaderMarker> leaders = new ConcurrentHashMap<>();
 	private final DebugLabelManager labels = new DebugLabelManager();
@@ -155,6 +156,7 @@ public final class ServerDebugManager implements DebugSink {
 	private void onPlayerJoin(ServerPlayer player) {
 		UUID playerId = player.getUUID();
 		throttle.clearPlayer(playerId);
+		whyLastQueryTick.remove(playerId);
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
 		debugTagModes.remove(playerId);
@@ -165,6 +167,22 @@ public final class ServerDebugManager implements DebugSink {
 		} else {
 			debugEnabled.remove(player.getUUID());
 		}
+	}
+
+	/**
+	 * Reserves a player's {@code /smartmobs why} query slot when the cooldown has elapsed.
+	 * Returns false while throttled without queuing or broadcasting anything.
+	 */
+	public boolean tryWhyQuery(UUID playerId, long now, int cooldownTicks) {
+		if (playerId == null || cooldownTicks <= 0) {
+			return true;
+		}
+		Long last = whyLastQueryTick.get(playerId);
+		if (last != null && now >= last && now - last < cooldownTicks) {
+			return false;
+		}
+		whyLastQueryTick.put(playerId, now);
+		return true;
 	}
 
 	public boolean isDebugEnabled(UUID playerId) {
@@ -350,6 +368,7 @@ public final class ServerDebugManager implements DebugSink {
 		if (playerId == null) {
 			return;
 		}
+		whyLastQueryTick.remove(playerId);
 		debugEnabled.remove(playerId);
 		debugFocus.remove(playerId);
 		debugChannels.remove(playerId);
@@ -365,6 +384,7 @@ public final class ServerDebugManager implements DebugSink {
 		debugChannels.clear();
 		debugTagModes.clear();
 		lastFocusMarkerTick.clear();
+		whyLastQueryTick.clear();
 		throttle.clearAll();
 		leaders.clear();
 		labels.clearAll();

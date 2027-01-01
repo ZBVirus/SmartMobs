@@ -20,6 +20,7 @@ import dev.zbvirus.smartmobs.core.api.DirectiveKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityObservation;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
+import dev.zbvirus.smartmobs.core.api.GroupAuthority;
 import dev.zbvirus.smartmobs.core.api.GroupDirective;
 import dev.zbvirus.smartmobs.core.api.GroupView;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
@@ -28,6 +29,8 @@ import dev.zbvirus.smartmobs.core.api.MemoryView;
 import dev.zbvirus.smartmobs.core.api.MobCapability;
 import dev.zbvirus.smartmobs.core.api.MobCategory;
 import dev.zbvirus.smartmobs.core.api.MobProfile;
+import dev.zbvirus.smartmobs.core.api.PackAuthority;
+import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
 import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
 import dev.zbvirus.smartmobs.core.api.RuleSnapshot;
 import dev.zbvirus.smartmobs.core.api.ScoredIntent;
@@ -39,6 +42,7 @@ import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.core.decision.DecisionEngine;
 import dev.zbvirus.smartmobs.core.decision.DecisionResult;
 import dev.zbvirus.smartmobs.core.decision.DecisionState;
+import dev.zbvirus.smartmobs.core.explain.PackTargetReason;
 import org.junit.jupiter.api.Test;
 
 class CoordinatedBehaviorsTest {
@@ -398,7 +402,7 @@ class CoordinatedBehaviorsTest {
 	}
 
 	@Test
-	void packHuntTargetsPreyOrAttackerForWildPackOnly() {
+	void packHuntUsesOnlyPackAuthoritySharedTargetAndPositionFallback() {
 		EntityRef alpha = mob(U1);
 		EntityRef self = mob(U2);
 		EntityRef ally = mob(U3);
@@ -410,45 +414,83 @@ class CoordinatedBehaviorsTest {
 
 		DecisionContext preyCtx = ctx(self, wolf(),
 				senses(1.0, null, List.of(preyObs), List.of(), List.of()),
-				emptyMemory(), pack, rules(true));
+				emptyMemory(), pack, rules(true))
+				.withGroupAuthority(packAuthority(alpha, prey, new Vec3(1, 64, 0),
+						PackTargetReason.PREY_NEAREST));
 		Optional<ScoredIntent> hunt = new PackHuntBehavior().propose(preyCtx);
 		assertTrue(hunt.isPresent());
 		assertEquals(IntentKind.PACK_HUNT, hunt.get().intent().kind());
 		assertEquals(prey, hunt.get().intent().target());
 		assertEquals(new Vec3(3, 64, 0), hunt.get().intent().destination());
+		assertEquals("wild-pack-hunt", hunt.get().intent().reason());
 
-		DecisionContext playerOnly = ctx(self, wolf(),
+		// Shared target without any sensory position falls back to last-known position.
+		DecisionContext fallbackCtx = ctx(self, wolf(), senses(1.0, null, List.of(), List.of(), List.of()),
+				emptyMemory(), pack, rules(true))
+				.withGroupAuthority(packAuthority(alpha, player, new Vec3(5, 64, 0),
+						PackTargetReason.DIRECT_ATTACKER));
+		Optional<ScoredIntent> fallback = new PackHuntBehavior().propose(fallbackCtx);
+		assertTrue(fallback.isPresent());
+		assertEquals(player, fallback.get().intent().target());
+		assertEquals(new Vec3(5, 64, 0), fallback.get().intent().destination());
+
+		// Shared target position prefers senses/memory over authority last-known.
+		ThreatFact remembered = new ThreatFact(prey, new Vec3(7, 64, 0), 90, ally, OVERWORLD, 0.8);
+		MemoryView memory = new MemoryView(List.of(), List.of(remembered), List.of(), 100);
+		DecisionContext memoryCtx = new DecisionContext(self, wolf(),
+				senses(1.0, null, List.of(), List.of(), List.of()), memory, pack, rules(true), 100,
+				dev.zbvirus.smartmobs.core.api.TargetView.empty(),
+				packAuthority(alpha, prey, new Vec3(1, 64, 0), PackTargetReason.PREY_NEAREST));
+		Optional<ScoredIntent> fromMemory = new PackHuntBehavior().propose(memoryCtx);
+		assertTrue(fromMemory.isPresent());
+		assertEquals(new Vec3(7, 64, 0), fromMemory.get().intent().destination());
+
+		// No shared target means no PACK_HUNT even with nearby legal prey/players.
+		GroupAuthority noTarget = new GroupAuthority(Optional.empty(),
+				Optional.of(new PackAuthority(alpha, Optional.empty())));
+		assertTrue(new PackHuntBehavior().propose(ctx(self, wolf(),
+				senses(1.0, null, List.of(preyObs, playerObs), List.of(), List.of()),
+				emptyMemory(), pack, rules(true)).withGroupAuthority(noTarget)).isEmpty());
+		// No pack authority at all means no PACK_HUNT.
+		assertTrue(new PackHuntBehavior().propose(ctx(self, wolf(),
+				senses(1.0, null, List.of(preyObs), List.of(), List.of()),
+				emptyMemory(), pack, rules(true))).isEmpty());
+		assertTrue(new PackHuntBehavior().propose(ctx(self, wolf(),
 				senses(1.0, null, List.of(playerObs), List.of(), List.of()),
-				emptyMemory(), pack, rules(true));
-		assertTrue(new PackHuntBehavior().propose(playerOnly).isEmpty());
+				emptyMemory(), pack, rules(true))).isEmpty());
 
-		ThreatFact grudge = new ThreatFact(player, new Vec3(5, 64, 0), 90, ally, OVERWORLD, 0.9);
-		MemoryView grudgeMemory = new MemoryView(List.of(grudge), List.of(), List.of(), 100);
-		DecisionContext retaliation = ctx(self, wolf(),
-				senses(1.0, null, List.of(playerObs, preyObs), List.of(), List.of()),
-				grudgeMemory, pack, rules(true));
-		Optional<ScoredIntent> retaliate = new PackHuntBehavior().propose(retaliation);
-		assertTrue(retaliate.isPresent());
-		assertEquals(player, retaliate.get().intent().target());
+		// Pack authority works with a leaderless pack group view (alpha is not a leader).
+		GroupView packView = new GroupView(Optional.empty(), List.of(alpha, self, ally),
+				List.of(alpha, self, ally), 1, Optional.empty(), 0);
+		DecisionContext packViewCtx = ctx(self, wolf(),
+				senses(1.0, null, List.of(preyObs), List.of(), List.of()), emptyMemory(), packView,
+				rules(true))
+				.withGroupAuthority(packAuthority(alpha, prey, new Vec3(1, 64, 0),
+						PackTargetReason.PREY_NEAREST));
+		assertTrue(new PackHuntBehavior().propose(packViewCtx).isPresent());
 
-		assertTrue(new PackHuntBehavior().propose(
-				ctx(self, tamedWolf(), senses(1.0, null, List.of(preyObs), List.of(), List.of()),
-						emptyMemory(), pack, rules(true))).isEmpty());
-		assertTrue(new PackHuntBehavior().propose(
-				ctx(self, babyWolf(), senses(1.0, null, List.of(preyObs), List.of(), List.of()),
-						emptyMemory(), pack, rules(true))).isEmpty());
-
-		GroupView alphaAlone = group(alpha, List.of(), 1, null);
-		assertTrue(new PackHuntBehavior().propose(
-				ctx(alpha, wolf(), senses(1.0, null, List.of(preyObs), List.of(), List.of()),
-						emptyMemory(), alphaAlone, rules(true))).isEmpty());
-
+		// Tamed and baby pack hunters never hunt; leaderless non-pack contexts stay empty.
+		GroupAuthority preyAuthority = packAuthority(alpha, prey, new Vec3(1, 64, 0),
+				PackTargetReason.PREY_NEAREST);
+		assertTrue(new PackHuntBehavior().propose(ctx(self, tamedWolf(),
+				senses(1.0, null, List.of(preyObs), List.of(), List.of()), emptyMemory(), pack,
+				rules(true)).withGroupAuthority(preyAuthority)).isEmpty());
+		assertTrue(new PackHuntBehavior().propose(ctx(self, babyWolf(),
+				senses(1.0, null, List.of(preyObs), List.of(), List.of()), emptyMemory(), pack,
+				rules(true)).withGroupAuthority(preyAuthority)).isEmpty());
 		GroupView leaderless = new GroupView(Optional.empty(), List.of(self, ally), List.of(self, ally), 1,
 				Optional.empty(), 0);
-		assertTrue(new PackHuntBehavior().propose(
-				ctx(self, wolf(), senses(1.0, null, List.of(preyObs), List.of(), List.of()),
-						emptyMemory(), leaderless, rules(true))).isEmpty());
+		assertTrue(new PackHuntBehavior().propose(ctx(self, wolf(),
+				senses(1.0, null, List.of(preyObs), List.of(), List.of()), emptyMemory(), leaderless,
+				rules(true))).isEmpty());
 	}
+
+	private static GroupAuthority packAuthority(EntityRef alpha, EntityRef target, Vec3 lastKnown,
+			PackTargetReason reason) {
+		return new GroupAuthority(Optional.empty(), Optional.of(new PackAuthority(alpha,
+				Optional.of(new PackTargetAuthority(target, lastKnown, reason, 50, 370)))));
+	}
+
 	@Test
 	void leaderIsExcludedFromWaitForBackupAndLeaderPostureWins() {
 		EntityRef leader = mob(U1);

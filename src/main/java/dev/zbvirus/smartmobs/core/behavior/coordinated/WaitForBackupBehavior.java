@@ -25,6 +25,9 @@ public final class WaitForBackupBehavior implements Behavior {
 		if (ctx == null) {
 			return Optional.empty();
 		}
+		if (CoordinatedSupport.hasActiveDirective(ctx)) {
+			return Optional.empty();
+		}
 		if (!CoordinatedSupport.isLeaderGroup(ctx.group())) {
 			return Optional.empty();
 		}
@@ -57,6 +60,9 @@ public final class WaitForBackupBehavior implements Behavior {
 	/** Pure predicate for callers/tests mirroring {@link #propose(DecisionContext)} gating. */
 	public static boolean shouldWait(DecisionContext ctx) {
 		Objects.requireNonNull(ctx, "ctx");
+		if (CoordinatedSupport.hasActiveDirective(ctx)) {
+			return false;
+		}
 		if (!CoordinatedSupport.isLeaderGroup(ctx.group())) {
 			return false;
 		}

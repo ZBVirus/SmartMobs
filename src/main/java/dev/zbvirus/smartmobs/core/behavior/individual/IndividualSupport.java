@@ -15,6 +15,7 @@ import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
 import dev.zbvirus.smartmobs.core.api.ThreatFact;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.core.profile.ProtectionPolicy;
+import dev.zbvirus.smartmobs.core.target.TargetSelection;
 
 final class IndividualSupport {
 	static final double DEATH_SITE_AVOID_RADIUS = 16.0;
@@ -314,6 +315,11 @@ final class IndividualSupport {
 	}
 
 	static EntityRef engageTarget(DecisionContext ctx) {
+		TargetSelection authoritative = ctx.targetView().selection().orElse(null);
+		if (authoritative != null) {
+			// Runtime target selection is authoritative: never independently pick another target.
+			return validTargetRef(ctx, authoritative.target()) ? authoritative.target() : null;
+		}
 		EntityObservation current = ctx.senses().currentTarget();
 		if (current != null && current.profile().alive() && validTargetRef(ctx, current.entity())
 				&& !ProtectionPolicy.isUnknownFallback(current.profile())) {
@@ -382,6 +388,10 @@ final class IndividualSupport {
 	static Vec3 targetPosition(DecisionContext ctx, EntityRef target) {
 		if (target == null) {
 			return null;
+		}
+		TargetSelection authoritative = ctx.targetView().selection().orElse(null);
+		if (authoritative != null && authoritative.target().id().equals(target.id())) {
+			return authoritative.position();
 		}
 		EntityObservation current = ctx.senses().currentTarget();
 		if (current != null && current.entity().id().equals(target.id())) {

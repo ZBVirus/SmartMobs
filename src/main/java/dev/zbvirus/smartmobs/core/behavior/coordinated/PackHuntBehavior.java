@@ -8,17 +8,20 @@ import dev.zbvirus.smartmobs.core.api.DecisionContext;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
 import dev.zbvirus.smartmobs.core.api.Intent;
 import dev.zbvirus.smartmobs.core.api.IntentKind;
+import dev.zbvirus.smartmobs.core.api.MobCapability;
+import dev.zbvirus.smartmobs.core.api.PackAuthority;
+import dev.zbvirus.smartmobs.core.api.PackTargetAuthority;
 import dev.zbvirus.smartmobs.core.api.ScoredIntent;
 import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
 import dev.zbvirus.smartmobs.core.api.Urgency;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.core.pack.PackAlphaPolicy;
-import dev.zbvirus.smartmobs.core.pack.PackTargetPolicy;
+import dev.zbvirus.smartmobs.core.profile.ProtectionPolicy;
 
 /**
- * Wild pack hunt behavior for pack members/alpha. Only non-tamed pack hunters in a pack
- * with an alpha may propose {@link IntentKind#PACK_HUNT}; targets are vanilla prey or direct
- * attackers only, never proactively players, never tamed pets, and never demolition.
+ * Wild pack hunt behavior for pack members/alpha. Only non-tamed adult pack hunters with a
+ * pack shared-target authority may propose {@link IntentKind#PACK_HUNT}. Targets come solely
+ * from {@link PackAuthority#target()}; there is no local target selection here.
  */
 public final class PackHuntBehavior implements Behavior {
 	private final SmartMobsConfig config;
@@ -40,29 +43,23 @@ public final class PackHuntBehavior implements Behavior {
 		if (ctx == null) {
 			return Optional.empty();
 		}
-		if (!PackAlphaPolicy.isWildPackHunter(ctx.profile()) || ctx.profile().baby()) {
+		if (!PackAlphaPolicy.isWildPackHunter(ctx.profile()) || ctx.profile().baby()
+				|| ctx.profile().neutral() || ctx.profile().has(MobCapability.BOSS)
+				|| ProtectionPolicy.isUnknownFallback(ctx.profile())) {
 			return Optional.empty();
 		}
-		if (!CoordinatedSupport.isLeaderGroup(ctx.group())) {
+		Optional<PackAuthority> pack = ctx.groupAuthority().pack();
+		if (pack.isEmpty()) {
 			return Optional.empty();
 		}
-		if (CoordinatedSupport.allies(ctx.group(), ctx.self()).isEmpty()) {
+		Optional<PackTargetAuthority> sharedTarget = pack.get().target();
+		if (sharedTarget.isEmpty()) {
 			return Optional.empty();
 		}
-		Optional<String> levelKey = CoordinatedSupport.inferLevelKey(ctx);
-		Optional<EntityRef> target;
-		if (levelKey.isPresent()) {
-			target = PackTargetPolicy.selectTarget(ctx.senses().selfPosition(), ctx.senses(), ctx.memory(),
-					levelKey.get(), ctx.gameTime(), config);
-		} else {
-			target = PackTargetPolicy.selectPreyObservation(ctx.senses().selfPosition(), ctx.senses())
-					.map(observation -> observation.entity());
-		}
-		if (target.isEmpty()) {
-			return Optional.empty();
-		}
-		Vec3 destination = CoordinatedSupport.targetPosition(ctx, target.get()).orElse(null);
-		Intent intent = new Intent(IntentKind.PACK_HUNT, Urgency.TACTICAL, target.get(), destination, null,
+		EntityRef target = sharedTarget.get().target();
+		Vec3 destination = CoordinatedSupport.targetPosition(ctx, target)
+				.orElse(sharedTarget.get().lastKnownPosition());
+		Intent intent = new Intent(IntentKind.PACK_HUNT, Urgency.TACTICAL, target, destination, null,
 				1.15, "wild-pack-hunt");
 		return Optional.of(new ScoredIntent(intent, 68.0));
 	}
