@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Run unit tests, GameTests, and build jar
+        run: ./gradlew clean test runGameTest jar --no-daemon --console=plain -Djava.awt.headless=true
+
+      - name: Verify build artifact
+        run: |
+          version="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')"
+          test -f "build/libs/smartmobs-${version}.jar"
+          echo "Verified build/libs/smartmobs-${version}.jar"
+
+      - name: Upload test and GameTest reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            build/reports/tests
+            build/test-results
+            build/run/gameTest/logs
+          if-no-files-found: ignore
+
+      - name: Upload mod jar
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartmobs-jar
+          path: build/libs/smartmobs-*.jar
+          if-no-files-found: error
