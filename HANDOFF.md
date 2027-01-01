@@ -8,9 +8,9 @@ the source of truth.
 
 - Repository: `/workspace/SmartMobs` (GitHub `ZBVirus/SmartMobs`), working branch
   `feat/smartmobs-implementation`, upstream at `origin/feat/smartmobs-implementation`.
-- Latest commits: the 0.2.0 change set on top of `9ff89c3` now includes the initial feat
-  commit plus two review-fix commits on top of it (see `git log -3` and the PR review
-  packet `meta.json` for exact head SHAs); all described changes are committed.
+- Latest commits: `9ff89c3` (base), `cfc9adac5e67` (feat), `f3223cb63185` (first fix),
+  `93213252fe5e` (final reviewed code head). This docs-only handoff update sits on top of
+  the reviewed code head `93213252fe5e`; no code changed after approval.
 - 0.2.0 change set (committed):
   - Decisive/explainable behavior + group/pack completion changes across `core/**`,
     `runtime/**`, `mc/**`, and new/updated test suites.
@@ -19,8 +19,7 @@ the source of truth.
     debug/`why` explanation fixes, with added regression tests.
   - Second deep-review fix batch (final commit): directive hold transitions and stale
     cooldown, TargetSelector unloaded-target tests, out-of-range alpha replacement,
-    attacker proposal crowding/refresh, and matching explanation/test updates. Re-review
-    at the new head is pending.
+    attacker proposal crowding/refresh, and matching explanation/test updates.
   - Release/docs: `gradle.properties` (`mod_version=0.2.0`), `CHANGELOG.md` (`0.2.0 -
     2027-01-01` entry), `README.md`, `docs/architecture.md`, and
     `src/gametest/resources/fabric.mod.json` (`"version": "0.2.0"`).
@@ -46,9 +45,19 @@ export GRADLE_USER_HOME=/home/openchamber/smartmobs-tools/gradle-home
 - Unit tests (`build/test-results/test/TEST-*.xml`): 84 suites, 518 tests, 0 failures,
   0 errors, 0 skipped.
 - GameTests (`build/run/gameTest/logs/latest.log`): `All 9 required tests passed :)`.
-- Artifact: `build/libs/smartmobs-0.2.0.jar` (exact size/sha256 in the review packet
-  `logs/` and `artifacts/`).
+- Artifact: `build/libs/smartmobs-0.2.0.jar`, 833112 bytes, sha256
+  `4454134b4c11ffaf813f247857cd7af0402618e740e0061472dd5b5c4a6b2942`.
 - Loader log confirms both `smartmobs 0.2.0` and `smartmobs-test 0.2.0` loaded.
+- Worktree clean after verification.
+
+## 0.2.0 review gate (complete)
+
+- Target ref / base: `feat/smartmobs-implementation @ 9ff89c3`.
+- Reviewed code head: `93213252fe5ee96d7e0c3e557f5746af904a060a`.
+- Review packet: `/tmp/opencode/pr-review/smartmobs/93213252fe5e/` (18 pass packets).
+- Result: 18-of-18 `APPROVE` at this head; no blocking findings, notes only. Passes 01-12
+  and 14 ran at deep tier; passes 13, 15, 16, 17, 18 ran at standard tier per user
+  instruction. No code changed after approval.
 
 ## 0.2.0 scope (committed)
 
@@ -162,23 +171,21 @@ export GRADLE_USER_HOME=/home/openchamber/smartmobs-tools/gradle-home
 
 ## Next orchestrator actions
 
-1. The 0.2.0 change set (including both review-fix commits) is committed on
-   `feat/smartmobs-implementation`. Regenerate/verify the new head's PR review packet
-   (`/tmp/opencode/pr-review/<repo-slug>/<head12>/`, where `<head12>` is the first 12 chars
-   of the current head SHA — schema v2 `meta.json`, diff, base instructions snapshot, and
-   head-bound validation logs) and rerun the review gate at the new head.
-2. Run the **major-merge review gate** (`pr-reviewer`; escalate to `pr-reviewer-deep` for
-   the large/behavioral 0.2.0 diff per the merge rules) before any merge.
+1. **Review gate is complete** for code head `93213252fe5e`: packet
+   `/tmp/opencode/pr-review/smartmobs/93213252fe5e/`, 18-of-18 `APPROVE`, no blocking
+   findings. Per user instruction, standard (non-deep) passes count as PR review passes;
+   no further review passes are needed before merge for this head (a docs-only commit
+   follows the reviewed code head).
+2. Open a **PR** `feat/smartmobs-implementation` → `main`, run GitHub CI, verify green,
+   and merge via PR (main ruleset rejects direct pushes).
 3. **Manual live-client verification**: debug labels, selection stick, names/UUID tags,
    channels, `why`/inspect/status; decisive target/destination stability; ranged/dodge and
    creeper behavior; group/pack behavior; animal panic/flee; farms/pets/gamerules.
-4. Open a **PR** `feat/smartmobs-implementation` → `main` to run GitHub CI, verify green,
-   and merge via PR (main ruleset rejects direct pushes).
-5. **Modrinth release**: create the project, configure `MODRINTH_TOKEN` secret and
+4. **Modrinth release**: create the project, configure `MODRINTH_TOKEN` secret and
    `MODRINTH_PROJECT_ID` (variable/secret), push matching `v0.2.0` tag to trigger the
    release workflow, verify artifact upload.
-6. For new features: preserve pure `core`, update tests/docs, commit and push only to the
-   feature branch (respecting the merge gate).
+5. For new features: preserve pure `core`, update tests/docs, commit and push only to the
+   feature branch (respecting the merge gate and the 0.2.0 invariants).
 
 ## Quick commands
 
