@@ -15,8 +15,8 @@ import dev.zbvirus.smartmobs.core.explain.ChangeExplanation;
  * @param candidates filtered/scored proposals considered for this decision
  * @param transitioned whether the chosen intent kind differs from the previous intent kind
  * @param change optional explanation for this decision
- * @param holdOutcome optional hold description when the current intent was kept;
- *        present only for actual holds and carries whether a margin comparison occurred
+ * @param holdOutcome optional hold/lane description when the current intent was kept or
+ *        selected by the directive lane; carries whether a margin comparison occurred
  */
 public record DecisionResult(ScoredIntent chosen, DecisionState nextState, List<ScoredIntent> candidates,
 		boolean transitioned, Optional<ChangeExplanation> change, Optional<HoldOutcome> holdOutcome) {

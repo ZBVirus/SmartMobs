@@ -106,6 +106,33 @@ class PackStateStoreTest {
 	}
 
 	@Test
+	void outOfRangeAlphaGraceExpiryReplacesAlphaWithoutDissolvingPack() {
+		PackStateStore store = new PackStateStore();
+		EntityRef alpha = ref(1);
+		EntityRef follower = ref(2);
+		long packId = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.6))).orElseThrow().packId();
+
+		List<PackStabilityPolicy.MemberObservation> strayed = List.of(obs(alpha, 100, 0.8),
+				obs(follower, 2, 0.6));
+		store.refresh(50, packId, PackRefreshTrigger.DAMAGE, strayed);
+		assertEquals(alpha, store.snapshot(packId).orElseThrow().alpha());
+		assertEquals(PackAlphaReason.HELD_GRACE, store.why(alpha).orElseThrow().alphaReason());
+
+		store.refresh(89, packId, PackRefreshTrigger.DAMAGE, strayed);
+		assertEquals(alpha, store.snapshot(packId).orElseThrow().alpha());
+
+		Optional<PackStabilityPolicy.PackIncumbent> replaced = store.refresh(90, packId,
+				PackRefreshTrigger.DAMAGE, strayed);
+		assertTrue(replaced.isPresent());
+		assertEquals(follower, replaced.get().alpha());
+		assertEquals(90, replaced.get().alphaSinceTick());
+		assertEquals(PackAlphaReason.CHANGED_ALPHA_LOST,
+				store.why(follower).orElseThrow().alphaReason());
+		assertEquals(PackStatusReason.ACTIVE, store.why(follower).orElseThrow().status());
+	}
+
+	@Test
 	void unloadFollowerStartsLeaveGraceThenDissolvesPackAndPruneRemovesIt() {
 		PackStateStore store = new PackStateStore();
 		EntityRef alpha = ref(1);
@@ -328,6 +355,32 @@ class PackStateStoreTest {
 		assertEquals(Optional.of(attackerTarget), decision.incumbent().map(c -> c.target()));
 		assertEquals(PackTargetReason.DIRECT_ATTACKER, decision.reason());
 		assertTrue(decision.changed());
+	}
+
+	@Test
+	void replacedProposalRefreshesSameObserverTargetWithoutExceedingBound() {
+		PackStateStore store = new PackStateStore();
+		EntityRef alpha = ref(1);
+		EntityRef follower = ref(2);
+		long packId = store.formPack(0, OVERWORLD, WOLF,
+				List.of(obs(alpha, 0, 0.8), obs(follower, 2, 0.6))).orElseThrow().packId();
+		EntityRef attackerTarget = ref(60);
+		for (int i = 1; i <= PackStateStore.MAX_PACK_TARGET_PROPOSALS; i++) {
+			store.addTargetProposal(packId, new PackTargetIncumbentPolicy.PackTargetProposal(
+					ref(100 + i), new Vec3(10 + i, 64, 0), follower, 100 + i, false, true, true));
+		}
+		store.addTargetProposal(packId, new PackTargetIncumbentPolicy.PackTargetProposal(
+				attackerTarget, new Vec3(5, 64, 0), follower, 1, true, true, true));
+		store.replaceTargetProposal(packId, new PackTargetIncumbentPolicy.PackTargetProposal(
+				attackerTarget, new Vec3(9, 64, 0), follower, 200, true, true, true));
+		assertEquals(PackStateStore.MAX_PACK_TARGET_PROPOSALS, store.proposalCount(packId));
+
+		PackTargetIncumbentPolicy.PackTargetDecision decision = store.resolveTarget(300, packId, true,
+				Optional.empty());
+		assertEquals(Optional.of(attackerTarget), decision.incumbent().map(c -> c.target()));
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, decision.reason());
+		assertEquals(new Vec3(9, 64, 0),
+				decision.incumbent().orElseThrow().lastKnownPosition());
 	}
 
 	@Test

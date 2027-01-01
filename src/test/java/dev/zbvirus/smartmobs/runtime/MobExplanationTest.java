@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.zbvirus.smartmobs.core.api.DecisionPolicy;
 import dev.zbvirus.smartmobs.core.api.DestinationKind;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityObservation;
@@ -133,7 +134,12 @@ class MobExplanationTest {
 					.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN), "tick " + tick);
 		}
 
-		// Overriding the applied intent to IDLE clears stale hold context from the decision.
+		// Overriding the applied intent to IDLE clears stale hold context from the decision,
+		// including absence/proposal-missing state carried by the decision state.
+		brain.decisionState = brain.decisionState.with(new ScoredIntent(engage, 30.0), 100L, 2);
+		MobWhy beforeOverride = brain.why(106L).orElseThrow();
+		assertTrue(beforeOverride.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.PROPOSAL_MISSING));
 		LevelRuntime.neutralizeRejectedFinalTarget(brain, 106L);
 		assertEquals(IntentKind.IDLE, brain.currentIntent().kind());
 		MobWhy overridden = brain.why(107L).orElseThrow();
@@ -142,6 +148,59 @@ class MobExplanationTest {
 		assertFalse(overridden.holdingReasons().stream()
 				.anyMatch(change -> change.cause() == ChangeCause.COMMITMENT_HOLD));
 		assertFalse(overridden.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN));
+		assertFalse(overridden.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.PROPOSAL_MISSING));
+	}
+
+	@Test
+	void directiveTransitionDoesNotReportFalseNormalHolds() {
+		Intent engage = new Intent(IntentKind.ENGAGE, Urgency.TACTICAL, TARGET, null, null, 1.1,
+				"group directive target");
+		ScoredIntent chosen = new ScoredIntent(engage, 30.0);
+		DecisionState state = new DecisionState(chosen, 100L, 0);
+		ChangeExplanation transition = new ChangeExplanation(100L, ChangeDomain.INTENT,
+				ChangeCause.DIRECTIVE_ORDER, TriggerSource.DECISION_ENGINE, "INVESTIGATE", "ENGAGE",
+				"follows leader order: focus target", Optional.empty());
+		for (Optional<DecisionResult.HoldOutcome> outcome : List.<Optional<DecisionResult.HoldOutcome>>of(
+				Optional.of(new DecisionResult.HoldOutcome(DecisionResult.HoldKind.DIRECTIVE, false)),
+				Optional.empty())) {
+			MobBrain brain = brain();
+			brain.currentIntent = engage;
+			brain.currentIntentScore = 30.0;
+			brain.setEffectiveDecisionIntervalTicks(10);
+			brain.decisionState = state;
+			brain.updateDecisionHoldContext(new DecisionResult(chosen, state, List.of(chosen), true,
+					Optional.of(transition), outcome));
+			MobWhy why = brain.why(105L).orElseThrow();
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.COOLDOWN_HOLD));
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.COMMITMENT_HOLD));
+			assertFalse(why.holdingReasons().stream()
+					.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN));
+		}
+	}
+
+	@Test
+	void staleSustainedCooldownIsExplainedDespiteUrgentBypass() {
+		MobBrain brain = brain();
+		Intent flee = new Intent(IntentKind.FLEE, Urgency.SURVIVAL, TARGET, null, null, 1.2, "flee");
+		ScoredIntent chosen = new ScoredIntent(flee, 10.0);
+		brain.currentIntent = flee;
+		brain.currentIntentScore = 10.0;
+		brain.setEffectiveDecisionIntervalTicks(10);
+		brain.decisionState = new DecisionState(chosen, 100L,
+				DecisionPolicy.ABSENCE_GRACE_DECISIONS + 1);
+		brain.updateDecisionHoldContext(new DecisionResult(chosen, brain.decisionState, List.of(chosen),
+				false, Optional.empty(), Optional.of(new DecisionResult.HoldOutcome(
+						DecisionResult.HoldKind.STALE_COOLDOWN, false))));
+		MobWhy why = brain.why(105L).orElseThrow();
+		assertTrue(why.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.COOLDOWN_HOLD));
+		assertFalse(why.holdingReasons().stream()
+				.anyMatch(change -> change.cause() == ChangeCause.COMMITMENT_HOLD));
+		assertFalse(why.holdingReasons().stream()
 				.anyMatch(change -> change.cause() == ChangeCause.BELOW_MARGIN));
 	}
 

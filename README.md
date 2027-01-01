@@ -144,7 +144,8 @@ Supported keys and defaults:
   exit.
 - Ranged repositioning uses enter/release distance bands with hysteresis, a 30-tick release
   dwell, and shot-line/melee-ally checks; projectile dodging picks a deterministic side
-  with opposite-side fallback and a 10-tick release grace; creeper demolition uses bounded
+  with opposite-side fallback and a release grace based on a 10-tick base scaled with the
+  effective decision interval; creeper demolition uses bounded
   obstacle re-ray verification, prime/release dwell state, and defuses safely when the
   obstacle or rules become invalid.
 - Each mob keeps a bounded in-memory change log (8 entries) with human-readable causes,

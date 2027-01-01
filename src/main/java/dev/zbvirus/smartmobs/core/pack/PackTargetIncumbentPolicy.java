@@ -251,33 +251,48 @@ public final class PackTargetIncumbentPolicy {
 		return new PackTargetDecision(Optional.empty(), PackTargetReason.NONE, false);
 	}
 
+	private static final Comparator<PackTargetProposal> PROPOSAL_FRESHNESS_ORDER = (left, right) -> {
+		int tick = Long.compare(right.observedAtTick(), left.observedAtTick());
+		if (tick != 0) {
+			return tick;
+		}
+		int observer = left.observer().id().compareTo(right.observer().id());
+		if (observer != 0) {
+			return observer;
+		}
+		return ENTITY_ORDER.compare(left.target(), right.target());
+	};
+
 	private static List<PackTargetProposal> boundedProposals(Collection<PackTargetProposal> proposals) {
-		List<PackTargetProposal> list = new ArrayList<>(proposals.size());
+		List<PackTargetProposal> attackers = new ArrayList<>();
+		List<PackTargetProposal> prey = new ArrayList<>();
 		for (PackTargetProposal proposal : proposals) {
 			if (proposal == null) {
 				throw new NullPointerException("proposals must not contain null");
 			}
-			list.add(proposal);
+			if (proposalRank(proposal) == 0) {
+				attackers.add(proposal);
+			} else {
+				prey.add(proposal);
+			}
 		}
-		list.sort((left, right) -> {
-			int rank = Integer.compare(proposalRank(left), proposalRank(right));
-			if (rank != 0) {
-				return rank;
+		attackers.sort(PROPOSAL_FRESHNESS_ORDER);
+		prey.sort(PROPOSAL_FRESHNESS_ORDER);
+		List<PackTargetProposal> bounded = new ArrayList<>(
+				Math.min(MAX_PACK_TARGET_PROPOSALS, attackers.size() + prey.size()));
+		for (PackTargetProposal attacker : attackers) {
+			if (bounded.size() >= MAX_PACK_TARGET_PROPOSALS) {
+				break;
 			}
-			int tick = Long.compare(right.observedAtTick(), left.observedAtTick());
-			if (tick != 0) {
-				return tick;
-			}
-			int observer = left.observer().id().compareTo(right.observer().id());
-			if (observer != 0) {
-				return observer;
-			}
-			return ENTITY_ORDER.compare(left.target(), right.target());
-		});
-		if (list.size() <= MAX_PACK_TARGET_PROPOSALS) {
-			return list;
+			bounded.add(attacker);
 		}
-		return List.copyOf(list.subList(0, MAX_PACK_TARGET_PROPOSALS));
+		for (PackTargetProposal candidate : prey) {
+			if (bounded.size() >= MAX_PACK_TARGET_PROPOSALS) {
+				break;
+			}
+			bounded.add(candidate);
+		}
+		return List.copyOf(bounded);
 	}
 
 	private static int proposalRank(PackTargetProposal proposal) {

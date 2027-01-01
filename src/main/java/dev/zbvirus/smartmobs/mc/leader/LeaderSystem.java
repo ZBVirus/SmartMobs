@@ -1961,10 +1961,17 @@ public final class LeaderSystem {
 		}
 		PackProposalKey key = new PackProposalKey(proposal.observer().id(), proposal.target().id());
 		Boolean priorDirect = pending.get(key);
-		if (priorDirect != null && (priorDirect || !proposal.directAttacker())) {
+		if (priorDirect != null) {
+			if (!proposal.directAttacker()) {
+				return;
+			}
+			// Refresh a pending direct-attacker proposal in place instead of dropping the
+			// newer observation; it must stay competitive against newer prey proposals.
+			pending.put(key, Boolean.TRUE);
+			packStateStore.replaceTargetProposal(packId, proposal);
 			return;
 		}
-		if (priorDirect == null && pending.size() >= MAX_PENDING_PACK_PROPOSALS) {
+		if (pending.size() >= MAX_PENDING_PACK_PROPOSALS) {
 			Iterator<Map.Entry<PackProposalKey, Boolean>> iterator = pending.entrySet().iterator();
 			if (iterator.hasNext()) {
 				iterator.next();
@@ -2016,8 +2023,10 @@ public final class LeaderSystem {
 					|| !PackTargetPolicy.canTarget(obs.entity(), obs.profile(), true)) {
 				continue;
 			}
+			// The attacker is freshly observed now; stamp the current tick so older grudge
+			// timestamps cannot let newer prey proposals crowd it out of the bounded set.
 			return Optional.of(new PackTargetIncumbentPolicy.PackTargetProposal(obs.entity(),
-					obs.position(), member, fact.observedAtTick(), true, true, true));
+					obs.position(), member, now, true, true, true));
 		}
 		return Optional.empty();
 	}

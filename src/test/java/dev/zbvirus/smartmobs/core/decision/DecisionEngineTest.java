@@ -14,6 +14,7 @@ import dev.zbvirus.smartmobs.core.api.Behavior;
 import dev.zbvirus.smartmobs.core.api.BehaviorCatalog;
 import dev.zbvirus.smartmobs.core.api.DecisionContext;
 import dev.zbvirus.smartmobs.core.api.DecisionModifier;
+import dev.zbvirus.smartmobs.core.api.DecisionPolicy;
 import dev.zbvirus.smartmobs.core.api.Difficulty;
 import dev.zbvirus.smartmobs.core.api.EntityKind;
 import dev.zbvirus.smartmobs.core.api.EntityRef;
@@ -572,6 +573,12 @@ class DecisionEngineTest {
 		DecisionResult cooling = engine.decide(context(zombie, normal(), 112), grace.nextState());
 		assertEquals(IntentKind.FLEE, cooling.chosen().intent().kind());
 		assertEquals(2, cooling.nextState().absentDecisions());
+		assertEquals(DecisionResult.HoldKind.STALE_COOLDOWN, cooling.holdKind().orElseThrow());
+		assertFalse(cooling.marginEvaluated());
+		// Stale sustained incumbents still honor cooldown even though present SURVIVAL bypasses it.
+		assertTrue(DecisionEngine.HoldGates.cooldownHoldApplies(IntentKind.FLEE, Urgency.SURVIVAL,
+				DecisionPolicy.ABSENCE_GRACE_DECISIONS + 1));
+		assertFalse(DecisionEngine.HoldGates.cooldownHoldApplies(IntentKind.FLEE, Urgency.SURVIVAL, 0));
 		// Cooldown elapsed: deterministic best normal (SEEK_COVER), never weighted INVESTIGATE.
 		DecisionResult released = engine.decide(context(zombie, normal(), 115), cooling.nextState());
 		assertEquals(IntentKind.SEEK_COVER, released.chosen().intent().kind());

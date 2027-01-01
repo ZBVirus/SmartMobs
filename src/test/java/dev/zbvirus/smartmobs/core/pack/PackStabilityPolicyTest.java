@@ -311,4 +311,19 @@ class PackStabilityPolicyTest {
 		assertEquals(Optional.of(challenger), flagged.alpha());
 		assertEquals(PackAlphaReason.CHANGED_ALPHA_LOST, flagged.reason());
 	}
+
+	@Test
+	void outOfRangeAlphaGraceExpiryPromotesLocalMember() {
+		EntityRef alpha = ref(1);
+		EntityRef local = ref(2);
+		PackStabilityPolicy.PackIncumbent pack = new PackStabilityPolicy.PackIncumbent(1, OVERWORLD,
+				WOLF, alpha, List.of(local), 0, 0, 0, -1);
+		// Alpha has strayed to x=100; local member at x=2 is outside its leave radius.
+		PackStabilityPolicy.PackAlphaDecision decision = PackStabilityPolicy.reconcileAlpha(pack, 90,
+				50, Optional.of(wolf(alpha, 100, 0.5)), false, List.of(wolf(local, 2, 0.6)));
+		assertEquals(Optional.of(local), decision.alpha());
+		assertEquals(PackAlphaReason.CHANGED_ALPHA_LOST, decision.reason());
+		assertEquals(90, decision.alphaSinceTick());
+		assertTrue(decision.changed());
+	}
 }

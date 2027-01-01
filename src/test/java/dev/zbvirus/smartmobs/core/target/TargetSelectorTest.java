@@ -378,9 +378,9 @@ class TargetSelectorTest {
 				List.of(observation(otherRef, new Vec3(2, 64, 0), player)));
 		TargetIncumbent incumbent = new TargetIncumbent(currentRef, 100, null, false,
 				TargetSource.TARGET_SELECTOR);
-		TargetSelection selection = selector.select(selfRef(), zombie(), senses,
-				new MemoryView(List.of(), List.of(), List.of(), 200), normal(), 200, currentRef, 100,
-				OVERWORLD).orElseThrow();
+		DecisionContext ctx = new DecisionContext(selfRef(), zombie(), senses,
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		TargetSelection selection = selector.select(ctx, incumbent, OVERWORLD).orElseThrow();
 		assertEquals(otherRef, selection.target());
 		assertTrue(selection.switched());
 		assertTrue(selection.reason().contains("invalid"));
@@ -402,10 +402,10 @@ class TargetSelectorTest {
 		EntityRef other = playerRef("visible-other-boss");
 		TargetIncumbent bossIncumbent = new TargetIncumbent(boss, 100, new Vec3(30, 64, 0), false,
 				TargetSource.BEHAVIOR_INTENT);
-		TargetSelection switched = selector.select(selfRef(), zombie(),
+		DecisionContext bossCtx = new DecisionContext(selfRef(), zombie(),
 				senses(200, null, List.of(observation(other, new Vec3(2, 64, 0), player))),
-				new MemoryView(List.of(), List.of(), List.of(), 200), normal(), 200, boss, 100,
-				OVERWORLD).orElseThrow();
+				new MemoryView(List.of(), List.of(), List.of(), 200), GroupView.ungrouped(), normal(), 200);
+		TargetSelection switched = selector.select(bossCtx, bossIncumbent, OVERWORLD).orElseThrow();
 		assertEquals(other, switched.target());
 		assertTrue(switched.switched());
 	}

@@ -414,7 +414,9 @@ public final class PackStabilityPolicy {
 				return new PackAlphaDecision(Optional.of(pack.alpha()), PackAlphaReason.HELD_GRACE,
 						pack.alphaSinceTick(), since, changed);
 			}
-			return replaceAlpha(pack, now, others, alphaObs, PackAlphaReason.CHANGED_ALPHA_LOST);
+			// The old alpha is unavailable (unloaded or strayed out of range), so its position
+			// must not filter out local pack members during replacement.
+			return replaceAlpha(pack, now, others, null, PackAlphaReason.CHANGED_ALPHA_LOST);
 		}
 
 		boolean resetGrace = alphaInvalidSinceTick != -1;

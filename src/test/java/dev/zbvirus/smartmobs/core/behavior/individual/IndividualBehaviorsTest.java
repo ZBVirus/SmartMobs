@@ -2,7 +2,6 @@ package dev.zbvirus.smartmobs.core.behavior.individual;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -745,7 +744,6 @@ class IndividualBehaviorsTest {
 	@Test
 	void seekGolemLowHealthWithoutThreatIsSurvivalAndScoreUnchanged() {
 		SeekGolemBehavior seekGolem = new SeekGolemBehavior();
-		EntityRef golemRef = ref("golem-low", EntityKind.GOLEM);
 		List<DestinationCandidate> golems = List.of(
 				new DestinationCandidate(new Vec3(10, 64, 0), DestinationKind.GOLEM, 0.9));
 		SenseSnapshot low = senses(100, new Vec3(0, 64, 0), 0.2, false, null, List.of(), golems,
@@ -757,7 +755,6 @@ class IndividualBehaviorsTest {
 		assertEquals(Urgency.SURVIVAL, intent.intent().urgency());
 		assertEquals(20.0 + 15.0 * 0.9, intent.score(), 1e-9);
 		assertNull(intent.intent().target());
-		assertNotNull(golemRef);
 		assertEquals(new Vec3(10, 64, 0), intent.intent().destination());
 	}
 }

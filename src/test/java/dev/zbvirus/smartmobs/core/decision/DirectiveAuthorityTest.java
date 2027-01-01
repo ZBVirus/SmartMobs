@@ -170,7 +170,7 @@ class DirectiveAuthorityTest {
 	}
 
 	@Test
-	void expandedLeaseFallsBackToLegacyAndWakeUpIsExclusive() {
+	void leaseIsInclusiveAndExpiredFallsBackToLegacyGates() {
 		BehaviorCatalog catalog = () -> List.of(
 				proposal(IntentKind.RETREAT, Urgency.TACTICAL, null, ORDERED_DESTINATION, 10.0,
 						"ordered retreat"),
@@ -178,13 +178,13 @@ class DirectiveAuthorityTest {
 		DecisionEngine engine = new DecisionEngine(catalog, new Random(1L));
 		DecisionState current = current(IntentKind.INVESTIGATE, Urgency.TACTICAL, 100.0, 100);
 
-		// Still valid at now == lease - 1.
+		// Lease is inclusive: active when now == leaseExpiresAtTick.
 		DirectiveAuthority active = authority(DirectiveKind.RETREAT, null, ORDERED_DESTINATION,
-				Urgency.TACTICAL, true, 106);
+				Urgency.TACTICAL, true, 105);
 		assertEquals(IntentKind.RETREAT,
 				engine.decide(context(normal(), 105, active), current).chosen().intent().kind());
 
-		// Lease expired before now: legacy cooldown/gates hold INVESTIGATE.
+		// Expired at now == leaseExpiresAtTick + 1: legacy cooldown/gates hold INVESTIGATE.
 		DirectiveAuthority expired = authority(DirectiveKind.RETREAT, null, ORDERED_DESTINATION,
 				Urgency.TACTICAL, true, 104);
 		DecisionResult legacy = engine.decide(context(normal(), 105, expired), current);
@@ -345,6 +345,10 @@ class DirectiveAuthorityTest {
 		assertFalse(described.toLowerCase().contains("best"));
 		assertFalse(described.toLowerCase().contains("strongest"));
 		assertFalse(described.toLowerCase().contains("weighted"));
+		// Directive-lane lane metadata is exposed even on a transition so runtime
+		// explanations never fall back to legacy cooldown/commitment inference.
+		assertEquals(DecisionResult.HoldKind.DIRECTIVE, transition.holdKind().orElseThrow());
+		assertFalse(transition.marginEvaluated());
 
 		// Same-kind hold emits no change explanation.
 		DecisionState heldState = transition.nextState();
@@ -352,6 +356,7 @@ class DirectiveAuthorityTest {
 		assertEquals(IntentKind.RETREAT, hold.chosen().intent().kind());
 		assertTrue(hold.change().isEmpty());
 		assertFalse(hold.transitioned());
+		assertEquals(DecisionResult.HoldKind.DIRECTIVE, hold.holdKind().orElseThrow());
 	}
 
 	@Test

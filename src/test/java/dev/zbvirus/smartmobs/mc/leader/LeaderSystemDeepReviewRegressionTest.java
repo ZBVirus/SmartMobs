@@ -225,6 +225,79 @@ class LeaderSystemDeepReviewRegressionTest {
 	}
 
 	@Test
+	void newerPreyCrowdingDoesNotEvictActiveDirectAttackerAtAlphaRefresh() {
+		LeaderSystem system = system();
+		EntityRef a = wolfRef(1);
+		EntityRef b = wolfRef(2);
+		EntityRef incumbent = entityRef(4, EntityKind.PASSIVE_MOB);
+		EntityRef attacker = entityRef(9, EntityKind.PLAYER);
+		EntityRef closer = entityRef(5, EntityKind.PASSIVE_MOB);
+		List<PackStabilityPolicy.MemberObservation> observations = List.of(member(a, 0, 0.5),
+				member(b, 2, 0.9));
+		resolve(system, a, observations, List.of(cowObs(incumbent, 3)), 100);
+		for (int i = 1; i <= 8; i++) {
+			system.recordPackThreatProposals(a, ORIGIN, null,
+					List.of(cowObs(entityRef(100 + i, EntityKind.PASSIVE_MOB), 10 + i)), 103 + i,
+					SmartMobsConfig.defaults());
+		}
+		assertEquals(8, system.packStateStore().proposalCount(
+				system.packStateStore().packIdOf(a).orElseThrow()));
+
+		MemoryView memory = new MemoryView(List.of(fact(attacker, a, 104)), List.of(), List.of(),
+				120);
+		Function<EntityRef, Optional<EntityObservation>> observer = id -> {
+			if (id.equals(attacker)) {
+				return Optional.of(playerObs(attacker, 5));
+			}
+			if (id.equals(incumbent)) {
+				return Optional.of(cowObs(incumbent, 3));
+			}
+			return Optional.empty();
+		};
+		LeaderSystem.CoordinationResult refreshed = system.resolvePackDecision(a, wolf(), ORIGIN, 0.6,
+				observations, List.of(cowObs(closer, 0.5)), memory, 120, SmartMobsConfig.defaults(),
+				observer, observer);
+		PackTargetAuthority target = refreshed.why().pack().orElseThrow().target().orElseThrow();
+		assertEquals(attacker, target.target());
+		assertEquals(PackTargetReason.DIRECT_ATTACKER, target.reason());
+	}
+
+	@Test
+	void directAttackerProposalRefreshUpdatesPendingObservation() {
+		LeaderSystem system = system();
+		EntityRef a = wolfRef(1);
+		EntityRef b = wolfRef(2);
+		EntityRef attacker = entityRef(9, EntityKind.PLAYER);
+		List<PackStabilityPolicy.MemberObservation> observations = List.of(member(a, 0, 0.5),
+				member(b, 2, 0.9));
+		resolve(system, a, observations, List.of(), 100);
+		long packId = system.packStateStore().packIdOf(a).orElseThrow();
+
+		Function<EntityRef, Optional<EntityObservation>> firstObserver = id -> id.equals(attacker)
+				? Optional.of(playerObs(attacker, 5)) : Optional.empty();
+		MemoryView firstMemory = new MemoryView(List.of(fact(attacker, a, 104)), List.of(), List.of(),
+				105);
+		system.resolvePackDecision(a, wolf(), ORIGIN, 0.6, observations, List.of(), firstMemory, 105,
+				SmartMobsConfig.defaults(), firstObserver, firstObserver);
+		PackTargetAuthority first = system.packStateStore().why(a).orElseThrow().target().orElseThrow();
+		assertEquals(attacker, first.target());
+		assertEquals(new Vec3(5, 64, 0), first.lastKnownPosition());
+		assertEquals(1, system.packStateStore().proposalCount(packId));
+
+		Function<EntityRef, Optional<EntityObservation>> secondObserver = id -> id.equals(attacker)
+				? Optional.of(playerObs(attacker, 6)) : Optional.empty();
+		MemoryView secondMemory = new MemoryView(List.of(fact(attacker, a, 104)), List.of(), List.of(),
+				110);
+		system.resolvePackDecision(a, wolf(), ORIGIN, 0.6, observations, List.of(), secondMemory, 110,
+				SmartMobsConfig.defaults(), secondObserver, secondObserver);
+		PackTargetAuthority refreshed = system.packStateStore().why(a).orElseThrow().target()
+				.orElseThrow();
+		assertEquals(attacker, refreshed.target());
+		assertEquals(new Vec3(6, 64, 0), refreshed.lastKnownPosition());
+		assertEquals(1, system.packStateStore().proposalCount(packId));
+	}
+
+	@Test
 	void deadPackTargetClearsImmediatelyInsteadOfUnloadedGrace() {
 		LeaderSystem system = system();
 		EntityRef a = wolfRef(1);

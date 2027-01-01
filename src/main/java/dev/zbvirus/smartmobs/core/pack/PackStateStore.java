@@ -380,6 +380,22 @@ public final class PackStateStore {
 		}
 	}
 
+	/**
+	 * Stores a refreshed proposal for the same observer+target, replacing any prior stored
+	 * entry so direct-attacker updates do not duplicate or stay stale. Legal direct-attacker
+	 * proposals remain ordered ahead of the newer-prey cap.
+	 */
+	public void replaceTargetProposal(long packId, PackTargetProposal proposal) {
+		Objects.requireNonNull(proposal, "proposal");
+		MutablePack state = packs.get(packId);
+		if (state == null) {
+			return;
+		}
+		state.proposals.removeIf(existing -> existing.observer().id().equals(proposal.observer().id())
+				&& existing.target().id().equals(proposal.target().id()));
+		addTargetProposal(packId, proposal);
+	}
+
 	/** Resolves the pack's shared target using stored and additional proposals. */
 	public PackTargetIncumbentPolicy.PackTargetDecision resolveTarget(
 			long now,

@@ -185,8 +185,6 @@ class Iteration1B1SecondaryFixRegressionTest {
 		GroupView group = new GroupView(Optional.of(SELF), List.of(OTHER), List.of(), 1,
 				Optional.of(directive), 10L);
 		GroupView sanitized = LevelRuntime.sanitizeDirectiveTarget(group, true, false, OTHER);
-		assertEquals(Optional.of(OTHER), sanitized.directive().orElseThrow().target() == null
-				? Optional.empty() : Optional.of(sanitized.directive().orElseThrow().target()));
 		assertEquals(OTHER, sanitized.directive().orElseThrow().target());
 
 		GroupView withoutFallback = LevelRuntime.sanitizeDirectiveTarget(group, true, false, null);

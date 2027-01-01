@@ -237,7 +237,7 @@ public final class DecisionEngine {
 						return result(picked, lastTransition, now, 0, originalKind, candidates,
 								DecisionResult.HoldKind.DIRECTIVE, false);
 					}
-					return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
+					return directiveChoice(picked, lastTransition, now, 0, originalKind, candidates,
 							picked.intent().urgency() == Urgency.SURVIVAL
 									? ChangeCause.SUSTAINED_SURVIVAL : null,
 							DecisionMethod.DETERMINISTIC, secondBestScore(dodgeCandidates, picked),
@@ -252,7 +252,7 @@ public final class DecisionEngine {
 							return result(picked, lastTransition, now, 0, originalKind, candidates,
 									DecisionResult.HoldKind.DIRECTIVE, false);
 						}
-						return resultChoice(picked, lastTransition, now, 0, originalKind, candidates,
+						return directiveChoice(picked, lastTransition, now, 0, originalKind, candidates,
 								ChangeCause.SUSTAINED_SURVIVAL, DecisionMethod.DETERMINISTIC,
 								secondBestScore(personalRetreats, picked), 0.0,
 								personalRetreats.size(), null);
@@ -504,11 +504,25 @@ public final class DecisionEngine {
 					originalKind == null ? "" : originalKind.name(), chosen.intent().kind().name(),
 					detail, Optional.of(comparison)));
 		}
-		Optional<DecisionResult.HoldOutcome> hold = (initial || transitioned)
-				? Optional.empty()
-				: Optional.of(new DecisionResult.HoldOutcome(DecisionResult.HoldKind.DIRECTIVE, false));
+		Optional<DecisionResult.HoldOutcome> hold = Optional.of(
+				new DecisionResult.HoldOutcome(DecisionResult.HoldKind.DIRECTIVE, false));
 		return new DecisionResult(chosen, new DecisionState(chosen, transitionTick, 0), candidates,
 				transitioned, change, hold);
+	}
+
+	/**
+	 * Directive-lane choice that also carries DIRECTIVE lane metadata across transitions so
+	 * runtime explanations never fall back to legacy cooldown/commitment inference.
+	 */
+	private static DecisionResult directiveChoice(ScoredIntent chosen, long lastTransition, long now,
+			int absentDecisions, IntentKind originalKind, List<ScoredIntent> candidates,
+			ChangeCause requestedCause, DecisionMethod method, double rivalScore, double requiredScore,
+			int optionCount, String detail) {
+		DecisionResult base = resultChoice(chosen, lastTransition, now, absentDecisions, originalKind,
+				candidates, requestedCause, method, rivalScore, requiredScore, optionCount, detail);
+		return new DecisionResult(base.chosen(), base.nextState(), base.candidates(), base.transitioned(),
+				base.change(), Optional.of(new DecisionResult.HoldOutcome(
+						DecisionResult.HoldKind.DIRECTIVE, false)));
 	}
 
 	private static boolean satisfiesDwell(long lastTransition, long now, long requiredTicks) {
@@ -851,13 +865,23 @@ public final class DecisionEngine {
 		/**
 		 * Cooldown applies to non-urgent tactical/IDLE intents, but is suppressed during
 		 * absence grace for a non-IDLE incumbent and restored only for IDLE/present
-		 * (absentDecisions == 0) or stale-absent (past absence grace) states.
+		 * (absentDecisions == 0) or stale-absent (past absence grace) states. EMERGENCY
+		 * bypasses cooldown; a stale SURVIVAL incumbent still uses the stale cooldown.
 		 */
 		public static boolean cooldownHoldApplies(IntentKind kind, Urgency urgency, int absentDecisions) {
-			if (kind == null || urgency == null || bypassesUrgentGates(kind, urgency)) {
+			if (kind == null || urgency == null) {
 				return false;
 			}
-			if (kind == IntentKind.IDLE || absentDecisions <= 0) {
+			if (kind == IntentKind.IDLE) {
+				return true;
+			}
+			if (urgency == Urgency.EMERGENCY) {
+				return false;
+			}
+			if (urgency == Urgency.SURVIVAL) {
+				return absentDecisions > DecisionPolicy.ABSENCE_GRACE_DECISIONS;
+			}
+			if (absentDecisions <= 0) {
 				return true;
 			}
 			return absentDecisions > DecisionPolicy.ABSENCE_GRACE_DECISIONS;

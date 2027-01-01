@@ -703,7 +703,14 @@ public final class MobBrain {
 			return;
 		}
 		// Legacy results without a hold outcome fall back to candidate-based inference; a
-		// transition (or initial choice) cleared any previous margin hold.
+		// transition (or initial choice) cleared any previous margin hold. Directive-order
+		// transitions never use the legacy cooldown/commitment/margin gates.
+		if (result.change().map(change -> change.cause() == ChangeCause.DIRECTIVE_ORDER)
+				.orElse(false)) {
+			this.lastHoldKind = DecisionResult.HoldKind.DIRECTIVE;
+			this.intentMarginEvaluated = false;
+			return;
+		}
 		IntentKind chosenKind = result.chosen().intent().kind();
 		boolean rival = false;
 		for (ScoredIntent candidate : result.candidates()) {
@@ -832,8 +839,10 @@ public final class MobBrain {
 					|| lastHoldKind == DecisionResult.HoldKind.COMMITMENT;
 			boolean marginClaimed = !outcomeKnown
 					|| lastHoldKind == DecisionResult.HoldKind.BELOW_MARGIN;
+			boolean staleCooldownHold = lastHoldKind == DecisionResult.HoldKind.STALE_COOLDOWN;
 			if (!decisionHoldSuppressed && cooldownClaimed
-					&& DecisionEngine.HoldGates.cooldownHoldApplies(kind, urgency, absentDecisions)
+					&& (staleCooldownHold
+							|| DecisionEngine.HoldGates.cooldownHoldApplies(kind, urgency, absentDecisions))
 					&& elapsed < DecisionPolicy.TRANSITION_COOLDOWN_TICKS) {
 				holdings.add(new ChangeExplanation(safeTick, ChangeDomain.INTENT,
 						ChangeCause.COOLDOWN_HOLD, TriggerSource.DECISION_ENGINE, "",
@@ -861,7 +870,7 @@ public final class MobBrain {
 						"held current intent: rival did not clear the hysteresis margin",
 						comparison));
 			}
-			if (state.absentDecisions() > 0) {
+			if (!decisionHoldSuppressed && state.absentDecisions() > 0) {
 				holdings.add(new ChangeExplanation(safeTick, ChangeDomain.INTENT,
 						ChangeCause.PROPOSAL_MISSING, TriggerSource.DECISION_ENGINE, "",
 						kind.name(),
