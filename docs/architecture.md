@@ -95,19 +95,23 @@
 3. Each due `MobBrain` first checks a cached cheap protected-state gate (spawner, raid,
    leashed, passenger, in-love, tamed, sleeping, trading, sitting, running protected goals)
    and skips decisions, targets, paths, alerts, directives, sightings, and board writes for
-   protected vanilla mobs. Otherwise it builds raw bounded senses and a group/pack
-   coordination view (pack proposals are submitted from the already-collected sensory
-   lists), reconciles target authority under protection/gamerule rules (directive target
-   first when accepted, else `TargetSelector` with the incumbent view; unloaded incumbents
-   use bounded grace), records target changes, completes senses/destinations from the
-   authoritative target position, and passes target/group/directive/pack authority snapshots
-   into the pure `DecisionEngine`. It then updates the vanilla target only when allowed
-   (tracking mod-owned targets for cleanup; leaders never receive a vanilla target until
-   final intent permits engagement), applies destination commitment, updates leader
+   protected vanilla mobs. In-love protection lasts while `InLove > 0`; vanilla clears love
+   on damage, so a damaged animal is no longer in-love and may resume smart behavior on its
+   next event/decision (no entity mutation). Otherwise it builds raw bounded senses and a
+   group/pack coordination view (pack proposals are submitted from the already-collected
+   sensory lists), reconciles target authority under protection/gamerule rules (directive
+   target first when accepted, else `TargetSelector` with the incumbent view; unloaded
+   incumbents use bounded grace), records target changes, completes senses/destinations from
+   the authoritative target position, and passes target/group/directive/pack authority
+   snapshots into the pure `DecisionEngine`. It then updates the vanilla target only when
+   allowed (tracking mod-owned targets for cleanup; leaders never receive a vanilla target
+   until final intent permits engagement), applies destination commitment, updates leader
    directives, records engine/target/destination/group/directive/flank/pack explanations
    into the bounded per-mob change log, reports sightings/panic alerts, emits optional debug
    events, and schedules its next staggered decision. Group command membership and pack
    candidates use bounded same-level radius queries independent of the sensory nearby radius.
+   `PackTargetPolicy` excludes babies from vanilla prey and from targeting (including
+   observed direct attackers), alongside tamed pets and bosses.
 4. `SmartMobGoal` (priority 0) executes non-IDLE/non-ENGAGE intents with cached paths and
    cached destinations, and yields all flags for IDLE, ENGAGE, protected vanilla states
    (including active/running breed/tempt/follow/sit/trade/raid goals, raids, and spawner
@@ -115,15 +119,20 @@
    farms resume normally. PACK_HUNT records target/last-known/board facts and sets a vanilla
    target when eligible (clearing mod-owned targets when the intent no longer retains one,
    or when the pack/config/protection state dissolves); ranged standoff, dodge, and creeper
-   demolition episodes keep their dwell/grace state in the brain and record mechanic changes;
-   creeper demolition revalidates live rules, protection, leader/target, and stored
-   obstacle/approach state mid-fuse and defuses via swell direction rather than cancelling
-   vanilla explosions.
+   demolition episodes keep their dwell/grace state in the brain and record mechanic changes.
+   Ranged standoff releases to vanilla firing and suppresses vanilla navigation chase movement
+   toward the current smart target while release dwell is active and while engaged within the
+   far limit, so the release band/dwell can complete; creeper demolition approach/arrival
+   tolerance ensures a normal approach reaches prime range, and mid-fuse it revalidates live
+   rules, protection, leader/target, and stored obstacle/approach state and defuses via swell
+   direction rather than cancelling vanilla explosions.
 5. Alerts route from the source and apply only to eligible recipients: neutral recipients,
    recipients failing the cheap/runtime protected gate, and recipients whose category/rules
    are disabled are skipped before brain creation or any attacker grudge, last-known, board,
    relay, or urgency/emergency side effect. Only ATTACKED records an attacker grudge;
-   sightings/FLEEING update last-known/board knowledge; direct damage, projectile threats,
+   sightings/FLEEING update last-known/board knowledge, and panic FLEEING relays are emitted
+   on wild-animal FLEE transitions (immediate-proximity/low-health FLEE) while moderate-threat
+   sustained HIDE does not emit panic; direct damage, projectile threats,
    fire, and low-health crossings request emergency decision bypass. Alerts can relay one
    more hop through the recipient; `AlertRouter` enforces per-source cooldowns, a two-hop
    default cap, a 40-tick propagation cap, and bounded tracked sources, and excludes neutral
@@ -212,7 +221,8 @@
 - Creeper obstacle search samples a bounded ray and is intentionally approximate.
 - Alert propagation relays at most the configured hop cap (default two hops) with time and
   cooldown caps; it is not unbounded gossip.
-- Wild pack rules exclude tamed pets, babies, bosses, and non-matching species.
+- Wild pack rules exclude tamed pets, babies, bosses, and non-matching species from
+  membership, prey selection, and targeting (including observed direct attackers).
 - `/smartmobs why` only covers live tracked mobs within 8 blocks, is throttled per player,
   and shows a target's display name only while it is loaded (otherwise "remembered
   target"); change history is in-memory and bounded, not persisted.

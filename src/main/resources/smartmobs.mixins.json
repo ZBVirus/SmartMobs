@@ -13,6 +13,7 @@
     "PillagerRangedMixin",
     "IllusionerRangedMixin",
     "CreeperDemolitionGuardMixin",
+    "PathNavigationMixin",
     "EntityDebugAccessor"
   ],
   "client": [],

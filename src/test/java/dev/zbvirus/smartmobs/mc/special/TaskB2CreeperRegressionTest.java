@@ -26,6 +26,27 @@ class TaskB2CreeperRegressionTest {
 	}
 
 	@Test
+	void approachCannotStopOutsidePrimeRangeAtArrivalTolerance() {
+		// Defect regression: driver APPROACH_DISTANCE=1.0 snaps to an adjacent safe block
+		// center (~1.12 3D from obstacle center); a diagonal stop is ~1.5. Both must be usable.
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(new Vec3(11.5, 64.0, 0.5), OBSTACLE));
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(new Vec3(11.5, 64.0, 1.5), OBSTACLE));
+		// A candidate anchored within 4.0 but beyond 2.1 is rejected, so a later stop within
+		// APPROACH_ARRIVAL_TOLERANCE (0.5) of it cannot land outside PRIME_RANGE (2.6).
+		Vec3 anchoredFar = new Vec3(OBSTACLE.x() + 3.0, OBSTACLE.y(), OBSTACLE.z());
+		assertTrue(CreeperDemolitionPolicy.isApproachAnchored(anchoredFar, OBSTACLE));
+		assertFalse(CreeperDemolitionPolicy.isUsableApproachCandidate(anchoredFar, OBSTACLE));
+		// The old deadlock stop (~3.28 from obstacle) is impossible for any accepted candidate.
+		Vec3 boundary = new Vec3(OBSTACLE.x() - 2.1, OBSTACLE.y(), OBSTACLE.z());
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(boundary, OBSTACLE));
+		Vec3 worstArrival = new Vec3(
+				boundary.x() - CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE,
+				OBSTACLE.y(), OBSTACLE.z());
+		assertTrue(CreeperDemolitionPolicy.withinPrimeRange(worstArrival, OBSTACLE,
+				CreeperDemolitionPolicy.PRIME_RANGE));
+	}
+
+	@Test
 	void directiveKeyStaysStableWhenTargetMovesButRealGroupDirectiveStillChanges() {
 		Vec3 decisionSnapshot = new Vec3(10, 64, 0);
 		Vec3 movedTarget = new Vec3(12, 64, 0);

@@ -21,6 +21,8 @@ public final class CreeperDemolitionPolicy {
 	public static final double DEFAULT_MAX_SEARCH_DISTANCE = 12.0;
 	public static final double PRIME_RANGE = 2.6;
 	public static final double PRIME_HOLD_RANGE = 3.0;
+	/** How close a demolition mover must get to its locked approach before it may stop. */
+	public static final double APPROACH_ARRIVAL_TOLERANCE = 0.5;
 	public static final int CREEPER_VERIFY_INTERVAL_TICKS = 10;
 	public static final int CREEPER_PRIME_DWELL_TICKS = 10;
 	public static final int CREEPER_RELEASE_DWELL_TICKS = 10;
@@ -148,9 +150,19 @@ public final class CreeperDemolitionPolicy {
 		return approach.distanceSquared(obstacle) <= APPROACH_ANCHOR_DISTANCE * APPROACH_ANCHOR_DISTANCE;
 	}
 
-	/** Whether a safe standable candidate is usable as an approach; never the solid obstacle center. */
+	/**
+	 * Whether a safe standable candidate is usable as an approach; never the solid obstacle
+	 * center. The candidate must be anchored to the obstacle and close enough that stopping
+	 * within {@link #APPROACH_ARRIVAL_TOLERANCE} of it still leaves the mob inside
+	 * {@link #PRIME_RANGE} of the obstacle (triangle inequality).
+	 */
 	public static boolean isUsableApproachCandidate(Vec3 safeCandidate, Vec3 obstacle) {
-		return safeCandidate != null && isApproachAnchored(safeCandidate, obstacle);
+		if (safeCandidate == null || obstacle == null) {
+			return false;
+		}
+		return isApproachAnchored(safeCandidate, obstacle)
+				&& withinPrimeRange(safeCandidate, obstacle,
+						PRIME_RANGE - APPROACH_ARRIVAL_TOLERANCE);
 	}
 
 	/** Whether two points refer to the same obstacle block (adjacent/diagonal blocks differ). */

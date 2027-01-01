@@ -61,6 +61,10 @@ class LeaderSystemPackStateTest {
 		return new ResolvedProfile(base, false, null, false, false, false, false, true);
 	}
 
+	private static ResolvedProfile babyCow() {
+		return new ResolvedProfile(cow().base(), false, null, true, false, false, false, true);
+	}
+
 	private static ResolvedProfile player() {
 		MobProfile base = new MobProfile("minecraft:player", MobCategory.MONSTER, Set.of(), 0.1, 20.0);
 		return new ResolvedProfile(base, false, null, false, false, false, false, true);
@@ -226,6 +230,42 @@ class LeaderSystemPackStateTest {
 		assertFalse(PackTargetPolicy.canTarget(tamed, true));
 		illegal.recordPackDamage(c, 0.4, tamed, 110);
 		assertTrue(illegal.packStateStore().why(c).orElseThrow().target().isEmpty());
+	}
+
+	@Test
+	void babyAttackerAndBabyPreyAreIgnoredByPackProposals() {
+		EntityRef a = wolfRef(1);
+		EntityRef b = wolfRef(2);
+		List<PackStabilityPolicy.MemberObservation> observations = List.of(member(a, 0, 0.5),
+				member(b, 2, 0.9));
+
+		// Observed baby attacker submits no direct-attacker proposal or target.
+		LeaderSystem attackerSystem = system();
+		resolve(attackerSystem, a, observations, List.of(), 100);
+		EntityRef babyAttackerRef = ref(4, EntityKind.PASSIVE_MOB);
+		EntityObservation babyAttacker = new EntityObservation(babyAttackerRef,
+				new Vec3(5, 64, 0), babyCow(), 1.0);
+		assertFalse(PackTargetPolicy.canTarget(babyAttacker, true));
+		attackerSystem.recordPackDamage(a, 0.3, babyAttacker, 110);
+		assertTrue(attackerSystem.packStateStore().why(a).orElseThrow().target().isEmpty());
+
+		// Baby prey is ignored; an adult cow is proposed even when the baby is closer.
+		LeaderSystem preySystem = system();
+		resolve(preySystem, a, observations, List.of(), 100);
+		long packId = preySystem.packStateStore().packIdOf(a).orElseThrow();
+		EntityRef cowRef = ref(6, EntityKind.PASSIVE_MOB);
+		EntityRef babyPreyRef = ref(5, EntityKind.PASSIVE_MOB);
+		EntityObservation babyPrey = new EntityObservation(babyPreyRef, new Vec3(1, 64, 0),
+				babyCow(), 1.0);
+		preySystem.recordPackThreatProposals(a, ORIGIN, null, List.of(babyPrey), 105,
+				SmartMobsConfig.defaults());
+		assertEquals(0, preySystem.packStateStore().proposalCount(packId));
+		preySystem.recordPackThreatProposals(a, ORIGIN, null,
+				List.of(babyPrey, cowObs(cowRef, 3)), 106, SmartMobsConfig.defaults());
+		assertEquals(1, preySystem.packStateStore().proposalCount(packId));
+		LeaderSystem.CoordinationResult refreshed = resolve(preySystem, a, observations, List.of(), 120);
+		assertEquals(cowRef, refreshed.why().pack().orElseThrow().target().orElseThrow().target());
+		assertEquals(0, preySystem.packStateStore().proposalCount(packId));
 	}
 
 	@Test

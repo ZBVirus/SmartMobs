@@ -24,6 +24,13 @@
   flank, pack alpha/status/shared target), and semantic group/pack change events.
 - Unit, GameTest, and runtime regression suites expanded for group, pack, explanation,
   targeting, destination, ranged, dodge, and creeper stability; version bumped to 0.2.0.
+- Live-verification fixes: ranged standoff releases to vanilla firing without vanilla chase
+  churn so the release band/dwell completes, creeper demolition reaches prime range from a
+  normal approach, and pack prey/targeting excludes babies (in addition to tamed pets and
+  bosses).
+- Clarified docs: in-love protection lasts while `InLove > 0` (vanilla damage clears love, so
+  smart behavior may resume on the next event/decision), and panic FLEEING relays are emitted
+  on wild-animal FLEE transitions while moderate-threat sustained HIDE does not emit panic.
 
 ## 0.1.0 - 2026-12-23
 

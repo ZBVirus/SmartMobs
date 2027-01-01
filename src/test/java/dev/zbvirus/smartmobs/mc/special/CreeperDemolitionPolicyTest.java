@@ -80,11 +80,55 @@ class CreeperDemolitionPolicyTest {
 	void dwellHoldAndVerifyConstantsMatchSettledValues() {
 		assertEquals(2.6, CreeperDemolitionPolicy.PRIME_RANGE, 1.0e-9);
 		assertEquals(3.0, CreeperDemolitionPolicy.PRIME_HOLD_RANGE, 1.0e-9);
+		assertEquals(0.5, CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE, 1.0e-9);
 		assertEquals(10, CreeperDemolitionPolicy.CREEPER_VERIFY_INTERVAL_TICKS);
 		assertEquals(10, CreeperDemolitionPolicy.CREEPER_PRIME_DWELL_TICKS);
 		assertEquals(10, CreeperDemolitionPolicy.CREEPER_RELEASE_DWELL_TICKS);
 		assertTrue(CreeperDemolitionPolicy.withinHoldRange(new Vec3(2.9, 0, 0), new Vec3(0, 0, 0)));
 		assertFalse(CreeperDemolitionPolicy.withinHoldRange(new Vec3(3.1, 0, 0), new Vec3(0, 0, 0)));
+	}
+
+	@Test
+	void approachCandidateMustStayWithinArrivalAdjustedPrimeRange() {
+		Vec3 obstacle = new Vec3(10.5, 64.5, 0.5);
+		// Existing ~1.87 candidate (3D sqrt(1.8^2 + 0.5^2)) remains usable.
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(
+				new Vec3(8.7, 64.0, 0.5), obstacle));
+		// Exact boundary at PRIME_RANGE - APPROACH_ARRIVAL_TOLERANCE (2.1) is accepted.
+		assertEquals(2.1,
+				CreeperDemolitionPolicy.PRIME_RANGE - CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE,
+				1.0e-9);
+		Vec3 boundary = new Vec3(obstacle.x() + 2.1, obstacle.y(), obstacle.z());
+		assertTrue(CreeperDemolitionPolicy.isApproachAnchored(boundary, obstacle));
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(boundary, obstacle));
+		// Just beyond 2.1 is rejected even though still anchored within 4 blocks.
+		Vec3 beyond = new Vec3(obstacle.x() + 2.1001, obstacle.y(), obstacle.z());
+		assertTrue(CreeperDemolitionPolicy.isApproachAnchored(beyond, obstacle));
+		assertFalse(CreeperDemolitionPolicy.isUsableApproachCandidate(beyond, obstacle));
+		// Anchored but outside the arrival-adjusted prime range is rejected.
+		Vec3 anchoredFar = new Vec3(obstacle.x() + 3.0, obstacle.y(), obstacle.z());
+		assertTrue(CreeperDemolitionPolicy.isApproachAnchored(anchoredFar, obstacle));
+		assertFalse(CreeperDemolitionPolicy.isUsableApproachCandidate(anchoredFar, obstacle));
+		// Null/invalid inputs remain rejected.
+		assertFalse(CreeperDemolitionPolicy.isUsableApproachCandidate(null, obstacle));
+		assertFalse(CreeperDemolitionPolicy.isUsableApproachCandidate(boundary, null));
+	}
+
+	@Test
+	void acceptedApproachPlusArrivalToleranceAlwaysWithinPrimeRange() {
+		Vec3 obstacle = new Vec3(0.0, 0.0, 0.0);
+		Vec3 boundary = new Vec3(
+				CreeperDemolitionPolicy.PRIME_RANGE - CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE,
+				0.0, 0.0);
+		assertTrue(CreeperDemolitionPolicy.isUsableApproachCandidate(boundary, obstacle));
+		Vec3 arrived = new Vec3(
+				boundary.x() + CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE, 0.0, 0.0);
+		assertTrue(CreeperDemolitionPolicy.withinPrimeRange(arrived, obstacle,
+				CreeperDemolitionPolicy.PRIME_RANGE));
+		// Just past the triangle-inequality bound is outside prime range.
+		assertFalse(CreeperDemolitionPolicy.withinPrimeRange(
+				new Vec3(arrived.x() + 0.001, 0.0, 0.0), obstacle,
+				CreeperDemolitionPolicy.PRIME_RANGE));
 	}
 
 	@Test

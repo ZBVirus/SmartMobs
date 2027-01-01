@@ -119,8 +119,10 @@ Supported keys and defaults:
 - Wild animals flee, hide, retreat, seek shade, protect young, and panic-alert nearby prey
   animals (not only the same species); panic alerts deliver last-known threat facts (without
   creating attacker grudges) that cross-species prey use to flee or hide even when the threat
-  is a player not in their immediate senses. Sightings are shared with same-species allies
-  and leaders.
+  is a player not in their immediate senses. Panic alerts are emitted on wild-animal FLEE
+  transitions (immediate-proximity or low-health FLEE), while moderate-threat sustained
+  HIDE does not emit a panic alert. Sightings are shared with same-species allies and
+  leaders.
 - Villagers flee and, when threatened and not trading/sleeping/leashed/riding/no-AI/in love,
   may seek refuge near an iron golem.
 - Gap-capable mobs can safely leap small horizontal path gaps over open air to solid, safe
@@ -143,11 +145,15 @@ Supported keys and defaults:
   committed points on a bounded 20-tick cadence, and releases them on target loss or intent
   exit.
 - Ranged repositioning uses enter/release distance bands with hysteresis, a 30-tick release
-  dwell, and shot-line/melee-ally checks; projectile dodging picks a deterministic side
+  dwell, and shot-line/melee-ally checks. On release, the mob lets vanilla ranged firing
+  resume while suppressing vanilla navigation chase movement toward the current smart target
+  during the release dwell and while engaged inside the far limit, so the release band/dwell
+  can complete without chase churn. Projectile dodging picks a deterministic side
   with opposite-side fallback and a release grace based on a 10-tick base scaled with the
   effective decision interval; creeper demolition uses bounded
-  obstacle re-ray verification, prime/release dwell state, and defuses safely when the
-  obstacle or rules become invalid.
+  obstacle re-ray verification, prime/release dwell state, and approach/arrival reach so a
+  normal approach reaches prime range, and defuses safely when the obstacle or rules become
+  invalid.
 - Each mob keeps a bounded in-memory change log (8 entries) with human-readable causes,
   scores, and detail across intent, target, destination, ranged, creeper, dodge, group,
   directive, and pack changes. Weighted picks are described as weighted choices, never as
@@ -197,9 +203,10 @@ Supported keys and defaults:
   shared target, members submit bounded direct-attacker and prey proposals, direct attackers
   override immediately, and prey changes honor a 20-tick switch grace and 20% closer margin
   with a 40-tick unloaded-target grace and 320-tick lease. Both attack eligible vanilla prey
-  or retaliatory direct attackers without proactively hunting players; tamed pets, babies,
-  bosses, and creeper demolition orders are excluded. Followers share last-known target facts
-  with the alpha through the knowledge board.
+  or retaliatory direct attackers without proactively hunting players; babies, tamed pets,
+  and bosses are excluded from pack membership, prey selection, and all targeting (including
+  observed direct attackers), and creeper demolition orders are excluded. Followers share
+  last-known target facts with the alpha through the knowledge board.
 
 **Tactical and special**
 - Ranged mobs use ranged positioning and friendly-fire gating on vanilla bow/crossbow,
@@ -244,7 +251,8 @@ Supported keys and defaults:
 ## Compatibility and limitations
 
 - Tamed pets are never smart-controlled and are excluded from wild fear, pack, and alert
-  rules; wild packs exclude tamed pets. Bosses and neutral/conditional mobs are handled
+  rules; wild packs also exclude tamed pets, babies, and bosses from membership, prey, and
+  targeting. Bosses and neutral/conditional mobs are handled
   according to rules (neutral mobs participate only while hostile).
 - Smart goals yield for farm/protected vanilla states: in love, tamed, sitting or ordered
   to sit, leashed, passenger, sleeping, trading, and no-AI, plus active/running protected
@@ -253,7 +261,10 @@ Supported keys and defaults:
   protected vanilla mobs (spawner-spawned, raiding, leashed, passenger, in-love, tamed,
   sleeping, trading, sitting, and running protected goals) so they are not targeted,
   directed, alerted, or written to shared knowledge; the spawner marker is saved with entity
-  NBT and survives chunk reload. Incoming alert recipients are likewise gated before brain
+  NBT and survives chunk reload. In-love protection lasts while `InLove > 0`; vanilla clears
+  love when the animal takes damage, so a damaged animal is no longer in-love and may resume
+  smart behavior on its next event/decision (the mod never mutates the love timer).
+  Incoming alert recipients are likewise gated before brain
   creation or any memory/board/relay/urgency write: neutral recipients, protected recipients
   (same cheap/runtime protected checks), and disabled-category/rule recipients are skipped
   with no side effects. Smart goals resume normal execution when the protected state ends.
