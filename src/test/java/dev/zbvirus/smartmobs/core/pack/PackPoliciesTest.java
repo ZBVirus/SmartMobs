@@ -68,6 +68,10 @@ class PackPoliciesTest {
 		return new ResolvedProfile(base, false, null, false, false, false, false, true);
 	}
 
+	private static ResolvedProfile babyCow() {
+		return new ResolvedProfile(cow().base(), false, null, true, false, false, false, true);
+	}
+
 	private static PackCandidate candidate(UUID id, ResolvedProfile profile, Vec3 pos, double health,
 			String level) {
 		return new PackCandidate(wolfRef(id), profile, pos, health, level);
@@ -131,6 +135,23 @@ class PackPoliciesTest {
 		assertFalse(PackTargetPolicy.canTarget(bossRef, bossProfile, true));
 		assertFalse(PackTargetPolicy.canTarget(cowRef, neutralPrey, false));
 		assertFalse(PackTargetPolicy.canTarget(cowRef, deadPrey, false));
+
+		EntityRef babyRef = ref(UUID.fromString("00000000-0000-0000-0000-000000000005"),
+				EntityKind.PASSIVE_MOB);
+		assertFalse(PackTargetPolicy.isVanillaPrey(babyCow()));
+		assertFalse(PackTargetPolicy.canTarget(babyRef, babyCow(), false));
+		assertFalse(PackTargetPolicy.canTarget(babyRef, babyCow(), true));
+
+		// Prey selection skips a closer baby and prefers the adult; babies alone yield no target.
+		EntityObservation adultCowObs = new EntityObservation(cowRef, new Vec3(2, 64, 0), cow(), 1.0);
+		EntityObservation babyCowObs = new EntityObservation(babyRef, new Vec3(1, 64, 0), babyCow(), 1.0);
+		SenseSnapshot withBabyAndAdult = new SenseSnapshot(ORIGIN, 150, List.of(), List.of(), 1.0, false,
+				null, List.of(babyCowObs, adultCowObs), List.of(), List.of());
+		assertEquals(Optional.of(adultCowObs),
+				PackTargetPolicy.selectPreyObservation(ORIGIN, withBabyAndAdult));
+		SenseSnapshot onlyBaby = new SenseSnapshot(ORIGIN, 150, List.of(), List.of(), 1.0, false,
+				null, List.of(babyCowObs), List.of(), List.of());
+		assertEquals(Optional.empty(), PackTargetPolicy.selectPreyObservation(ORIGIN, onlyBaby));
 
 		// Retaliation wins over nearby prey.
 		ThreatFact grudge = new ThreatFact(playerRef, new Vec3(4, 64, 0), 100,

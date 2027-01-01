@@ -22,9 +22,10 @@ import dev.zbvirus.smartmobs.core.api.Vec3;
  * Pure wild pack target policy.
  *
  * <p>Packs hunt vanilla prey or retaliate against a direct attacker. They never proactively
- * hunt players, never target tamed pets, and never target bosses. Target selection is
- * deterministic: direct attackers first (newest grudge, ties lower observer UUID), then the
- * nearest eligible prey (ties lower UUID).
+ * hunt players, never target tamed pets or babies, and never target bosses. Babies are
+ * excluded from both prey and targeting (including observed direct attackers). Target
+ * selection is deterministic: direct attackers first (newest grudge, ties lower observer
+ * UUID), then the nearest eligible prey (ties lower UUID).
  */
 public final class PackTargetPolicy {
 	private static final Comparator<EntityRef> ENTITY_ORDER = Comparator
@@ -39,7 +40,7 @@ public final class PackTargetPolicy {
 		if (profile == null) {
 			return false;
 		}
-		if (!profile.alive() || profile.tamed() || profile.neutral()) {
+		if (!profile.alive() || profile.tamed() || profile.baby() || profile.neutral()) {
 			return false;
 		}
 		if (profile.has(MobCapability.BOSS)) {
@@ -56,7 +57,7 @@ public final class PackTargetPolicy {
 		if (target == null || targetProfile == null) {
 			return false;
 		}
-		if (!targetProfile.alive() || targetProfile.tamed()) {
+		if (!targetProfile.alive() || targetProfile.tamed() || targetProfile.baby()) {
 			return false;
 		}
 		if (target.kind() == EntityKind.TAMED_PET || targetProfile.has(MobCapability.BOSS)) {

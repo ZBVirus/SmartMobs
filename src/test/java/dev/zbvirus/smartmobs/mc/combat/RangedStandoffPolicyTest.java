@@ -66,6 +66,35 @@ class RangedStandoffPolicyTest {
 	}
 
 	@Test
+	void suppressVanillaChaseRequiresEngagedMatchingTargetAndValidDistanceOrReleaseDwell() {
+		// Engaged smart ranged monster targeting the intended target: suppress within far limit.
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 28.0, 28.0));
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 13.5, 28.0));
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 9.0, 28.0));
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 0.0, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 28.01, 28.0));
+
+		// Active release dwell suppresses regardless of distance band or far limit.
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, true, 4.32, 28.0));
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, true, 28.01, 28.0));
+		assertTrue(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, true, 100.0, 28.0));
+
+		// Non-engaged or mismatched target never suppresses, even during release dwell.
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(false, true, true, 9.0, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, false, true, 9.0, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(false, false, false, 9.0, 28.0));
+
+		// Invalid distance/far-limit inputs never suppress when release dwell is not active.
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, Double.NaN, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, Double.POSITIVE_INFINITY, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, -1.0, 28.0));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 9.0, Double.NaN));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 9.0,
+				Double.POSITIVE_INFINITY));
+		assertFalse(RangedStandoffPolicy.shouldSuppressVanillaChase(true, true, false, 9.0, -1.0));
+	}
+
+	@Test
 	void allyBlockingMatchesBlockedShotAndInFrontOfAllyCases() {
 		Vec3 target = new Vec3(0, 1, 0);
 		Vec3 shooter = new Vec3(10, 1, 0);

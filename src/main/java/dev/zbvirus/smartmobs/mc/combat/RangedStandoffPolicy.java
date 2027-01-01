@@ -127,6 +127,25 @@ public final class RangedStandoffPolicy {
 				|| horizontalDistance > ENTER_MAX_DISTANCE;
 	}
 
+	/**
+	 * Whether a smart ranged monster's vanilla chase navigation must be suppressed so it does
+	 * not pull the shooter out of its standoff during release dwell or inside the far limit.
+	 * Pure predicate: no Minecraft types and no mutation.
+	 */
+	public static boolean shouldSuppressVanillaChase(boolean smartRangedEngaged,
+			boolean targetMatchesIntent, boolean releaseDwellActive, double horizontalDistance,
+			double farLimit) {
+		if (!smartRangedEngaged || !targetMatchesIntent) {
+			return false;
+		}
+		if (releaseDwellActive) {
+			return true;
+		}
+		return Double.isFinite(horizontalDistance) && horizontalDistance >= 0.0
+				&& Double.isFinite(farLimit) && farLimit >= 0.0
+				&& horizontalDistance <= farLimit;
+	}
+
 	/** Whether a horizontal distance lies inside the releasable narrow band. */
 	public static boolean isReleaseBandDistance(double horizontalDistance) {
 		if (!Double.isFinite(horizontalDistance)) {

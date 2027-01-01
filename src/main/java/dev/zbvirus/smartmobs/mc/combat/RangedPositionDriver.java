@@ -2,10 +2,16 @@ package dev.zbvirus.smartmobs.mc.combat;
 
 import java.util.List;
 
+import dev.zbvirus.smartmobs.core.api.Intent;
+import dev.zbvirus.smartmobs.core.api.IntentKind;
+import dev.zbvirus.smartmobs.core.api.ResolvedProfile;
+import dev.zbvirus.smartmobs.core.api.SmartMobsConfig;
 import dev.zbvirus.smartmobs.core.api.Vec3;
 import dev.zbvirus.smartmobs.mc.entity.EntityAdapter;
 import dev.zbvirus.smartmobs.mc.sensors.WorldSafety;
 import dev.zbvirus.smartmobs.runtime.LevelRuntime;
+import dev.zbvirus.smartmobs.runtime.MobBrain;
+import dev.zbvirus.smartmobs.runtime.SmartMobsRuntime;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,6 +31,64 @@ public final class RangedPositionDriver {
 	private static final int MAX_CANDIDATES = 8;
 
 	private RangedPositionDriver() {
+	}
+
+	/**
+	 * Whether vanilla navigation toward the current smart target must be suppressed for this
+	 * mob. True only for an initialized, enabled, non-peaceful, unprotected smart ranged
+	 * monster whose live ENGAGE intent targets exactly {@code target}; release dwell or a
+	 * horizontal distance within {@link #FAR_LIMIT} suppresses the chase. Never mutates state.
+	 */
+	public static boolean shouldSuppressVanillaChase(Mob mob, Entity target) {
+		if (mob == null || target == null || target == mob) {
+			return false;
+		}
+		if (!(mob.level() instanceof ServerLevel level) || target.level() != level) {
+			return false;
+		}
+		if (!target.isAlive() || target.isRemoved()) {
+			return false;
+		}
+		SmartMobsRuntime runtime = SmartMobsRuntime.getInstanceIfInitialized();
+		if (runtime == null || !runtime.isActive()) {
+			return false;
+		}
+		SmartMobsConfig config = runtime.config();
+		if (!config.masterEnabled() || !config.monstersEnabled()) {
+			return false;
+		}
+		LevelRuntime levelRuntime = runtime.levelRuntimeIfPresent(level);
+		if (levelRuntime == null || levelRuntime.rules().peaceful()) {
+			return false;
+		}
+		MobBrain brain = levelRuntime.brain(mob.getUUID());
+		if (brain == null) {
+			return false;
+		}
+		Intent intent = brain.currentIntent();
+		if (intent == null || intent.kind() != IntentKind.ENGAGE) {
+			return false;
+		}
+		ResolvedProfile profile = EntityAdapter.profileOf(mob);
+		if (!RangedCombatSafety.isSmartMonsterRanged(profile)) {
+			return false;
+		}
+		boolean targetMatchesIntent = intent.target() != null
+				&& intent.target().id().equals(target.getUUID());
+		if (!targetMatchesIntent) {
+			return false;
+		}
+		long now = levelRuntime.gameTime();
+		if (levelRuntime.computeProtectedShared(mob, brain, profile, now)) {
+			return false;
+		}
+		Vec3 mobCenter = bodyCenter(mob);
+		Vec3 targetCenter = bodyCenter(target);
+		double horizontalDistance = RangedStandoffPolicy.horizontalDistance(mobCenter, targetCenter);
+		boolean releaseDwellActive =
+				brain.rangedReleaseDwellStartTick() != RangedStandoffPolicy.NO_TICK;
+		return RangedStandoffPolicy.shouldSuppressVanillaChase(true, targetMatchesIntent,
+				releaseDwellActive, horizontalDistance, FAR_LIMIT);
 	}
 
 	public static boolean needsReposition(Mob shooter, LivingEntity target) {

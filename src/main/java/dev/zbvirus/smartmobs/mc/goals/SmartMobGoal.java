@@ -381,7 +381,9 @@ public final class SmartMobGoal extends Goal {
 		}
 		Path path = nav.getPath();
 		if (path == null || nav.isDone()) {
-			if (near(destination, EntityAdapter.toVec3(mob), 1.5)) {
+			double arrivalTolerance = intent.kind() == IntentKind.DEMOLISH
+					? CreeperDemolitionPolicy.APPROACH_ARRIVAL_TOLERANCE : 1.5;
+			if (near(destination, EntityAdapter.toVec3(mob), arrivalTolerance)) {
 				pathing.cancelPath(ref);
 				requestedPath = false;
 				nav.stop();

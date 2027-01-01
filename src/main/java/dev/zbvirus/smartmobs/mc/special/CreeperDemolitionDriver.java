@@ -34,7 +34,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * blocks; vanilla creeper explosion (gated by mobGriefing) is the only block interaction.
  */
 public final class CreeperDemolitionDriver {
-	private static final double APPROACH_DISTANCE = 1.8;
+	// Keep the snapped safe block center inside the policy's arrival-adjusted prime range:
+	// adjacent center ~1.12 (3D), diagonal ~1.5, both under PRIME_RANGE - ARRIVAL_TOLERANCE.
+	private static final double APPROACH_DISTANCE = 1.0;
 
 	private CreeperDemolitionDriver() {
 	}
